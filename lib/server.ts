@@ -1,4 +1,7 @@
-import { emailAddress, maskEmail, sendMail, senderFrom, type Sender } from "./mail";
+import { emailAddress, maskEmail } from "./mail.ts";
+import type { Mail } from "./delivery.ts";
+import type { Storage } from "./storage.ts";
+import { createECDH } from "node:crypto";
 import { compare, hash } from "bcryptjs";
 import {
   createCipheriv,
@@ -12,13 +15,13 @@ import { Buffer } from "node:buffer";
 import { TOTP, Secret } from "otpauth";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
 import { z } from "zod";
-import { applyOp, withCurrentMonth, empty, strong, InputError, type Ledger, type Op } from "./ledger";
+import { applyOp, withCurrentMonth, empty, strong, InputError, type Ledger, type Op } from "./ledger.ts";
 
 const MIN = 60000,
   DURATION = 10 * MIN,
   AGE = 8 * 60 * MIN,
   COST = 11;
-const cookieName = "__Host-lume";
+const cookieName = "__Host-saldo";
 const channel = z.object({
   endpoint: z
     .string()
@@ -46,31 +49,6 @@ const channel = z.object({
     auth: z.string().regex(/^[a-zA-Z0-9_-]{22}$/),
   }),
 });
-type Account = {
-  owner: string;
-  password: string;
-  email: string | null;
-  email_verified_at: number | null;
-  email_challenge: string | null;
-  email_expires: number;
-  email_sent: number;
-  backup: string;
-  generation: number;
-  blocked: number;
-  failures: number;
-  code_failures: number;
-  lock_reason: "login" | "code" | "extended" | null;
-  challenge: string | null;
-  channel: string | null;
-  expires: number;
-  sent: number;
-  revision: number;
-  ledger: string;
-  authenticator: string | null;
-  last_step: number;
-  pending: string | null;
-  pending_until: number;
-};
 function json(out: object, status = 200, cookie?: string) {
   const headers = new Headers({
     "cache-control": "private, no-store, max-age=0",
@@ -90,36 +68,6 @@ function json(out: object, status = 200, cookie?: string) {
   return Response.json(out, { status, headers });
 }
 const problem = (error: string, status = 400) => json({ error }, status);
-function blocked(row: Account, address: string) {
-  const recoverable = row.lock_reason === "login" && !!row.email_verified_at && !!address;
-  const now = Date.now();
-  const response = json(
-    {
-      state: "blocked",
-      blocked: row.blocked,
-      serverTime: now,
-      lockReason: row.lock_reason,
-      recoverable,
-      ...(recoverable
-        ? {
-            emailVerified: true,
-            maskedEmail: maskEmail(address),
-            codeAvailable: !!row.email_challenge && row.email_expires > now,
-            resendAt: row.email_sent + MIN,
-          }
-        : {}),
-      error:
-        row.lock_reason === "extended"
-          ? "Código incorreto. Foram acrescentados 10 minutos ao bloqueio."
-          : "Acesso bloqueado por 10 minutos.",
-    },
-    429,
-    "",
-  );
-  response.headers.set("Retry-After", String(Math.max(1, Math.ceil((row.blocked - now) / 1000))));
-  return response;
-}
-const timeout = () => json({ state: "locked", error: "A sessão terminou. Entre novamente." }, 401, "");
 const conflict = () =>
   problem("Houve uma alteração em outra tela. Atualize a página e tente novamente.", 409);
 const six = () => {
@@ -171,580 +119,497 @@ function secureStore(material: string, owner: string) {
   return { seal, open, pin, check };
 }
 
-export async function handle(
-  req: Request,
-  owner: string | null,
-  env: Cloudflare.Env,
-  identityEmail?: string,
-) {
+type Attempt = {
+  id: string;
+  purpose: "activate" | "recover";
+  expires: number;
+  digest?: string;
+  verifier?: string;
+  pendingHash?: string;
+};
+type Account = {
+  email: string;
+  password: string;
+  active: boolean;
+  revision: number;
+  failures: number;
+  codeFailures: number;
+  blocked: number;
+  reason: "login" | "code" | "extended" | null;
+  sessions: { token: string; ends: number }[];
+  attempt?: Attempt;
+  lastSent: number;
+  backup: string;
+  authenticator?: string;
+  pending?: { secret: string; expires: number };
+  lastStep: number;
+  device?: z.infer<typeof channel>;
+  push?: { digest: string; expires: number };
+  lastPush: number;
+};
+type Ticket = { owner: string; token?: string; flow?: string; exp: number };
+type Settings = { db: Storage; mail: Mail; origin: string };
+const random = () => randomBytes(32).toString("base64url");
+const expired = () => json({ state: "new", error: "A sessão expirou. Entre novamente." }, 401, "");
+const slow = () => problem("Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.", 429);
+const badLogin = () => problem("E-mail ou senha incorretos. Confira os dados e tente novamente.", 403);
+const invalidCode = () => problem("Código inválido ou expirado. Peça um novo código.", 403);
+const invalidPassword = () =>
+  problem("Use 12 caracteres ou mais, maiúscula, minúscula, número e símbolo. Máximo de 72 bytes.");
+const fresh = (email: string): Account => ({
+  email,
+  active: false,
+  password: "",
+  revision: 0,
+  failures: 0,
+  codeFailures: 0,
+  blocked: 0,
+  reason: null,
+  sessions: [],
+  lastSent: 0,
+  backup: "",
+  lastStep: 0,
+  lastPush: 0,
+});
+function vapid(key: string) {
+  const ec = createECDH("prime256v1");
+  ec.setPrivateKey(createHmac("sha256", Buffer.from(key, "base64")).update("vapid:v1").digest());
+  return {
+    privateKey: ec.getPrivateKey().toString("base64url"),
+    publicKey: ec.getPublicKey().toString("base64url"),
+  };
+}
+export async function handle(req: Request, { db, mail, origin }: Settings): Promise<Response> {
   try {
-    if (!owner) return json({ state: "anonymous" }, 401);
     const post = req.method === "POST";
     if (!post && req.method !== "GET") return problem("Método inválido.", 405);
     if (
       post &&
-      (req.headers.get("origin") !== new URL(req.url).origin ||
-        !/^application\/json(?:;|$)/i.test(req.headers.get("content-type") || "") ||
-        req.headers.get("x-lume") !== "1")
+      (req.headers.get("origin") !== origin ||
+        req.headers.get("x-lume") !== "1" ||
+        !/^application\/json(?:;|$)/i.test(req.headers.get("content-type") || ""))
     )
       return problem("Origem inválida.", 403);
     if (Number(req.headers.get("content-length")) > 8192) return problem("Pedido muito grande.", 413);
-    let data: Record<string, unknown> = {};
+    let d: Record<string, unknown> = {};
     if (post) {
-      const s = await req.text();
-      if (s.length > 8192) return problem("Pedido muito grande.", 413);
+      const raw = await req.text();
+      if (raw.length > 8192) return problem("Pedido muito grande.", 413);
       try {
-        data = JSON.parse(s);
+        d = JSON.parse(raw);
       } catch {
         return problem("Pedido inválido.");
       }
-      if (!data || typeof data.action !== "string") return problem("Ação inválida.");
+      if (!d || typeof d.action !== "string") return problem("Ação inválida.");
     }
-    const db = env.DB,
-      now = Date.now(),
-      { seal, open, pin, check } = secureStore(env.LUME_DATA_KEY, owner);
-    const q = (sql: string, ...args: (string | number | null)[]) => db.prepare(sql).bind(...args);
-    const cookie =
-      req.headers
-        .get("cookie")
-        ?.split(/;\s*/)
-        .find((v) => v.startsWith(cookieName + "="))
-        ?.slice(cookieName.length + 1) || "";
-    const tk = tokenHash(cookie),
-      action = data.action,
-      pass = typeof data.password === "string" ? data.password : "";
-    const code = typeof data.code === "string" ? data.code : "";
-    const invalid = () =>
-      problem("Use pelo menos 12 caracteres, maiúscula, minúscula, número e símbolo. Máximo de 72 bytes.");
-    const get = () => q("SELECT * FROM accounts WHERE owner=?", owner).first<Account>();
-    const acc = await get();
-    const address = acc?.email ? open<string>("email", acc.email) : "";
-    // O bloqueio de senha abre somente o envio e a validação por e-mail.
-    // O envio não muda o prazo nem cria uma sessão.
-    const duringLock = !!acc && acc.blocked > now;
-    if (
-      duringLock &&
-      !(
-        acc.lock_reason === "login" &&
-        acc.email_verified_at &&
-        address &&
-        (action === "requestEmail" || (action === "reset" && data.method === "email"))
-      )
-    )
-      return blocked(acc, address);
-
-    // O e-mail do gateway só identifica o administrador do remetente.
-    // A conta financeira continua vinculada exclusivamente ao ID do visitante.
-    const siteEmail = emailAddress(identityEmail);
-    const direct = senderFrom(env.MAIL_FROM, env.BREVO_API_KEY);
-    const admin = !direct && !!siteEmail && siteEmail === emailAddress(env.MAIL_ADMIN_EMAIL);
-    const mailVault = () => secureStore(env.LUME_DATA_KEY, "mail:settings:v1");
-    const getSender = async () => {
-      if (direct) return direct;
-      if (!env.MAIL_ADMIN_EMAIL) return null;
-      const row = await db
-        .prepare("SELECT encrypted FROM mail_settings WHERE id=1")
-        .first<{ encrypted: string }>();
-      return row ? mailVault().open<Sender>("sender", row.encrypted) : null;
-    };
-    const mailStatus = async () => ({
-      mailReady:
-        !!direct ||
-        (!!env.MAIL_ADMIN_EMAIL && !!(await db.prepare("SELECT id FROM mail_settings WHERE id=1").first())),
-      mailAdmin: admin,
-    });
-    const submittedEmail = emailAddress(data.email);
-    const invalidEmail = () => problem("Informe um endereço de e-mail válido.");
-    const unavailable = () =>
-      problem("O envio de e-mails ainda não foi configurado. Fale com o responsável pelo site.", 503);
-    const deliveryError =
-      "Não foi possível enviar o e-mail. Confira o endereço e tente reenviar em um minuto.";
-    const session =
-      acc && cookie
-        ? await q(
-            "SELECT expires FROM sessions WHERE owner=? AND token=? AND generation=? AND expires>?",
-            owner,
-            tk,
-            acc.generation,
-            now,
-          ).first<{ expires: number }>()
-        : null;
-    if (action === "setupMail") {
-      if (!admin || (acc && !session && (!acc.email || acc.email_verified_at)))
-        return problem("Apenas o proprietário pode configurar o envio.", 403);
-      const sender = senderFrom(data.from, data.key);
-      if (!sender) return problem("Informe o remetente e uma chave de API da Brevo válida.");
+    const action = d.action;
+    const cookie = req.headers
+      .get("cookie")
+      ?.split(/;\s*/)
+      .find((v) => v.startsWith(cookieName + "="))
+      ?.slice(cookieName.length + 1);
+    const key = await db.key(),
+      index = secureStore(key, "index:v1");
+    const guest = { state: "new", viaLink: mail.viaLink };
+    let ticket: Ticket | undefined;
+    if (cookie) {
       try {
-        await sendMail(sender, siteEmail, "setup");
+        const parsed = index.open<Ticket>("session", cookie);
+        if (parsed.exp > Date.now() && /^[a-f0-9]{64}$/.test(parsed.owner)) ticket = parsed;
       } catch {
-        return problem(
-          "A Brevo não confirmou o envio de teste. Confira a chave de API, o remetente e a permissão de envio.",
-          503,
-        );
+        /* Um cookie inválido não identifica o visitante. */
       }
-      await q(
-        "INSERT INTO mail_settings(id,encrypted) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET encrypted=excluded.encrypted",
-        mailVault().seal("sender", sender),
-      ).run();
-      return json({ mailAdmin: true, mailReady: true });
     }
-
-    const emailPin = (kind: "activate" | "recover" | "link", to: string, value: string) =>
-      pin("mail:" + kind, to + "|" + value);
-    const deliver = async (
-      sender: Sender,
-      to: string,
-      kind: "activate" | "recover",
-      value: string,
-      expected: string,
-    ) => {
-      try {
-        await sendMail(sender, to, kind, value);
-        return true;
-      } catch {
-        await q(
-          "UPDATE accounts SET email_challenge=NULL,email_expires=0 WHERE owner=? AND email_challenge=?",
+    if (!post && !ticket) return json(guest, 200, cookie ? "" : undefined);
+    const pass = typeof d.password === "string" ? d.password : "";
+    const code = typeof d.code === "string" ? d.code : "";
+    const address = emailAddress(d.email);
+    const byAddress =
+      action === "login" ||
+      action === "register" ||
+      action === "requestEmail" ||
+      action === "requestCode" ||
+      (action === "reset" && d.method !== "email");
+    if (byAddress && !address && !(ticket?.flow && action === "requestEmail"))
+      return problem("Informe um e-mail válido.");
+    const owner = byAddress && address ? index.pin("owner", address) : ticket?.owner;
+    if (!owner) return action === "logout" ? json(guest, 200, "") : expired();
+    const same = ticket?.owner === owner ? ticket : undefined;
+    const store = secureStore(key, owner);
+    const flowCookie = (id: string) => index.seal("session", { owner, flow: id, exp: Date.now() + 30 * MIN });
+    const ip =
+      req.headers.get("cf-connecting-ip") ||
+      req.headers.get("x-real-ip") ||
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      "local";
+    const auth = post && action !== "change" && action !== "logout";
+    if (auth && !(await db.limit(index.pin("client", ip), 300, 45))) return slow();
+    const needsBook =
+      (!post && !!same?.token && new URL(req.url).searchParams.get("view") !== "login") ||
+      action === "change";
+    for (let retry = 0; retry < 6; retry++) {
+      const row = await db.load(owner, needsBook);
+      const now = Date.now();
+      const a = row ? store.open<Account>("account", row.account) : fresh(address);
+      const write = async (book?: Ledger) =>
+        db.put({
           owner,
-          expected,
-        ).run();
-        return false;
-      }
-    };
-    const pendingState = (email: string, sent: number, available: boolean) => ({
-      codeAvailable: available,
-      state: "pending",
-      maskedEmail: maskEmail(email),
-      resendAt: sent + MIN,
-      mailAdmin: admin,
-      mailReady: true,
-    });
-    if (!acc) {
-      if (!post) return json({ state: "new", ...(await mailStatus()) });
-      if (action === "login") return problem("Confira o e-mail e a senha ou crie sua conta.", 403);
-      if (action !== "register") return problem("Crie seu acesso primeiro.", 403);
-      if (!submittedEmail) return invalidEmail();
-      if (!strong(pass)) return invalid();
-      const sender = await getSender();
-      if (!sender) return unavailable();
-      const value = six(),
-        challenge = emailPin("activate", submittedEmail, value);
-      // Sem sessão, sem código de reserva e sem acesso até a confirmação.
-      const result = await q(
-        `INSERT OR IGNORE INTO accounts(owner,password,backup,ledger,created,email,email_challenge,email_expires,email_sent)
-         VALUES(?,?,'',?,?,?,?,?,?)`,
-        owner,
-        await hash(pass, COST),
-        seal("entries", empty()),
-        now,
-        seal("email", submittedEmail),
-        challenge,
-        now + DURATION,
-        now,
-      ).run();
-      if (result.meta.changes !== 1) return conflict();
-      const ok = await deliver(sender, submittedEmail, "activate", value, challenge);
-      return json(
-        { ...pendingState(submittedEmail, now, ok), ...(!ok ? { error: deliveryError } : {}) },
-        ok ? 200 : 503,
-      );
-    }
-    const a = acc,
-      gen = a.generation;
-    const active = !!a.email_verified_at;
-    const methods = {
-      push: !!a.channel,
-      totp: !!a.authenticator,
-      maskedEmail: active ? maskEmail(address) : undefined,
-      emailVerified: active,
-      codeAvailable: !!a.email_challenge && a.email_expires > now,
-      resendAt: a.email_sent + MIN,
-    };
-    const readLedger = (row: Account) =>
-      withCurrentMonth(
-        open<Ledger>("entries", row.ledger),
-        new Date(now).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7),
-      );
-    const privateData = async (row: Account, ends: number) => ({
-      state: "open",
-      revision: row.revision,
-      ledger: readLedger(row),
-      ends,
-      ...methods,
-      ...(await mailStatus()),
-      publicKey: env.LUME_VAPID_PUBLIC,
-    });
-    async function updatedLock() {
-      const current = await get();
-      return current && current.blocked > Date.now() ? blocked(current, address) : conflict();
-    }
-    async function fail() {
-      const passwordAttempt = action === "login" || action === "linkEmail";
-      const field = passwordAttempt ? "failures" : "code_failures";
-      const other = passwordAttempt ? "code_failures" : "failures";
-      // Os nomes de coluna são constantes internas. Uma única atualização
-      // contabiliza a tentativa mesmo em solicitações simultâneas.
-      const result = await q(
-        `UPDATE accounts SET
-        ${field}=CASE WHEN ${field}>=2 THEN 0 ELSE ${field}+1 END,
-        ${other}=CASE WHEN ${field}>=2 THEN 0 ELSE ${other} END,
-        blocked=CASE WHEN ${field}>=2 THEN ? ELSE 0 END,
-        lock_reason=CASE WHEN ${field}>=2 THEN ? ELSE NULL END,
-        generation=generation+CASE WHEN ${field}>=2 THEN 1 ELSE 0 END,
-        challenge=CASE WHEN ${field}>=2 THEN NULL ELSE challenge END,
-        email_challenge=CASE WHEN ${field}>=2 THEN NULL ELSE email_challenge END
-        WHERE owner=? AND generation=? AND blocked<=? RETURNING ${field} AS count,blocked`,
-        Date.now() + DURATION,
-        passwordAttempt ? "login" : "code",
-        owner,
-        gen,
-        now,
-      ).first<{ count: number; blocked: number }>();
-      if (!result || result.blocked) return updatedLock();
-      const n = 3 - result.count;
-      return json(
-        {
-          error:
-            (passwordAttempt ? "E-mail ou senha incorretos. " : "Código inválido ou expirado. ") +
-            (n === 1 ? "Resta 1 tentativa." : "Restam " + n + " tentativas."),
-          attempts: n,
-        },
-        403,
-      );
-    }
-    async function wrongUnlockCode() {
-      // Só um desafio ativo pode estender o bloqueio. O mesmo erro enviado
-      // duas vezes não soma dois períodos e um código expirado não penaliza.
-      if (!a.email_challenge || a.email_expires <= Date.now())
-        return problem("Solicite um novo código. O anterior não está mais válido.", 403);
-      await q(
-        `UPDATE accounts SET blocked=blocked+?, lock_reason='extended', generation=generation+1,
-         failures=0, code_failures=0, email_challenge=NULL, email_expires=0, challenge=NULL
-         WHERE owner=? AND generation=? AND blocked=? AND blocked>? AND lock_reason='login'
-         AND email_challenge=? AND email_expires>?`,
-        DURATION,
-        owner,
-        gen,
-        a.blocked,
-        Date.now(),
-        a.email_challenge,
-        Date.now(),
-      ).run();
-      return updatedLock();
-    }
-    const validMailCode = (kind: "activate" | "recover" | "link", to: string) =>
-      /^\d{6}$/.test(code) &&
-      a.email_expires > now &&
-      check(a.email_challenge, "mail:" + kind, to + "|" + code);
-
-    // A reserva do envio ocorre antes da chamada externa. Um reenvio não
-    // zera as tentativas e invalida o código anterior, inclusive entre abas.
-    const issueEmail = async (kind: "activate" | "recover" | "link", to: string) => {
-      const sender = await getSender();
-      if (!sender) return unavailable();
-      const value = six(),
-        challenge = emailPin(kind, to, value);
-      const res = await q(
-        `UPDATE accounts SET email_challenge=?, email_expires=?, email_sent=?, email=?
-         WHERE owner=? AND generation=? AND email IS ? AND email_verified_at IS ?
-         AND blocked=? AND email_sent<=?
-         AND (?=0 OR EXISTS (SELECT 1 FROM sessions WHERE token=? AND owner=? AND generation=? AND expires>?))`,
-        challenge,
-        now + DURATION,
-        now,
-        kind === "activate" ? seal("email", to) : a.email,
-        owner,
-        gen,
-        a.email,
-        a.email_verified_at,
-        a.blocked,
-        now - MIN,
-        kind === "link" ? 1 : 0,
-        tk,
-        owner,
-        gen,
-        Date.now(),
-      ).run();
-      if (!res.meta.changes) return problem("Aguarde um minuto antes de reenviar ou atualize a página.", 429);
-      const ok = await deliver(sender, to, kind === "recover" ? "recover" : "activate", value, challenge);
-      const state =
-        kind === "activate" ? pendingState(to, now, ok) : { resendAt: now + MIN, codeAvailable: ok };
-      return json({ ...state, sent: ok, ...(!ok ? { error: deliveryError } : {}) }, ok ? 200 : 503);
-    };
-
-    if (a.email && !active) {
-      if (!post)
-        return json({
-          ...pendingState(address, a.email_sent, methods.codeAvailable),
-          ...(await mailStatus()),
+          version: row?.version || 0,
+          account: store.seal("account", a),
+          active: a.active,
+          ...(book
+            ? { book: store.seal("entries", book) }
+            : !row
+              ? { book: store.seal("entries", empty()) }
+              : {}),
         });
-      if (action === "resendActivation") {
-        if (data.email !== undefined && !submittedEmail) return invalidEmail();
-        return issueEmail("activate", submittedEmail || address);
-      }
-      if (action !== "activate")
-        return json(
-          {
-            ...pendingState(address, a.email_sent, methods.codeAvailable),
-            error: "Confirme seu e-mail para ativar a conta.",
-          },
-          403,
-        );
-      if (!validMailCode("activate", address)) return await fail();
-      const backup = six();
-      const verified = await q(
-        `UPDATE accounts SET email_verified_at=?, email_challenge=NULL, email_expires=0,
-         email_sent=0, failures=0, code_failures=0, lock_reason=NULL, backup=?, generation=generation+1
-         WHERE owner=? AND generation=? AND blocked<=? AND email=? AND email_verified_at IS NULL
-         AND email_challenge=? AND email_expires>?`,
-        now,
-        pin("backup", backup),
-        owner,
-        gen,
-        now,
-        a.email,
-        a.email_challenge,
-        Date.now(),
-      ).run();
-      if (!verified.meta.changes) return conflict();
-      return json(
-        {
-          state: "locked",
-          ...methods,
-          emailVerified: true,
-          maskedEmail: maskEmail(address),
-          resendAt: 0,
-          activated: true,
-          codeAvailable: false,
-          backup,
-        },
-        200,
-        "",
-      );
-    }
-    if (action === "logout") {
-      await q("DELETE FROM sessions WHERE owner=? AND token=?", owner, tk).run();
-      return json({ state: "locked", ...methods }, 200, "");
-    }
-    if (action === "requestEmail") {
-      if (!active) return problem("Primeiro confirme seu e-mail em Ajustes.", 403);
-      // Nunca usar um endereço indicado no pedido de recuperação.
-      return issueEmail("recover", address);
-    }
-    if (action === "requestCode") {
-      if (!a.channel) return problem("Use o código de reserva ou o autenticador cadastrado.");
-      const value = six(),
-        challenge = pin("push", value);
-      const sent = await q(
-        `UPDATE accounts SET challenge=?,expires=?,sent=? WHERE owner=? AND generation=? AND sent<=? AND blocked<=? AND channel=?`,
-        challenge,
-        now + DURATION,
-        now,
-        owner,
-        gen,
-        now - MIN,
-        now,
-        a.channel,
-      ).run();
-      if (!sent.meta.changes) return problem("Aguarde um minuto antes de reenviar.", 429);
-      try {
-        const sub = channel.parse(open("push", a.channel));
-        const payload = await buildPushPayload({ data: value, options: { ttl: 600, urgency: "high" } }, sub, {
-          subject: new URL(req.url).origin,
-          privateKey: env.LUME_VAPID_PRIVATE,
-          publicKey: env.LUME_VAPID_PUBLIC,
-        });
-        const res = await fetch(sub.endpoint, {
-          ...payload,
-          redirect: "manual",
-          signal: AbortSignal.timeout(10000),
-        });
-        if (!res.ok) throw new Error();
-        return json({ sent: true });
-      } catch {
-        await q(
-          "UPDATE accounts SET challenge=NULL,expires=0 WHERE owner=? AND challenge=?",
-          owner,
-          challenge,
-        ).run();
-        return problem("Falha ao enviar a notificação. Use o código de reserva ou o autenticador.", 503);
-      }
-    }
-    if (action === "reset") {
-      if (!strong(pass)) return invalid();
-      if (!/^\d{6}$/.test(code))
-        return duringLock ? problem("Digite os seis dígitos do código.") : await fail();
-      let valid = false,
-        step = a.last_step;
-      if (data.method === "email") valid = active && validMailCode("recover", address);
-      if (data.method === "push") valid = a.expires > now && check(a.challenge, "push", code);
-      if (data.method === "backup") valid = check(a.backup, "backup", code);
-      if (data.method === "totp" && a.authenticator) {
-        const delta = otp(open("otp", a.authenticator)).validate({ token: code, timestamp: now, window: 1 });
-        if (delta !== null) {
-          step = Math.floor(now / 30000) + delta;
-          valid = step > a.last_step;
-        }
-      }
-      if (!valid) return duringLock ? await wrongUnlockCode() : await fail();
-      if (duringLock && (await compare(pass, a.password)))
-        return problem("Escolha uma senha diferente da atual.");
-      const newBackup = six();
-      const updated = await q(
-        `UPDATE accounts SET password=?,backup=?,generation=generation+1,failures=0,code_failures=0,blocked=0,lock_reason=NULL,challenge=NULL,expires=0,last_step=?,pending=NULL,pending_until=0,email_challenge=NULL,email_expires=0
-       WHERE owner=? AND generation=? AND blocked=? AND challenge IS ? AND authenticator IS ? AND backup=? AND (expires>? OR ?=0)
-       AND email_challenge IS ? AND (email_expires>? OR ?=0)`,
-        await hash(pass, COST),
-        pin("backup", newBackup),
-        step,
-        owner,
-        gen,
-        a.blocked,
-        a.challenge,
-        a.authenticator,
-        a.backup,
-        Date.now(),
-        data.method === "push" ? 1 : 0,
-        a.email_challenge,
-        Date.now(),
-        data.method === "email" ? 1 : 0,
-      ).run();
-      if (!updated.meta.changes) return conflict();
-      await q("DELETE FROM sessions WHERE owner=? AND generation<=?", owner, gen).run();
-      return json(
-        { state: "locked", backup: newBackup, ...methods, codeAvailable: false, unlocked: duringLock },
-        200,
-        "",
-      );
-    }
-    if (action === "login") {
-      if (
-        !pass ||
-        Buffer.byteLength(pass) > 72 ||
-        !(await compare(pass, a.password)) ||
-        (active && submittedEmail !== address)
-      )
-        return await fail();
-      const raw = randomBytes(32).toString("base64url"),
-        ends = now + AGE;
-      const results = await db.batch([
-        q("DELETE FROM sessions WHERE owner=? AND (generation<>? OR expires<=?)", owner, gen, now),
-        q(
-          "UPDATE accounts SET failures=0,code_failures=0,blocked=0,lock_reason=NULL WHERE owner=? AND generation=? AND blocked<=?",
-          owner,
-          gen,
-          now,
-        ),
-        q(
-          "INSERT INTO sessions(token,owner,generation,expires) SELECT ?,owner,generation,? FROM accounts WHERE owner=? AND generation=? AND blocked<=?",
-          tokenHash(raw),
-          ends,
-          owner,
-          gen,
-          now,
-        ),
-      ]);
-      if (!results[2].meta.changes) return timeout();
-      return json(await privateData(a, ends), 200, raw);
-    }
-    if (!session) return post ? timeout() : json({ state: "locked", ...methods });
-    // A rota de login nunca precisa receber ou abrir os lançamentos.
-    if (!post && new URL(req.url).searchParams.get("view") === "login")
-      return json({ state: "locked", ...methods, canResume: true });
-    if (!post) return json(await privateData(a, session.expires));
-    const update = async (
-      what: string,
-      args: (string | number | null)[],
-      where = "1",
-      extra: (string | number | null)[] = [],
-    ) => {
-      const res = await q(
-        `UPDATE accounts SET ${what} WHERE owner=? AND generation=? AND blocked<=? AND EXISTS (SELECT 1 FROM sessions WHERE token=? AND owner=? AND generation=? AND expires>?) AND ${where}`,
-        ...args,
-        owner,
-        gen,
-        now,
-        tk,
-        owner,
-        gen,
-        Date.now(),
-        ...extra,
-      ).run();
-      return res.meta.changes === 1;
-    };
-    // Apenas contas criadas antes da confirmação por e-mail chegam aqui
-    // sem endereço. Para vincular, exigimos sessão, senha atual e o código.
-    if (action === "linkEmail" || action === "confirmLink") {
-      if (a.email) return conflict();
-      if (!submittedEmail) return invalidEmail();
-      if (action === "linkEmail") {
-        if (!pass || Buffer.byteLength(pass) > 72 || !(await compare(pass, a.password))) return await fail();
-        return issueEmail("link", submittedEmail);
-      }
-      if (!validMailCode("link", submittedEmail)) return await fail();
-      const linked = await update(
-        "email=?,email_verified_at=?,email_challenge=NULL,email_expires=0,email_sent=0,failures=0,code_failures=0",
-        [seal("email", submittedEmail), now],
-        "email IS NULL AND email_challenge=? AND email_expires>?",
-        [a.email_challenge, Date.now()],
-      );
-      if (!linked) return conflict();
-      return json({
-        emailVerified: true,
-        maskedEmail: maskEmail(submittedEmail),
-        resendAt: 0,
-        codeAvailable: false,
+      const session = same?.token
+        ? a.sessions.find((s) => s.ends > now && s.token === tokenHash(same.token!))
+        : undefined;
+      const access = () => ({
+        emailVerified: a.active,
+        maskedEmail: maskEmail(a.email),
+        push: !!a.device,
+        totp: !!a.authenticator,
+        resendAt: a.lastSent + MIN,
+        serverTime: Date.now(),
+        viaLink: mail.viaLink,
       });
-    }
-    if (action === "change") {
-      if (data.revision !== a.revision) return conflict();
-      const ledger = applyOp(readLedger(a), data.change as Op);
-      const ok = await update("ledger=?,revision=revision+1", [seal("entries", ledger)], "revision=?", [
-        a.revision,
-      ]);
-      return ok ? json({ ledger, revision: a.revision + 1 }) : conflict();
-    }
-    if (action === "push") {
-      const settings = channel.safeParse(data.subscription);
-      if (data.subscription !== null && !settings.success)
-        return problem("Este serviço de notificações não é compatível.");
+      const readBook = (cipher: string) =>
+        withCurrentMonth(
+          store.open<Ledger>("entries", cipher),
+          new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7),
+        );
+      const opened = (book: string, ends: number, token?: string) =>
+        json(
+          {
+            ...access(),
+            state: "open",
+            revision: a.revision,
+            publicKey: vapid(key).publicKey,
+            ledger: readBook(book),
+            ends,
+          },
+          200,
+          token ? index.seal("session", { owner, token, exp: ends }) : undefined,
+        );
+      const lock = () => {
+        const can = a.reason === "login" && a.active;
+        const response = json(
+          {
+            state: "blocked",
+            blocked: a.blocked,
+            lockReason: a.reason,
+            serverTime: Date.now(),
+            recoverable: can,
+            viaLink: mail.viaLink,
+            ...(can
+              ? {
+                  emailVerified: true,
+                  maskedEmail: maskEmail(a.email),
+                  resendAt: a.lastSent + MIN,
+                  codeAvailable: !!(
+                    a.attempt &&
+                    a.attempt.id === same?.flow &&
+                    a.attempt.expires > Date.now()
+                  ),
+                }
+              : {}),
+            error:
+              a.reason === "extended"
+                ? "Código incorreto. O bloqueio aumentou em 10 minutos."
+                : "Acesso temporariamente bloqueado.",
+          },
+          429,
+          flowCookie(a.attempt?.id === same?.flow && same?.flow ? same.flow : random()),
+        );
+        response.headers.set("Retry-After", String(Math.max(1, Math.ceil((a.blocked - Date.now()) / 1000))));
+        return response;
+      };
+      const locked = a.blocked > now;
+      const fail = async (kind: "login" | "code") => {
+        const field = kind === "login" ? "failures" : "codeFailures";
+        if (locked || ++a[field] >= 3) {
+          a.blocked = locked ? a.blocked + DURATION : Date.now() + DURATION;
+          a.reason = locked ? "extended" : kind;
+          a.failures = 0;
+          a.codeFailures = 0;
+          a.sessions = [];
+          delete a.attempt;
+          delete a.push;
+        }
+        if (!(await write())) return null;
+        return a.blocked > now ? lock() : kind === "login" ? badLogin() : invalidCode();
+      };
+      if (action === "logout") {
+        if (session) {
+          a.sessions = a.sessions.filter((s) => s !== session);
+          if (!(await write())) continue;
+        }
+        return json(guest, 200, "");
+      }
       if (
-        !(await update("channel=?,challenge=NULL,expires=0", [
-          settings.success ? seal("push", settings.data) : null,
-        ]))
+        locked &&
+        !(
+          a.reason === "login" &&
+          a.active &&
+          (action === "requestEmail" || action === "exchange" || (action === "reset" && d.method === "email"))
+        )
       )
-        return timeout();
-      return json({ push: settings.success });
+        return lock();
+      if (!locked) {
+        a.blocked = 0;
+        a.reason = null;
+      }
+      if (!post) {
+        if (!row) return json(guest, 200, "");
+        if (session && a.active)
+          return needsBook ? opened(row.book!, session.ends) : json({ ...guest, canResume: true });
+        if (same?.flow && a.attempt?.id === same.flow && a.attempt.expires > now) {
+          if (!a.active) return json({ ...access(), state: "pending", codeAvailable: true });
+          return json({
+            ...guest,
+            resumeRecovery: true,
+            maskedEmail: maskEmail(a.email),
+            resendAt: a.lastSent + MIN,
+            codeAvailable: true,
+          });
+        }
+        return json(guest, 200, "");
+      }
+      if (action === "login") {
+        if (!pass || Buffer.byteLength(pass) > 72) return badLogin();
+        if (!a.active) {
+          await hash(pass, COST);
+          return badLogin();
+        }
+        if (!(await compare(pass, a.password))) {
+          const r = await fail("login");
+          if (r) return r;
+          continue;
+        }
+        const full = await db.load(owner, true);
+        if (!full?.book || full.version !== row?.version) continue;
+        const raw = random(),
+          ends = Date.now() + AGE;
+        a.sessions = a.sessions.filter((s) => s.ends > Date.now() && s !== session).slice(-5);
+        a.sessions.push({ token: tokenHash(raw), ends });
+        a.failures = 0;
+        a.codeFailures = 0;
+        if (!(await write())) continue;
+        return opened(full.book, ends, raw);
+      }
+      if (action === "register" || action === "resendActivation" || action === "requestEmail") {
+        const signup = action !== "requestEmail";
+        if (action === "register" && !strong(pass)) return invalidPassword();
+        const pending = a.attempt;
+        if (
+          action === "resendActivation" &&
+          (!pending?.pendingHash || !same?.flow || same.flow !== pending.id)
+        )
+          return expired();
+        const id = random();
+        const response = () =>
+          json(
+            {
+              ...(signup ? { state: "pending" } : {}),
+              maskedEmail: maskEmail(a.email),
+              viaLink: mail.viaLink,
+              codeAvailable: true,
+              resendAt: now + MIN,
+              serverTime: now,
+              sent: true,
+            },
+            200,
+            flowCookie(id),
+          );
+        if (!a.email || !(await db.limit(index.pin("delivery", ip), 3600, 10))) return slow();
+        const pendingHash = signup
+          ? action === "register"
+            ? await hash(pass, COST)
+            : pending!.pendingHash
+          : undefined;
+        // Não substituir senha ativa, nem confirmar uma solicitação feita por outro navegador.
+        if (signup === a.active) return response();
+        if (a.lastSent + MIN > now) return problem("Aguarde um minuto antes de solicitar outro código.", 429);
+        if (!(await db.limit("emails:" + new Date(now).toISOString().slice(0, 10), 86400, 280)))
+          return slow();
+        const value = six(),
+          purpose = signup ? "activate" : "recover";
+        const verifier = mail.viaLink ? random() : "";
+        a.lastSent = now;
+        a.attempt = {
+          id,
+          expires: now + DURATION,
+          purpose,
+          pendingHash,
+          ...(verifier ? { verifier } : { digest: store.pin(purpose, id + "|" + value) }),
+        };
+        if (!(await write())) return conflict();
+        try {
+          await mail.send(a.email, purpose, value, verifier);
+        } catch {
+          // O código só é validado se houver uma solicitação do navegador original.
+          return problem(
+            mail.viaLink
+              ? "O Supabase só envia para a equipe do projeto, com limite de dois e-mails por hora. Tente mais tarde ou fale com o responsável."
+              : "Não foi possível entregar a mensagem. Tente novamente em um minuto.",
+            503,
+          );
+        }
+        return response();
+      }
+      const attempt = a.attempt;
+      const matches = !!(attempt && same?.flow && attempt.id === same.flow && attempt.expires > now);
+      if (action === "exchange") {
+        if (!matches || !attempt?.verifier || !mail.viaLink) return invalidCode();
+        try {
+          const confirmed = await mail.exchange(code, attempt.verifier);
+          if (!confirmed || confirmed !== a.email) return invalidCode();
+        } catch {
+          return invalidCode();
+        }
+        const value = six();
+        attempt.digest = store.pin(attempt.purpose, attempt.id + "|" + value);
+        delete attempt.verifier;
+        if (attempt.expires <= Date.now() || !(await write())) return conflict();
+        return json({ verification: value, expires: attempt.expires, purpose: attempt.purpose });
+      }
+      if (action === "activate" || (action === "reset" && d.method === "email")) {
+        const activate = action === "activate";
+        if (
+          !matches ||
+          !attempt ||
+          !attempt.digest ||
+          attempt.purpose !== (activate ? "activate" : "recover") ||
+          activate === a.active
+        )
+          return invalidCode();
+        if (!/^\d{6}$/.test(code)) return problem("Digite os seis dígitos.");
+        if (!activate && !strong(pass)) return invalidPassword();
+        if (!store.check(attempt.digest, attempt.purpose, attempt.id + "|" + code)) {
+          const r = await fail("code");
+          if (r) return r;
+          continue;
+        }
+        if (activate) {
+          if (!attempt.pendingHash) return invalidCode();
+          a.password = attempt.pendingHash;
+          a.active = true;
+        } else {
+          if (await compare(pass, a.password)) return problem("Escolha uma senha diferente da atual.");
+          a.password = await hash(pass, COST);
+        }
+        if (attempt.expires <= Date.now()) return invalidCode();
+        const backup = six();
+        finishPassword(a, store.pin("backup", backup));
+        if (!(await write())) return conflict();
+        return json({ ...guest, activated: activate, unlocked: locked, changed: !activate, backup }, 200, "");
+      }
+      if (action === "requestCode") {
+        if (!a.device || a.lastPush + MIN > now) return json({ sent: true });
+        const value = six();
+        a.push = { digest: store.pin("push", value), expires: now + DURATION };
+        a.lastPush = now;
+        if (!(await write())) return conflict();
+        try {
+          const payload = await buildPushPayload(
+            { data: value, options: { ttl: 600, urgency: "high" } },
+            a.device,
+            { ...vapid(key), subject: origin },
+          );
+          await fetch(a.device.endpoint, {
+            ...payload,
+            signal: AbortSignal.timeout(8000),
+            redirect: "error",
+          });
+        } catch {
+          /* Evitar confirmar se há um dispositivo cadastrado. */
+        }
+        return json({ sent: true });
+      }
+      if (action === "reset") {
+        if (!strong(pass)) return invalidPassword();
+        if (!a.active || !/^\d{6}$/.test(code)) return invalidCode();
+        let ok = false;
+        if (d.method === "backup") ok = store.check(a.backup, "backup", code);
+        if (d.method === "push" && a.push && a.push.expires > now)
+          ok = store.check(a.push.digest, "push", code);
+        if (d.method === "totp" && a.authenticator) {
+          const delta = otp(a.authenticator).validate({ token: code, timestamp: now, window: 1 });
+          if (delta !== null && Math.floor(now / 30000) + delta > a.lastStep) {
+            a.lastStep = Math.floor(now / 30000) + delta;
+            ok = true;
+          }
+        }
+        if (!ok) {
+          const r = await fail("code");
+          if (r) return r;
+          continue;
+        }
+        if (await compare(pass, a.password)) return problem("Escolha uma senha diferente da atual.");
+        a.password = await hash(pass, COST);
+        const backup = six();
+        finishPassword(a, store.pin("backup", backup));
+        if (!(await write())) return conflict();
+        return json({ ...guest, changed: true, backup }, 200, "");
+      }
+      if (!session || !a.active || !row) return expired();
+      if (action === "change") {
+        if (!row.book || d.revision !== a.revision) return conflict();
+        const ledger = applyOp(readBook(row.book), d.change as Op);
+        a.revision++;
+        if (!(await write(ledger))) return conflict();
+        return json({ ledger, revision: a.revision });
+      }
+      let out: object;
+      if (action === "push") {
+        const parsed = channel.safeParse(d.subscription);
+        if (!parsed.success && d.subscription !== null)
+          return problem("Notificações indisponíveis neste dispositivo.");
+        a.device = parsed.success ? parsed.data : undefined;
+        delete a.push;
+        out = { push: !!a.device };
+      } else if (action === "startAuthenticator") {
+        const secret = new Secret({ size: 20 }).base32;
+        a.pending = { secret, expires: now + DURATION };
+        out = { uri: otp(secret).toString(), secret };
+      } else if (action === "confirmAuthenticator") {
+        if (!a.pending || a.pending.expires <= now) return invalidCode();
+        const delta = otp(a.pending.secret).validate({ token: code, window: 1, timestamp: now });
+        if (delta === null) {
+          const r = await fail("code");
+          if (r) return r;
+          continue;
+        }
+        a.authenticator = a.pending.secret;
+        a.lastStep = Math.floor(now / 30000) + delta;
+        delete a.pending;
+        a.codeFailures = 0;
+        out = { totp: true };
+      } else if (action === "renewBackup") {
+        const backup = six();
+        a.backup = store.pin("backup", backup);
+        out = { backup };
+      } else return problem("Ação desconhecida.");
+      if (!(await write())) return conflict();
+      return json(out);
     }
-    if (action === "startAuthenticator") {
-      const secret = new Secret({ size: 20 }).base32;
-      if (!(await update("pending=?,pending_until=?", [seal("pending", secret), now + DURATION])))
-        return timeout();
-      return json({ secret, uri: otp(secret).toString() });
-    }
-    if (action === "confirmAuthenticator") {
-      if (!a.pending || a.pending_until <= now) return problem("A configuração expirou. Comece de novo.");
-      const secret = open<string>("pending", a.pending),
-        delta = otp(secret).validate({ token: code, window: 1, timestamp: now });
-      if (delta === null) return await fail();
-      if (
-        !(await update(
-          "authenticator=?,last_step=?,pending=NULL,pending_until=0,code_failures=0",
-          [seal("otp", secret), Math.floor(now / 30000) + delta],
-          "pending=?",
-          [a.pending],
-        ))
-      )
-        return conflict();
-      return json({ totp: true });
-    }
-    if (action === "renewBackup") {
-      const backup = six();
-      if (!(await update("backup=?", [pin("backup", backup)]))) return timeout();
-      return json({ backup });
-    }
-    return problem("Ação desconhecida.");
+    return conflict();
   } catch (e) {
     if (e instanceof InputError) return problem(e.message);
-    return problem("Não foi possível concluir a solicitação. Tente novamente.", 503);
+    return problem("Serviço temporariamente indisponível. Tente novamente.", 503);
   }
+}
+function finishPassword(a: Account, backup: string) {
+  a.sessions = [];
+  a.backup = backup;
+  a.blocked = 0;
+  a.reason = null;
+  a.failures = 0;
+  a.codeFailures = 0;
+  a.lastSent = 0;
+  delete a.pending;
+  delete a.attempt;
+  delete a.push;
 }

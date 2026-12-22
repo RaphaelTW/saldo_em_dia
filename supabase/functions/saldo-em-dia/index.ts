@@ -1,0 +1,11 @@
+import { handle } from "../../../lib/server.ts";
+import { postgres } from "../../../lib/storage.ts";
+import { delivery } from "../../../lib/delivery.ts";
+const get = (name: string) => Deno.env.get(name) || "";
+const url = get("SUPABASE_URL");
+const secret = get("SUPABASE_SERVICE_ROLE_KEY") || JSON.parse(get("SUPABASE_SECRET_KEYS") || "{}").default;
+const key = get("SUPABASE_ANON_KEY") || JSON.parse(get("SUPABASE_PUBLISHABLE_KEYS") || "{}").default;
+const db = postgres(url, secret);
+const origin = get("SALDO_ORIGIN") || "https://saldo-em-dia-raphaeltw.vercel.app";
+const mail = delivery(url, key, origin, get("MAIL_FROM"), get("BREVO_API_KEY"));
+Deno.serve((request: Request) => handle(request, { db, origin, mail }));

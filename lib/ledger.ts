@@ -342,8 +342,10 @@ export type Access = {
   emailVerified?: boolean;
   codeAvailable?: boolean;
   activated?: boolean;
-  mailAdmin?: boolean;
-  mailReady?: boolean;
+  viaLink?: boolean;
+  changed?: boolean;
+  resumeRecovery?: boolean;
+  verification?: string;
   resendAt?: number;
   sent?: boolean;
 };

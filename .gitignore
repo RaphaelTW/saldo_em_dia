@@ -51,3 +51,7 @@ yarn-error.log*
 *.key
 *.p12
 *.log
+
+.vercel/
+supabase/.temp/
+supabase/.branches/

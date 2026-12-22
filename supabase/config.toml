@@ -1,0 +1,4 @@
+[functions.saldo-em-dia]
+# Login e confirmação são públicos. O servidor verifica o cookie antes de abrir o livro.
+verify_jwt = false
+entrypoint = "./functions/saldo-em-dia/index.ts"

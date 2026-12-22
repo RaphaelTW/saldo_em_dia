@@ -50,7 +50,7 @@ const none = { theme: false, menu: false };
 function monthNow() {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
 }
-export default function Dashboard({ signIn, signOut }: { signIn: string; signOut: string }) {
+export default function Dashboard() {
   const [dark, theme] = useState(false),
     [mini, collapse] = useState(false),
     [consent, consentSet] = useState<Saved>(none),
@@ -304,7 +304,6 @@ export default function Dashboard({ signIn, signOut }: { signIn: string; signOut
       demo={preview}
       account={account}
       call={call}
-      signIn={signIn}
       legal={() => showDetails(true)}
       refresh={refresh}
     />
@@ -355,12 +354,7 @@ export default function Dashboard({ signIn, signOut }: { signIn: string; signOut
   return (
     <div className={"app " + (dark ? "p-dark-mode dark" : "p-light-mode") + (mini ? " mini" : "")}>
       {showAccess ? (
-        <LockScreen
-          signOut={ready && account.state !== "anonymous" ? signOut : undefined}
-          privacy={() => showDetails(true)}
-          cookies={cookies}
-          theme={toggleTheme}
-        >
+        <LockScreen privacy={() => showDetails(true)} cookies={cookies} theme={toggleTheme}>
           {ready ? (
             auth
           ) : (
@@ -766,9 +760,9 @@ export default function Dashboard({ signIn, signOut }: { signIn: string; signOut
             </p>
             <h3>Dados e acesso</h3>
             <p>
-              Seu acesso fica vinculado ao identificador da sua conta do ChatGPT. O banco guarda as despesas e
-              o e-mail cifrados, o hash da senha e os controles de recuperação. A Brevo recebe o endereço e o
-              código para entregar as mensagens de confirmação e recuperação, sem acesso às despesas. A
+              O login usa seu e-mail confirmado. O aplicativo cifra as despesas e o e-mail de acesso no banco
+              e guarda o hash da senha e os controles de recuperação. O serviço de autenticação do Supabase ou
+              a Brevo recebe seu endereço para enviar as mensagens de confirmação e recuperação. A
               demonstração usa apenas dados fictícios. Você pode excluir lançamentos e exportar os dados.
               Proteja os arquivos baixados.
             </p>

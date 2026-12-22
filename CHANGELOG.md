@@ -1,12 +1,16 @@
 # Histórico de versões
 
-## Próxima versão
+## [1.1.0] — 22 de dezembro de 2026
+
+- Migração para Vercel e Supabase com PostgreSQL e função de servidor.
+- Identificação por e-mail e sessão independente de provedores de hospedagem.
+- Confirmação por link no modo pessoal e envio direto de código quando a Brevo está configurada.
 
 - Telas separadas para entrar e criar conta, com acesso à recuperação de senha pelo login.
 - Desbloqueio antecipado por e-mail após três erros de login. Um código errado durante o bloqueio soma dez minutos ao tempo restante.
 - Ativação obrigatória por e-mail antes do primeiro login e recuperação com código de seis dígitos.
 - E-mail cifrado, códigos de uso único com validade de dez minutos e limite de reenvio.
-- Configuração de remetente com teste de envio e vínculo de e-mail para contas existentes.
+- Verificação de identidade e limitação de envios no servidor.
 
 ## [1.0.0] — 22 de dezembro de 2026
 

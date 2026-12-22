@@ -1,0 +1,178 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { handle } from "../lib/server.ts";
+import { URI } from "otpauth";
+const origin = "https://app.example.invalid";
+const email = "cadastro@example.invalid";
+const password = "Ficticia!8#" + randomBytes(9).toString("hex");
+const next = "Outra!8#" + randomBytes(10).toString("hex");
+const wrong = (n) => (n === "000000" ? "000001" : "000000");
+function harness(viaLink = false) {
+  const data = new Map(),
+    mails = [],
+    key = randomBytes(32).toString("base64");
+  const db = {
+    async key() {
+      return key;
+    },
+    async load(id, book) {
+      let a = data.get(id);
+      return a ? { ...a, book: book ? a.book : undefined } : null;
+    },
+    async put(row) {
+      const old = data.get(row.owner);
+      if ((old?.version || 0) !== row.version) return false;
+      data.set(row.owner, { ...old, ...row, version: row.version + 1 });
+      return true;
+    },
+    async limit() {
+      return true;
+    },
+  };
+  const mail = {
+    viaLink,
+    async send(to, kind, value, verifier) {
+      mails.push({ to, kind, value, verifier });
+    },
+    async exchange(code, verifier) {
+      return mails.find((m) => m.verifier === verifier && code === "ficticio")?.to || "";
+    },
+  };
+  function browser(initial = "") {
+    let cookie = initial;
+    const api = async (action, fields = {}, extra = {}) => {
+      const req = new Request(origin + "/api/lume", {
+        method: action ? "POST" : "GET",
+        headers: { "x-lume": "1", "content-type": "application/json", origin, cookie, ...extra },
+        ...(action ? { body: JSON.stringify({ action, ...fields }) } : {}),
+      });
+      const res = await handle(req, { db, mail, origin });
+      const header = res.headers.get("set-cookie");
+      if (header) {
+        assert.match(header, /Secure; HttpOnly; SameSite=Strict/);
+        cookie = header.split(";")[0];
+      }
+      return { status: res.status, ...(await res.json()) };
+    };
+    api.cookie = () => cookie;
+    return api;
+  }
+  const api = browser();
+  const signup = async (user = email, target = api) => {
+    const r = await target("register", { email: user, password });
+    assert.equal(r.state, "pending");
+    const v = await target("activate", { code: mails.at(-1).value });
+    assert.equal(v.activated, true);
+    return v.backup;
+  };
+  const login = async (user = email, target = api) => {
+    const r = await target("login", { email: user, password });
+    assert.equal(r.state, "open");
+    return r;
+  };
+  const lock = async () => {
+    const bad = () => api("login", { email, password: "senha errada" });
+    const attempts = await Promise.all([bad(), bad(), bad()]);
+    assert.deepEqual(attempts.map((x) => x.status).sort(), [403, 403, 429]);
+    return attempts.find((x) => x.status === 429);
+  };
+  return { api, db, mail, browser, mails, data, signup, login, lock };
+}
+test("Acesso público exige e-mail confirmado e bloqueia solicitações de outra origem", async () => {
+  const { api, browser, mails } = harness();
+  assert.equal((await api()).state, "new");
+  assert.equal((await api("register", { email, password }, { origin: "https://outro.invalid" })).status, 403);
+  assert.equal((await api("register", { email, password: "abc" })).status, 400);
+  assert.equal((await api("register", { email, password })).state, "pending");
+  const code = mails.at(-1).value;
+  assert.equal((await api("login", { email, password })).status, 403);
+  assert.equal((await browser()("activate", { code })).status, 401);
+  assert.equal((await api("activate", { code })).activated, true);
+  assert.equal((await api("activate", { code })).status, 401);
+});
+test("Um link do Supabase exige o navegador de origem e só fornece o código uma vez", async () => {
+  const { api, browser } = harness(true);
+  await api("register", { email, password });
+  assert.equal((await browser()("exchange", { code: "ficticio" })).status, 401);
+  assert.equal((await api("exchange", { code: "inválido" })).status, 403);
+  const r = await api("exchange", { code: "ficticio" });
+  assert.match(r.verification, /^\d{6}$/);
+  assert.equal((await api("exchange", { code: "ficticio" })).status, 403);
+  assert.equal((await api("activate", { code: r.verification })).activated, true);
+});
+test("Contas isoladas, revisão de gravação, cifragem e encerramento da sessão", async () => {
+  const { api, browser, signup, login, data } = harness();
+  await signup();
+  const { revision } = await login();
+  const entry = {
+    name: "Conta fictícia",
+    category: "Outros",
+    cents: 210,
+    paid: false,
+    date: "2026-12-09",
+    split: 1,
+  };
+  const save = { revision, change: { op: "save", entry } };
+  assert.equal((await api("change", save)).revision, revision + 1);
+  assert.equal((await api("change", save)).status, 409);
+  const other = browser(),
+    u = "segunda@example.invalid";
+  await signup(u, other);
+  assert.equal((await login(u, other)).ledger.entries.length, 0);
+  assert.equal((await api()).ledger.entries.length, 1);
+  const stored = JSON.stringify(Array.from(data.values()));
+  for (const v of [email, password, entry.name]) assert.ok(!stored.includes(v));
+  const copy = browser(api.cookie());
+  await api("logout");
+  assert.equal((await copy()).state, "new");
+  assert.equal((await browser()("change", save)).status, 401);
+});
+test("Três senhas incorretas bloqueiam, o código e a nova senha liberam sem restaurar sessões", async () => {
+  const { api, signup, login, browser, lock, mails } = harness();
+  await signup();
+  await login();
+  const old = browser(api.cookie());
+  const blocked = await lock();
+  assert.equal(blocked.lockReason, "login");
+  assert.equal((await api()).blocked, blocked.blocked);
+  assert.equal((await old()).status, 429);
+  assert.equal((await api("login", { email, password })).status, 429);
+  assert.equal((await api("requestEmail")).sent, true);
+  assert.equal(mails.at(-1).to, email);
+  const fields = { method: "email", code: mails.at(-1).value, password: next };
+  assert.equal((await api("reset", fields)).unlocked, true);
+  assert.equal((await api("reset", fields)).status, 401);
+  assert.equal((await old()).state, "new");
+  assert.equal((await api("login", { email, password })).status, 403);
+  assert.equal((await api("login", { email, password: next })).state, "open");
+});
+test("Dois envios simultâneos do código errado somam uma única extensão de 10 minutos", async () => {
+  const { api, signup, lock, mails } = harness();
+  await signup();
+  const { blocked } = await lock();
+  await api("requestEmail");
+  const attempt = () => api("reset", { method: "email", password: next, code: wrong(mails.at(-1).value) });
+  await Promise.all([attempt(), attempt()]);
+  const r = await api();
+  assert.equal(r.blocked, blocked + 600000);
+  assert.equal(r.recoverable, false);
+  assert.equal((await api("requestEmail")).status, 429);
+});
+test("Três erros no cadastro suspendem o código, e um login não confirmado não abre os dados", async () => {
+  const { api, mails } = harness();
+  await api("register", { email, password });
+  for (const status of [403, 403, 429])
+    assert.equal((await api("activate", { code: wrong(mails.at(-1).value) })).status, status);
+  assert.equal((await api()).lockReason, "code");
+});
+test("E-mail, reserva e autenticador respeitam as finalidades dos códigos", async () => {
+  const { api, signup, login } = harness();
+  const backup = await signup();
+  await login();
+  const otp = URI.parse((await api("startAuthenticator")).uri);
+  assert.equal((await api("confirmAuthenticator", { code: otp.generate() })).totp, true);
+  await api("logout");
+  assert.equal((await api("reset", { email, code: backup, password: next, method: "backup" })).changed, true);
+  assert.equal((await api("reset", { email, code: backup, password, method: "backup" })).status, 403);
+});
