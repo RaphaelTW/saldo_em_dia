@@ -4,9 +4,16 @@ Controle financeiro pessoal em português para organizar despesas, acompanhar ve
 
 ## Cadastro e recuperação
 
-Depois de entrar com o ChatGPT, informe seu e-mail e crie a senha do Saldo em Dia. A conta fica inativa até você digitar o código de seis dígitos recebido por e-mail. É possível corrigir o endereço enquanto a confirmação estiver pendente. Guarde o código de reserva em local seguro. Para entrar, use o e-mail confirmado e a senha na mesma conta do ChatGPT.
+Após entrar com o ChatGPT, você verá a tela de login do Saldo em Dia. No primeiro acesso, selecione **Criar conta** abaixo de **Entrar**, informe seu e-mail e escolha uma senha. A conta fica inativa até você digitar o código de seis dígitos recebido por e-mail. É possível corrigir o endereço enquanto a confirmação estiver pendente. Guarde o código de reserva em local seguro. Para entrar, use o e-mail confirmado e a senha na mesma conta do ChatGPT.
 
-Em **Esqueci minha senha**, você recebe um código no endereço confirmado. Digite o código e repita a nova senha. A troca encerra as sessões anteriores e gera um novo código de reserva. O código de e-mail vale por 10 minutos e um novo envio substitui o anterior. Aguarde um minuto entre envios. Após três tentativas inválidas de senha ou de código, a conta fica bloqueada por 10 minutos.
+Em **Esqueci minha senha**, você recebe um código no endereço confirmado. Cole os seis dígitos, escolha uma nova senha e confirme-a. A troca encerra as sessões anteriores e gera um novo código de reserva. O código de e-mail vale por 10 minutos e um novo envio substitui o anterior. Aguarde um minuto entre envios.
+
+### Como funciona o bloqueio
+
+- Ao terceiro erro de login, o servidor bloqueia a conta por 10 minutos. A tela mostra o tempo restante mesmo se você atualizar a página.
+- Se o e-mail já estiver confirmado, use **Esqueci minha senha** durante esse período. O acesso é liberado assim que você confirma o código e define uma senha diferente da anterior. Entre com a nova senha.
+- Durante esse bloqueio, um código de recuperação incorreto acrescenta 10 minutos ao prazo e suspende novas tentativas até o fim da contagem. Se faltavam 7 minutos, passam a faltar 17. Códigos expirados não ampliam o prazo.
+- Fora do bloqueio de login, três erros de código bloqueiam a conta por 10 minutos. Aguarde o contador chegar a zero antes de tentar novamente.
 
 **Já usava a versão 1.0.0?** Entre com a senha atual e abra **Ajustes → Acesso e recuperação → Vincular e-mail**. Informe o e-mail e a senha atual, depois digite o código recebido. As despesas são preservadas. Antes desse vínculo, a recuperação usa o código de reserva, o autenticador ou um dispositivo autorizado previamente.
 
@@ -77,8 +84,8 @@ Esta versão inclui a aplicação e o esquema do banco. Cada instalação precis
 Em produção, a API fica fechada por padrão. O modelo de identidade pressupõe um gateway compatível com ChatGPT Sites que autentique o visitante, remova os cabeçalhos de identidade enviados pelo cliente e forneça a identidade verificada ao Worker. Só habilite `TRUST_SITES_IDENTITY=1` se a origem estiver restrita a esse gateway. Em outra plataforma, substitua o adaptador em `app/chatgpt-auth.ts` e valide a sessão no servidor antes de liberar as rotas privadas.
 
 - A senha adicional exige 12 caracteres, letras maiúsculas e minúsculas, número e símbolo. O armazenamento usa bcrypt com custo 11.
-- Três tentativas inválidas de senha ou código bloqueiam o acesso por dez minutos. O contador fica no banco.
-- Além do e-mail, a recuperação aceita um código por notificação em aparelho autorizado, um autenticador previamente configurado ou um código de reserva de uso único.
+- O banco mantém os contadores de senha e de código separados. O bloqueio invalida as sessões anteriores.
+- Fora do bloqueio, a recuperação também aceita um código por notificação em aparelho autorizado, um autenticador previamente configurado ou um código de reserva de uso único.
 - Os lançamentos são cifrados com AES-256-GCM. O servidor os decifra para atender a solicitações autorizadas. Os arquivos exportados não têm senha.
 
 Use descrições simples. Não registre documentos, senhas, números de cartão ou dados bancários.

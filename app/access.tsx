@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Mail,
   Bell,
@@ -96,6 +96,13 @@ function CodeField({ code, set }: { code: string; set: (v: string) => void }) {
         required
         placeholder="000000"
         maxLength={6}
+        onPaste={(event) => {
+          const digits = event.clipboardData.getData("text").replace(/\D/g, "");
+          if (digits.length === 6) {
+            event.preventDefault();
+            set(digits);
+          }
+        }}
         inputMode="numeric"
         pattern="[0-9]{6}"
         autoComplete="one-time-code"
@@ -445,7 +452,9 @@ export function AccessForm({
   legal: () => void;
   refresh: () => void;
 }) {
-  const [mode, modeSet] = useState<"login" | "choose" | "backup" | "push" | "totp" | "email">("login");
+  const [mode, modeSet] = useState<"login" | "signup" | "choose" | "backup" | "push" | "totp" | "email">(
+    "login",
+  );
   const [email, setEmail] = useState(""),
     [resent, setResent] = useState(false),
     [pass, setPass] = useState(""),
@@ -454,15 +463,25 @@ export function AccessForm({
     [busy, busySet] = useState(false),
     [error, setError] = useState(""),
     [agreed, setAgreed] = useState(false);
-  const create = account.state === "new",
-    reset = mode !== "login",
+  const firstVisit = account.state === "new",
+    create = firstVisit && mode === "signup",
+    reset = mode !== "login" && !create,
     fresh = create || reset,
     blocked = account.state === "blocked";
-  const remaining = useCountdown(account.blocked);
-  const wait = useCountdown(account.resendAt);
+  const offset = useMemo(
+    () => (account.serverTime ? Date.now() - account.serverTime : 0),
+    [account.serverTime],
+  );
+  const remaining = useCountdown(account.blocked ? account.blocked + offset : 0);
+  const wait = useCountdown(account.resendAt ? account.resendAt + offset : 0);
   useEffect(() => {
-    if (!remaining && blocked) refresh();
-  }, [remaining, blocked, refresh]);
+    if (!remaining && blocked && mode !== "email") refresh();
+  }, [remaining, blocked, refresh, mode]);
+  const timer = (
+    <strong className="code lockTimer" role="timer" aria-label="Tempo restante">
+      {String(Math.floor(remaining / 60)).padStart(2, "0")}:{String(remaining % 60).padStart(2, "0")}
+    </strong>
+  );
   function go(m: typeof mode) {
     setError("");
     setCode("");
@@ -473,6 +492,10 @@ export function AccessForm({
   }
   async function emailCode() {
     if (busy) return;
+    if (firstVisit) {
+      setError("Esta conta do ChatGPT ainda não tem cadastro. Selecione Criar conta para começar.");
+      return;
+    }
     if (wait) {
       if (!account.codeAvailable) {
         setError("Aguarde um minuto entre os envios de código.");
@@ -490,7 +513,7 @@ export function AccessForm({
         setResent(true);
       } else go("email");
     } catch (e) {
-      if (mode === "login") go("choose");
+      if (mode === "login" && !blocked) go("choose");
       setError((e as Error).message);
     } finally {
       busySet(false);
@@ -510,7 +533,7 @@ export function AccessForm({
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || blocked) return;
+    if (busy || (blocked && (!account.recoverable || mode !== "email"))) return;
     if (fresh && !strong(pass)) {
       setError("Confira os requisitos da senha. Use no máximo 72 bytes.");
       return;
@@ -542,20 +565,39 @@ export function AccessForm({
       <PlayCircle size={18} /> Ver demonstração
     </button>
   );
-  if (blocked)
+  if (blocked && (!account.recoverable || mode !== "email"))
     return (
       <div className="stack centered">
         <span className="seal">
           <ShieldAlert />
         </span>
         <h2>Acesso bloqueado</h2>
-        <p>
-          Houve três tentativas incorretas. Aguarde o fim do bloqueio de 10 minutos para tentar novamente.
+        <p role="alert">
+          {account.lockReason === "extended"
+            ? "Código incorreto. Somamos 10 minutos ao tempo restante. Aguarde para tentar novamente."
+            : account.recoverable
+              ? "Você errou a senha três vezes. Aguarde o contador ou redefina sua senha por e-mail para entrar antes."
+              : "Houve três tentativas incorretas. Aguarde o fim do bloqueio para tentar novamente."}
         </p>
-        <strong className="code" role="timer">
-          {String(Math.floor(remaining / 60)).padStart(2, "0")}:{String(remaining % 60).padStart(2, "0")}
-        </strong>
-        <Button disabled>Entrar</Button>
+        {timer}
+        {account.recoverable && (
+          <>
+            <Note error={error} />
+            <Button
+              kind="primary"
+              onClick={emailCode}
+              disabled={busy || (wait > 0 && !account.codeAvailable)}
+            >
+              <Mail />
+              {busy
+                ? "Enviando…"
+                : wait > 0 && !account.codeAvailable
+                  ? "Enviar código em " + wait + "s"
+                  : "Esqueci minha senha"}
+            </Button>
+            <p className="lockHint">Um código incorreto acrescenta 10 minutos ao bloqueio.</p>
+          </>
+        )}
       </div>
     );
   if (account.state === "offline")
@@ -621,8 +663,10 @@ export function AccessForm({
     <div className="stack">
       {create && (
         <>
-          <h1>Crie seu acesso</h1>
-          <p>Confirme seu e-mail com um código de seis dígitos para ativar a conta.</p>
+          <h1>Criar conta</h1>
+          <p>
+            Enviaremos um código de seis dígitos por e-mail. Sua conta só será ativada após a confirmação.
+          </p>
           <MailSetup account={account} call={call} initial />
         </>
       )}
@@ -646,6 +690,15 @@ export function AccessForm({
                 "Use o último código de reserva que você guardou."
               )}
             </p>
+            {blocked && remaining > 0 && (
+              <div className="lockWarning">
+                {timer}
+                <p>
+                  O código correto e uma nova senha liberam a conta. Um erro no código soma 10 minutos ao
+                  bloqueio.
+                </p>
+              </div>
+            )}
             <CodeField code={code} set={setCode} />
             {mode === "email" && (
               <>
@@ -669,11 +722,11 @@ export function AccessForm({
           <>
             <h1>Acesse sua conta</h1>
             <p>
-              {account.emailVerified
-                ? "Entre com o e-mail confirmado e sua senha."
-                : "Digite a senha do Saldo em Dia para acessar suas despesas."}
+              {firstVisit || account.emailVerified
+                ? "Entre com seu e-mail e senha para acompanhar suas despesas."
+                : "Use sua senha atual. Depois, confirme o e-mail em Ajustes."}
             </p>
-            {account.emailVerified && <EmailField value={email} set={setEmail} />}
+            {(account.emailVerified || firstVisit) && <EmailField value={email} set={setEmail} />}
           </>
         )}
         <Password value={pass} setValue={setPass} fresh={fresh} />
@@ -704,19 +757,46 @@ export function AccessForm({
         )}
         <Note error={error} />
         <Button type="submit" disabled={busy || (create && account.mailReady === false)} kind="primary">
-          {busy ? "Aguarde…" : create ? "Criar acesso" : reset ? "Salvar nova senha" : "Entrar"}
+          {busy
+            ? "Aguarde…"
+            : create
+              ? "Criar conta"
+              : reset
+                ? blocked && remaining
+                  ? "Redefinir senha e desbloquear"
+                  : "Salvar nova senha"
+                : "Entrar"}
         </Button>
         {!create && (
           <button
             className="textBtn"
             disabled={busy}
             type="button"
-            onClick={() => (reset ? go("login") : account.emailVerified ? emailCode() : go("choose"))}
+            onClick={() =>
+              reset ? go("login") : firstVisit || account.emailVerified ? emailCode() : go("choose")
+            }
           >
-            {reset ? "Voltar ao login" : "Esqueci minha senha"}
+            {reset
+              ? blocked && remaining
+                ? "Voltar ao contador"
+                : "Voltar ao login"
+              : "Esqueci minha senha"}
           </button>
         )}
-        {reset && (
+        {firstVisit && !reset && (
+          <div className="switchAccess">
+            <span>{create ? "Já tem uma conta?" : "Não tem uma conta?"}</span>
+            <button
+              type="button"
+              className="textBtn"
+              disabled={busy}
+              onClick={() => go(create ? "login" : "signup")}
+            >
+              {create ? "Entrar" : "Criar conta"}
+            </button>
+          </div>
+        )}
+        {reset && !blocked && (
           <button type="button" className="textBtn" disabled={busy} onClick={() => go("choose")}>
             Usar outro método
           </button>
@@ -865,9 +945,11 @@ export function Backup({
         <p>
           {account.activated
             ? "E-mail confirmado e conta ativada. Guarde o código e entre com seu e-mail e senha. "
-            : account.state === "locked"
-              ? "Sua senha foi atualizada. Entre novamente depois de guardar o novo código. "
-              : ""}
+            : account.unlocked
+              ? "Senha atualizada e acesso desbloqueado. Entre novamente com a nova senha. "
+              : account.state === "locked"
+                ? "Sua senha foi atualizada. Entre novamente depois de guardar o novo código. "
+                : ""}
           Guarde este código de uso único em um lugar seguro. Ele permite recuperar a senha e só aparece
           agora.
         </p>
@@ -953,8 +1035,9 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
         <ShieldCheck /> Acesso e recuperação
       </h2>
       <p>
-        A senha protege as despesas desta conta. Três erros de senha ou de código bloqueiam o acesso por 10
-        minutos.
+        Três erros de senha bloqueiam o acesso por 10 minutos. Com o e-mail confirmado, você pode redefinir a
+        senha durante esse período. Um código errado soma 10 minutos ao tempo restante e suspende a
+        recuperação.
       </p>
       <h3>Recuperação por e-mail</h3>
       <LinkEmail account={account} call={call} />

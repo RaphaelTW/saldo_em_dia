@@ -11,6 +11,8 @@ export const accounts = sqliteTable("accounts", {
   backup: text("backup").notNull(),
   failures: integer("failures").notNull().default(0),
   blocked: integer("blocked").notNull().default(0),
+  lockReason: text("lock_reason"),
+  codeFailures: integer("code_failures").notNull().default(0),
   generation: integer("generation").notNull().default(1),
   channel: text("channel"),
   challenge: text("challenge"),

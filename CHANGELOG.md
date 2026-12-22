@@ -2,6 +2,8 @@
 
 ## Próxima versão
 
+- Telas separadas para entrar e criar conta, com acesso à recuperação de senha pelo login.
+- Desbloqueio antecipado por e-mail após três erros de login. Um código errado durante o bloqueio soma dez minutos ao tempo restante.
 - Ativação obrigatória por e-mail antes do primeiro login e recuperação com código de seis dígitos.
 - E-mail cifrado, códigos de uso único com validade de dez minutos e limite de reenvio.
 - Configuração de remetente com teste de envio e vínculo de e-mail para contas existentes.

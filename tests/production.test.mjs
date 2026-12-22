@@ -150,6 +150,13 @@ test("Pacote de produção, CSP, senha e persistência com D1 efêmero", async (
     headers.cookie = (await post({ action: "login", email, password })).headers
       .get("set-cookie")
       .split(";")[0];
+    for (const status of [403, 403, 429]) {
+      const invalid = await post({ action: "login", email, password: "senha incorreta" });
+      assert.equal(invalid.status, status);
+    }
+    const lock = await (await mf.dispatchFetch(url, { headers })).json();
+    assert.equal(lock.state, "blocked");
+    assert.equal(lock.recoverable, true);
     assert.equal((await post({ action: "requestEmail", email: "outro@example.invalid" })).status, 200);
     assert.equal(mail.sent.at(-1).email, email);
     const changed = "B#2a" + randomBytes(12).toString("hex");
@@ -160,6 +167,7 @@ test("Pacote de produção, CSP, senha e persistência com D1 efêmero", async (
       password: changed,
     });
     assert.equal(reset.status, 200);
+    assert.equal((await reset.json()).unlocked, true);
     assert.equal((await (await mf.dispatchFetch(url, { headers })).json()).state, "locked");
     assert.equal((await post({ action: "login", email, password })).status, 403);
     const finalLogin = await (await post({ action: "login", email, password: changed })).json();

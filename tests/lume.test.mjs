@@ -234,9 +234,101 @@ test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recu
     const expire = async () => db.prepare("UPDATE accounts SET blocked=0").run();
     await expire();
     assert.equal((await api()).state, "locked");
+    const loginBlock = async () => {
+      // Clique em Entrar com senha incorreta três vezes.
+      for (const count of [2, 1]) assert.equal((await api(wrong)).attempts, count);
+      const locked = await api(wrong);
+      assert.equal(locked.status, 429);
+      assert.equal(locked.lockReason, "login");
+      assert.equal(locked.recoverable, true);
+      assert.equal(locked.ledger, undefined);
+      assert.ok(locked.blocked - locked.serverTime > 598000);
+      assert.equal((await api()).blocked, locked.blocked);
+      return locked;
+    };
+    const changePass = (code, value = next) => ({ action: "reset", method: "email", password: value, code });
+    const requestUnlock = async () => {
+      const delivery = await api({ action: "requestEmail", email: "outra@example.invalid" });
+      assert.equal(delivery.sent, true);
+      assert.equal(mail.sent.at(-1).email, email);
+      assert.equal((await api()).codeAvailable, true);
+      return mail.sent.at(-1).code;
+    };
+    const afterMinute = () => db.prepare("UPDATE accounts SET email_sent=0 WHERE owner='a'").run();
+    await t.test(
+      "Código de recuperação incorreto soma 10 minutos ao prazo anterior uma única vez",
+      async () => {
+        const lock = await loginBlock();
+        assert.equal(
+          (await api({ action: "reset", method: "backup", code: confirmed.backup, password: next })).status,
+          429,
+        );
+        assert.equal((await api({ action: "requestCode" })).status, 429);
+        assert.equal((await api(changePass("000000"))).status, 403);
+        assert.equal((await raw()).blocked, lock.blocked);
+        // Simula três minutos transcorridos, sem esperar no teste.
+        await db.prepare("UPDATE accounts SET blocked=blocked-180000 WHERE owner='a'").run();
+        const current = (await raw()).blocked;
+        const code = await requestUnlock();
+        assert.equal((await raw()).blocked, current);
+        const bad = changePass(code === "000000" ? "111111" : "000000");
+        const both = await Promise.all([api(bad), api(bad)]);
+        for (const r of both) {
+          assert.equal(r.blocked, current + 600000);
+          assert.equal(r.status, 429);
+          assert.equal(r.recoverable, false);
+          assert.equal(r.lockReason, "extended");
+        }
+        assert.equal((await api(changePass(code))).status, 429);
+        assert.equal((await api({ action: "requestEmail" })).status, 429);
+        assert.equal((await api({ action: "login", email, password })).blocked, current + 600000);
+        assert.equal((await raw()).email_challenge, null);
+        await expire();
+        await afterMinute();
+        assert.equal((await api({ action: "login", email, password })).state, "open");
+      },
+    );
+    await t.test(
+      "A senha nova com código correto remove o bloqueio, revoga sessões e preserva os lançamentos",
+      async () => {
+        const lock = await loginBlock();
+        const stale = await requestUnlock();
+        await db.prepare("UPDATE accounts SET email_expires=0 WHERE owner='a'").run();
+        assert.equal((await api(changePass(stale))).status, 403);
+        assert.equal((await api()).blocked, lock.blocked);
+        await afterMinute();
+        const code = await requestUnlock();
+        assert.equal((await api(changePass(code, "curta"))).status, 400);
+        assert.equal((await api(changePass(code, password))).status, 400);
+        assert.equal((await api()).state, "blocked");
+        const ok = await api(changePass(code));
+        assert.equal(ok.unlocked, true);
+        assert.equal(ok.state, "locked");
+        assert.equal(ok.ledger, undefined);
+        const row = await raw();
+        assert.equal(row.blocked, 0);
+        assert.equal(row.lock_reason, null);
+        assert.equal(row.failures + row.code_failures, 0);
+        assert.equal(row.email_challenge, null);
+        assert.equal((await api()).state, "locked");
+        assert.equal((await api(changePass(code))).status, 403);
+        assert.equal((await api({ action: "login", email, password })).attempts, 2);
+        const reopened = await api({ action: "login", email, password: next });
+        assert.equal(reopened.ledger.entries[0].name, entry.name);
+        assert.equal(
+          (await api({ action: "reset", method: "backup", password, code: ok.backup })).status,
+          200,
+        );
+        await afterMinute();
+      },
+    );
+
+    const savedBackup = await api({ action: "login", email, password });
+    ck = savedBackup.cookie.split(";")[0];
+    const renewed = await api({ action: "renewBackup" });
     const wrongCode = {
       action: "reset",
-      code: confirmed.backup === "000123" ? "123456" : "000123",
+      code: renewed.backup === "000123" ? "123456" : "000123",
       password: next,
       method: "backup",
     };
@@ -245,7 +337,7 @@ test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recu
     assert.equal((await api(wrongCode)).state, "blocked");
     assert.ok((await raw()).blocked > Date.now() + 598000);
     await expire();
-    const reset = await api({ ...wrongCode, code: confirmed.backup });
+    const reset = await api({ ...wrongCode, code: renewed.backup });
     assert.equal(reset.state, "locked");
     assert.match(reset.backup, /^\d{6}$/);
     assert.equal((await api({ action: "login", email, password })).status, 403);

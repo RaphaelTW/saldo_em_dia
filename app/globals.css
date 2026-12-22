@@ -2913,3 +2913,34 @@ input.p-field.p-field-touch.code {
   color: var(--sub);
   opacity: 1;
 }
+
+.switchAccess {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  font-size: 0.94rem;
+  color: var(--sub);
+  gap: 6px;
+}
+.switchAccess .textBtn {
+  font-size: inherit;
+  font-weight: 650;
+}
+.lockTimer {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .06em;
+}
+.lockWarning {
+  display: grid;
+  gap: 6px;
+  background: var(--soft);
+  padding: 14px;
+  border-radius: 14px;
+  text-align: center;
+}
+.lockWarning p, .lockedCard .lockHint {
+  color: var(--sub);
+  font-size: .9rem;
+  line-height: 1.5;
+}

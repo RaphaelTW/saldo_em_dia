@@ -322,6 +322,10 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
 export type Access = {
   state: "anonymous" | "new" | "pending" | "locked" | "open" | "blocked" | "offline";
   blocked?: number;
+  serverTime?: number;
+  lockReason?: "login" | "code" | "extended" | null;
+  recoverable?: boolean;
+  unlocked?: boolean;
   revision?: number;
   ledger?: Ledger;
   push?: boolean;

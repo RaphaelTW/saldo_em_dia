@@ -58,6 +58,8 @@ type Account = {
   generation: number;
   blocked: number;
   failures: number;
+  code_failures: number;
+  lock_reason: "login" | "code" | "extended" | null;
   challenge: string | null;
   channel: string | null;
   expires: number;
@@ -88,8 +90,35 @@ function json(out: object, status = 200, cookie?: string) {
   return Response.json(out, { status, headers });
 }
 const problem = (error: string, status = 400) => json({ error }, status);
-const blocked = (until: number) =>
-  json({ state: "blocked", blocked: until, error: "Acesso bloqueado por 10 minutos." }, 429, "");
+function blocked(row: Account, address: string) {
+  const recoverable = row.lock_reason === "login" && !!row.email_verified_at && !!address;
+  const now = Date.now();
+  const response = json(
+    {
+      state: "blocked",
+      blocked: row.blocked,
+      serverTime: now,
+      lockReason: row.lock_reason,
+      recoverable,
+      ...(recoverable
+        ? {
+            emailVerified: true,
+            maskedEmail: maskEmail(address),
+            codeAvailable: !!row.email_challenge && row.email_expires > now,
+            resendAt: row.email_sent + MIN,
+          }
+        : {}),
+      error:
+        row.lock_reason === "extended"
+          ? "Código incorreto. Foram acrescentados 10 minutos ao bloqueio."
+          : "Acesso bloqueado por 10 minutos.",
+    },
+    429,
+    "",
+  );
+  response.headers.set("Retry-After", String(Math.max(1, Math.ceil((row.blocked - now) / 1000))));
+  return response;
+}
 const timeout = () => json({ state: "locked", error: "A sessão terminou. Entre novamente." }, 401, "");
 const conflict = () =>
   problem("Houve uma alteração em outra tela. Atualize a página e tente novamente.", 409);
@@ -189,7 +218,20 @@ export async function handle(
       problem("Use pelo menos 12 caracteres, maiúscula, minúscula, número e símbolo. Máximo de 72 bytes.");
     const get = () => q("SELECT * FROM accounts WHERE owner=?", owner).first<Account>();
     const acc = await get();
-    if (acc && acc.blocked > now) return blocked(acc.blocked);
+    const address = acc?.email ? open<string>("email", acc.email) : "";
+    // O bloqueio de senha abre somente o envio e a validação por e-mail.
+    // O envio não muda o prazo nem cria uma sessão.
+    const duringLock = !!acc && acc.blocked > now;
+    if (
+      duringLock &&
+      !(
+        acc.lock_reason === "login" &&
+        acc.email_verified_at &&
+        address &&
+        (action === "requestEmail" || (action === "reset" && data.method === "email"))
+      )
+    )
+      return blocked(acc, address);
 
     // O e-mail do gateway só identifica o administrador do remetente.
     // A conta financeira continua vinculada exclusivamente ao ID do visitante.
@@ -278,6 +320,7 @@ export async function handle(
     });
     if (!acc) {
       if (!post) return json({ state: "new", ...(await mailStatus()) });
+      if (action === "login") return problem("Confira o e-mail e a senha ou crie sua conta.", 403);
       if (action !== "register") return problem("Crie seu acesso primeiro.", 403);
       if (!submittedEmail) return invalidEmail();
       if (!strong(pass)) return invalid();
@@ -307,7 +350,6 @@ export async function handle(
     }
     const a = acc,
       gen = a.generation;
-    const address = a.email ? open<string>("email", a.email) : "";
     const active = !!a.email_verified_at;
     const methods = {
       push: !!a.channel,
@@ -331,37 +373,63 @@ export async function handle(
       ...(await mailStatus()),
       publicKey: env.LUME_VAPID_PUBLIC,
     });
+    async function updatedLock() {
+      const current = await get();
+      return current && current.blocked > Date.now() ? blocked(current, address) : conflict();
+    }
     async function fail() {
-      // A comparação e a contagem finais são atômicas mesmo entre abas.
+      const passwordAttempt = action === "login" || action === "linkEmail";
+      const field = passwordAttempt ? "failures" : "code_failures";
+      const other = passwordAttempt ? "code_failures" : "failures";
+      // Os nomes de coluna são constantes internas. Uma única atualização
+      // contabiliza a tentativa mesmo em solicitações simultâneas.
       const result = await q(
-        `UPDATE accounts SET failures=CASE WHEN failures>=2 THEN 0 ELSE failures+1 END,
-        blocked=CASE WHEN failures>=2 THEN ? ELSE 0 END,
-        generation=generation+CASE WHEN failures>=2 THEN 1 ELSE 0 END,
-        challenge=CASE WHEN failures>=2 THEN NULL ELSE challenge END,
-        email_challenge=CASE WHEN failures>=2 THEN NULL ELSE email_challenge END
-        WHERE owner=? AND generation=? AND blocked<=? RETURNING failures,blocked`,
-        now + DURATION,
+        `UPDATE accounts SET
+        ${field}=CASE WHEN ${field}>=2 THEN 0 ELSE ${field}+1 END,
+        ${other}=CASE WHEN ${field}>=2 THEN 0 ELSE ${other} END,
+        blocked=CASE WHEN ${field}>=2 THEN ? ELSE 0 END,
+        lock_reason=CASE WHEN ${field}>=2 THEN ? ELSE NULL END,
+        generation=generation+CASE WHEN ${field}>=2 THEN 1 ELSE 0 END,
+        challenge=CASE WHEN ${field}>=2 THEN NULL ELSE challenge END,
+        email_challenge=CASE WHEN ${field}>=2 THEN NULL ELSE email_challenge END
+        WHERE owner=? AND generation=? AND blocked<=? RETURNING ${field} AS count,blocked`,
+        Date.now() + DURATION,
+        passwordAttempt ? "login" : "code",
         owner,
         gen,
         now,
-      ).first<{ failures: number; blocked: number }>();
-      if (result?.blocked) return blocked(result.blocked);
-      if (!result) {
-        const re = await get();
-        return re && re.blocked > now ? blocked(re.blocked) : timeout();
-      }
-      const n = 3 - result.failures;
+      ).first<{ count: number; blocked: number }>();
+      if (!result || result.blocked) return updatedLock();
+      const n = 3 - result.count;
       return json(
         {
           error:
-            (action === "login" || action === "linkEmail"
-              ? "E-mail ou senha incorretos. "
-              : "Código inválido ou expirado. ") +
+            (passwordAttempt ? "E-mail ou senha incorretos. " : "Código inválido ou expirado. ") +
             (n === 1 ? "Resta 1 tentativa." : "Restam " + n + " tentativas."),
           attempts: n,
         },
         403,
       );
+    }
+    async function wrongUnlockCode() {
+      // Só um desafio ativo pode estender o bloqueio. O mesmo erro enviado
+      // duas vezes não soma dois períodos e um código expirado não penaliza.
+      if (!a.email_challenge || a.email_expires <= Date.now())
+        return problem("Solicite um novo código. O anterior não está mais válido.", 403);
+      await q(
+        `UPDATE accounts SET blocked=blocked+?, lock_reason='extended', generation=generation+1,
+         failures=0, code_failures=0, email_challenge=NULL, email_expires=0, challenge=NULL
+         WHERE owner=? AND generation=? AND blocked=? AND blocked>? AND lock_reason='login'
+         AND email_challenge=? AND email_expires>?`,
+        DURATION,
+        owner,
+        gen,
+        a.blocked,
+        Date.now(),
+        a.email_challenge,
+        Date.now(),
+      ).run();
+      return updatedLock();
     }
     const validMailCode = (kind: "activate" | "recover" | "link", to: string) =>
       /^\d{6}$/.test(code) &&
@@ -378,7 +446,7 @@ export async function handle(
       const res = await q(
         `UPDATE accounts SET email_challenge=?, email_expires=?, email_sent=?, email=?
          WHERE owner=? AND generation=? AND email IS ? AND email_verified_at IS ?
-         AND blocked<=? AND email_sent<=?
+         AND blocked=? AND email_sent<=?
          AND (?=0 OR EXISTS (SELECT 1 FROM sessions WHERE token=? AND owner=? AND generation=? AND expires>?))`,
         challenge,
         now + DURATION,
@@ -388,7 +456,7 @@ export async function handle(
         gen,
         a.email,
         a.email_verified_at,
-        now,
+        a.blocked,
         now - MIN,
         kind === "link" ? 1 : 0,
         tk,
@@ -425,7 +493,7 @@ export async function handle(
       const backup = six();
       const verified = await q(
         `UPDATE accounts SET email_verified_at=?, email_challenge=NULL, email_expires=0,
-         email_sent=0, failures=0, backup=?, generation=generation+1
+         email_sent=0, failures=0, code_failures=0, lock_reason=NULL, backup=?, generation=generation+1
          WHERE owner=? AND generation=? AND blocked<=? AND email=? AND email_verified_at IS NULL
          AND email_challenge=? AND email_expires>?`,
         now,
@@ -503,7 +571,8 @@ export async function handle(
     }
     if (action === "reset") {
       if (!strong(pass)) return invalid();
-      if (!/^\d{6}$/.test(code)) return await fail();
+      if (!/^\d{6}$/.test(code))
+        return duringLock ? problem("Digite os seis dígitos do código.") : await fail();
       let valid = false,
         step = a.last_step;
       if (data.method === "email") valid = active && validMailCode("recover", address);
@@ -516,18 +585,20 @@ export async function handle(
           valid = step > a.last_step;
         }
       }
-      if (!valid) return await fail();
+      if (!valid) return duringLock ? await wrongUnlockCode() : await fail();
+      if (duringLock && (await compare(pass, a.password)))
+        return problem("Escolha uma senha diferente da atual.");
       const newBackup = six();
       const updated = await q(
-        `UPDATE accounts SET password=?,backup=?,generation=generation+1,failures=0,blocked=0,challenge=NULL,expires=0,last_step=?,pending=NULL,pending_until=0,email_challenge=NULL,email_expires=0
-       WHERE owner=? AND generation=? AND blocked<=? AND challenge IS ? AND authenticator IS ? AND backup=? AND (expires>? OR ?=0)
+        `UPDATE accounts SET password=?,backup=?,generation=generation+1,failures=0,code_failures=0,blocked=0,lock_reason=NULL,challenge=NULL,expires=0,last_step=?,pending=NULL,pending_until=0,email_challenge=NULL,email_expires=0
+       WHERE owner=? AND generation=? AND blocked=? AND challenge IS ? AND authenticator IS ? AND backup=? AND (expires>? OR ?=0)
        AND email_challenge IS ? AND (email_expires>? OR ?=0)`,
         await hash(pass, COST),
         pin("backup", newBackup),
         step,
         owner,
         gen,
-        now,
+        a.blocked,
         a.challenge,
         a.authenticator,
         a.backup,
@@ -539,7 +610,11 @@ export async function handle(
       ).run();
       if (!updated.meta.changes) return conflict();
       await q("DELETE FROM sessions WHERE owner=? AND generation<=?", owner, gen).run();
-      return json({ state: "locked", backup: newBackup, ...methods, codeAvailable: false }, 200, "");
+      return json(
+        { state: "locked", backup: newBackup, ...methods, codeAvailable: false, unlocked: duringLock },
+        200,
+        "",
+      );
     }
     if (action === "login") {
       if (
@@ -554,7 +629,7 @@ export async function handle(
       const results = await db.batch([
         q("DELETE FROM sessions WHERE owner=? AND (generation<>? OR expires<=?)", owner, gen, now),
         q(
-          "UPDATE accounts SET failures=0,blocked=0 WHERE owner=? AND generation=? AND blocked<=?",
+          "UPDATE accounts SET failures=0,code_failures=0,blocked=0,lock_reason=NULL WHERE owner=? AND generation=? AND blocked<=?",
           owner,
           gen,
           now,
@@ -607,7 +682,7 @@ export async function handle(
       }
       if (!validMailCode("link", submittedEmail)) return await fail();
       const linked = await update(
-        "email=?,email_verified_at=?,email_challenge=NULL,email_expires=0,email_sent=0,failures=0",
+        "email=?,email_verified_at=?,email_challenge=NULL,email_expires=0,email_sent=0,failures=0,code_failures=0",
         [seal("email", submittedEmail), now],
         "email IS NULL AND email_challenge=? AND email_expires>?",
         [a.email_challenge, Date.now()],
@@ -653,7 +728,7 @@ export async function handle(
       if (delta === null) return await fail();
       if (
         !(await update(
-          "authenticator=?,last_step=?,pending=NULL,pending_until=0,failures=0",
+          "authenticator=?,last_step=?,pending=NULL,pending_until=0,code_failures=0",
           [seal("otp", secret), Math.floor(now / 30000) + delta],
           "pending=?",
           [a.pending],

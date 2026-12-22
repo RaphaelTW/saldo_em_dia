@@ -300,7 +300,7 @@ export default function Dashboard({ signIn, signOut }: { signIn: string; signOut
   );
   const auth = (
     <AccessForm
-      key={account.state}
+      key={account.state + (account.lockReason || "")}
       demo={preview}
       account={account}
       call={call}
@@ -325,7 +325,7 @@ export default function Dashboard({ signIn, signOut }: { signIn: string; signOut
   const accountTitle = open
     ? "Minha conta"
     : account.state === "new"
-      ? "Criar acesso"
+      ? "Entrar ou criar conta"
       : account.state === "pending"
         ? "Ativar conta"
         : "Entrar";
