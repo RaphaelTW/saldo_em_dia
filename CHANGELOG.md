@@ -1,0 +1,15 @@
+# Histórico de versões
+
+## [1.0.0] — 22 de dezembro de 2026
+
+Primeira versão pública do Saldo em Dia.
+
+- Cadastro, edição, exclusão, divisão e pagamento de despesas mensais.
+- Recorrências com valor fixo ou variável e ajuste do vencimento em meses curtos.
+- Edição de uma ocorrência ou das próximas previsões, com preservação de pagamentos e alterações manuais.
+- Resumos por mês e categoria, pesquisa, filtros e exportação em Excel, CSV e JSON.
+- Interface em português com temas claro e escuro e navegação móvel.
+- Acesso pessoal, recuperação de senha e bloqueio temporário por tentativas inválidas.
+- Configuração local com banco separado, chaves de desenvolvimento e testes automatizados.
+
+[1.0.0]: https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.0.0

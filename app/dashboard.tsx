@@ -1,0 +1,786 @@
+"use client";
+import { useState, useEffect, useRef, useCallback } from "react";
+import {
+  LayoutDashboard,
+  ReceiptText,
+  ChartPie,
+  ChartNoAxesColumn,
+  Settings,
+  PanelLeftOpen,
+  PanelLeftClose,
+  Sun,
+  Moon,
+  UserRound,
+  Plus,
+  ChevronRight,
+  LockKeyhole,
+  ShieldCheck,
+  CircleHelp,
+  LogOut,
+  Cookie,
+  Eye,
+  EyeOff,
+  CalendarPlus,
+} from "lucide-react";
+import { type Ledger, type Access, type Op, type Category, applyOp, money, empty } from "@/lib/ledger";
+import { example } from "@/lib/demo";
+import { Brand, Button, Modal, Switch, HelpText } from "./ui";
+import { Manage, MonthPicker, type Popup } from "./forms";
+import { AccessForm, LockScreen, Backup, Security, request, type Call } from "./access";
+import {
+  Donut,
+  Summary,
+  Table,
+  CategoryPanel,
+  Reports,
+  filterRows,
+  initialFilter,
+  type FilterState,
+} from "./panels";
+const views = [
+  ["Visão geral", LayoutDashboard, "Início"],
+  ["Despesas", ReceiptText, "Despesas"],
+  ["Categorias", ChartPie, "Categorias"],
+  ["Relatórios", ChartNoAxesColumn, "Relatórios"],
+  ["Ajustes", Settings, "Ajustes"],
+] as const;
+type Saved = { theme: boolean; menu: boolean };
+const key = "lume.preferencias.v1";
+const none = { theme: false, menu: false };
+function monthNow() {
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
+}
+export default function Dashboard({ signIn, signOut }: { signIn: string; signOut: string }) {
+  const [dark, theme] = useState(false),
+    [mini, collapse] = useState(false),
+    [consent, consentSet] = useState<Saved>(none),
+    [draft, draftSet] = useState<Saved>(none),
+    [notice, noticeSet] = useState(false);
+  const [view, setView] = useState(0),
+    [month, setMonth] = useState("2026-12"),
+    [ledger, save] = useState<Ledger>(empty);
+  const [demo, setDemo] = useState(false);
+  const [account, setAccount] = useState<Access>({ state: "anonymous" }),
+    [ready, setReady] = useState(false),
+    [backup, backupSet] = useState("");
+  const [popup, pop] = useState<Popup | null>(null),
+    [details, showDetails] = useState(false),
+    [hidden, hide] = useState(false);
+  const [msg, setMsg] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const [f, filter] = useState<FilterState>(initialFilter);
+  const ref = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pause = useRef(false),
+    authEpoch = useRef(0);
+  const open = account.state === "open",
+    showAccess = !open && !demo;
+  const current = ledger.entries.filter((x) => x.date.startsWith(month)),
+    rows = filterRows(current, f);
+  const show = (n: number) => (hidden ? "••••••" : money(n));
+  const announce = useCallback((s: string) => {
+    clearTimeout(ref.current);
+    setMsg(s);
+    ref.current = setTimeout(() => setMsg(""), 3500);
+  }, []);
+  function close() {
+    pop(null);
+    setError("");
+  }
+  function dialog(p: Popup) {
+    setError("");
+    pop(p);
+  }
+  function cookies() {
+    draftSet(consent);
+    dialog({ type: "cookies" });
+  }
+  function setMonthView(m: string) {
+    setMonth(m);
+    filter(initialFilter);
+  }
+  function navigate(v: number) {
+    setView(v);
+    filter(initialFilter);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  function go(c: Category) {
+    navigate(1);
+    filter({ ...initialFilter, category: c });
+  }
+  function changeFilter(p: Partial<FilterState>) {
+    filter((old) => ({ ...old, page: 0, ...p }));
+  }
+  function setTheme() {
+    theme(!dark);
+    if (consent.theme)
+      try {
+        localStorage.setItem("lume.theme", !dark ? "dark" : "light");
+      } catch {}
+  }
+  function setMini() {
+    collapse(!mini);
+    if (consent.menu)
+      try {
+        localStorage.setItem("lume.menu", !mini ? "small" : "large");
+      } catch {}
+  }
+  function remember(c: Saved) {
+    consentSet(c);
+    noticeSet(false);
+    close();
+    try {
+      if (c.theme) localStorage.setItem("lume.theme", dark ? "dark" : "light");
+      else localStorage.removeItem("lume.theme");
+      if (c.menu) localStorage.setItem("lume.menu", mini ? "small" : "large");
+      else localStorage.removeItem("lume.menu");
+      if (c.theme || c.menu) localStorage.setItem(key, JSON.stringify(c));
+      else localStorage.removeItem(key);
+    } catch {
+      announce("O navegador bloqueou as preferências. Elas valem só nesta página.");
+    }
+  }
+  const process = useCallback((result: Access) => {
+    const { ledger: next, backup: code, uri, secret, ...rest } = result;
+    if (rest.state) {
+      setAccount(rest);
+      setDemo(false);
+      if (rest.state === "open" && next) {
+        save(next);
+        if (window.location.pathname === "/login") {
+          window.history.replaceState(window.history.state, "", "/");
+          document.title = "Saldo em Dia • Finanças pessoais";
+        }
+        setMonth(next.months.includes(monthNow()) ? monthNow() : next.months[0]);
+      } else {
+        save(empty());
+        hide(false);
+        backupSet("");
+        setMonth("2026-12");
+      }
+      pop(null);
+      setError("");
+      setView(0);
+      filter(initialFilter);
+    } else {
+      if (next) save(next);
+      setAccount((a) => ({ ...a, ...rest }));
+    }
+    if (code) backupSet(code);
+  }, []);
+  const refresh = useCallback(async () => {
+    const k = ++authEpoch.current;
+    try {
+      const r = await request("", {}, window.location.pathname === "/login");
+      if (k === authEpoch.current) process(r);
+    } catch {
+      if (k === authEpoch.current) process({ state: "offline" });
+    } finally {
+      setReady(true);
+    }
+  }, [process]);
+  useEffect(() => {
+    refresh();
+    try {
+      const raw = localStorage.getItem(key),
+        c = raw ? JSON.parse(raw) : none;
+      consentSet(c);
+      noticeSet(!(c.menu || c.theme));
+      if (c.theme) theme(localStorage.getItem("lume.theme") === "dark");
+      if (c.menu) collapse(localStorage.getItem("lume.menu") === "small");
+    } catch {
+      noticeSet(true);
+    }
+    const pageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) refresh();
+    };
+    window.addEventListener("pageshow", pageShow);
+    return () => {
+      clearTimeout(ref.current);
+      window.removeEventListener("pageshow", pageShow);
+    };
+  }, [refresh]);
+  useEffect(() => {
+    if (!open || !account.ends) return;
+    const end = setTimeout(
+      () => {
+        process({ state: "locked" });
+        refresh();
+      },
+      Math.max(0, account.ends - Date.now() + 300),
+    );
+    const check = async () => {
+      if (document.hidden || pause.current) return;
+      const k = authEpoch.current;
+      try {
+        const res = await request();
+        if (k !== authEpoch.current || pause.current) return;
+        if (res.state !== "open") process(res);
+        else if (res.revision !== account.revision && res.ledger && !popup) {
+          save(res.ledger);
+          setAccount((a) => ({ ...a, revision: res.revision }));
+        }
+      } catch {}
+    };
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearTimeout(end);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [open, account.ends, account.revision, process, refresh, popup]);
+  const call: Call = async (action, fields) => {
+    const k = ++authEpoch.current;
+    const res = await request(action, fields);
+    if (k !== authEpoch.current) throw new Error("A sessão foi alterada.");
+    process(res);
+    if (res.error) throw new Error(res.error);
+    return res;
+  };
+  async function submit(op: Op, success: string, m?: string) {
+    if (pause.current) return false;
+    if (!ready || (!open && !demo)) {
+      announce("Aguarde a verificação do acesso.");
+      return false;
+    }
+    pause.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      if (open) await call("change", { change: op, revision: account.revision });
+      else save(applyOp(ledger, op));
+      if (m) {
+        setMonthView(m);
+        if (view > 1) navigate(0);
+      }
+      close();
+      if (success) announce(success + (open ? "" : " Apenas na demonstração."));
+      return true;
+    } catch (err) {
+      const message = (err as Error).message;
+      if (popup) setError(message);
+      else announce(message);
+      return false;
+    } finally {
+      setBusy(false);
+      pause.current = false;
+    }
+  }
+  async function leave() {
+    try {
+      await call("logout");
+      refresh();
+    } catch {
+      announce("Não foi possível encerrar a sessão. Tente novamente.");
+    }
+  }
+  function preview() {
+    if (!ready || open || account.state === "blocked") return;
+    save(example());
+    setMonth("2026-12");
+    setDemo(true);
+    hide(false);
+    navigate(0);
+  }
+  function access() {
+    if (open) {
+      dialog({ type: "exit" });
+      return;
+    }
+    close();
+    setDemo(false);
+    save(empty());
+    setReady(false);
+    navigate(0);
+    refresh();
+  }
+  const toggleTheme = (
+    <button className="iconBtn" aria-label={dark ? "Usar tema claro" : "Usar tema escuro"} onClick={setTheme}>
+      {dark ? <Sun /> : <Moon />}
+    </button>
+  );
+  const auth = (
+    <AccessForm
+      key={account.state}
+      demo={preview}
+      account={account}
+      call={call}
+      signIn={signIn}
+      legal={() => showDetails(true)}
+      refresh={refresh}
+    />
+  );
+  const table = (
+    <Table
+      rows={rows}
+      f={f}
+      set={changeFilter}
+      display={show}
+      open={dialog}
+      toggle={(e) => submit({ op: "pay", id: e.id, paid: !e.paid }, "")}
+      busy={busy}
+      full={view === 1}
+      len={current.length}
+    />
+  );
+  const accountTitle = open ? "Minha conta" : account.state === "new" ? "Criar acesso" : "Entrar";
+  function nav(mobile = false) {
+    return (
+      <nav
+        id={mobile ? "menu-mobile" : "menu-lateral"}
+        className={mobile ? "mobileNav p-tab-bar" : "sideNav"}
+        aria-label="Navegação principal"
+      >
+        {views.map(([title, Icon, short], i) => (
+          <button
+            key={title}
+            title={title}
+            aria-label={title}
+            onClick={() => navigate(i)}
+            aria-current={view === i ? "page" : undefined}
+            className={mobile ? "p-tab-bar__tab" : "p-sidebar-row " + (view === i ? "p-selected" : "")}
+          >
+            <Icon />
+            <span>{mobile ? short : title}</span>
+          </button>
+        ))}
+      </nav>
+    );
+  }
+  return (
+    <div className={"app " + (dark ? "p-dark-mode dark" : "p-light-mode") + (mini ? " mini" : "")}>
+      {showAccess ? (
+        <LockScreen
+          signOut={ready && account.state !== "anonymous" ? signOut : undefined}
+          privacy={() => showDetails(true)}
+          cookies={cookies}
+          theme={toggleTheme}
+        >
+          {ready ? (
+            auth
+          ) : (
+            <div className="authLoading" role="status">
+              <h1>Acesse sua conta</h1>
+              <p>Verificando seu acesso…</p>
+            </div>
+          )}
+        </LockScreen>
+      ) : (
+        <>
+          <aside className="p-sidebar sidebar">
+            <div className="sideBrand">
+              <button
+                aria-label={mini ? "Abrir menu pela marca" : "Saldo em Dia, início"}
+                onClick={() => (mini ? setMini() : navigate(0))}
+              >
+                <Brand />
+              </button>
+              <button
+                title={mini ? "Abrir menu" : "Recolher menu"}
+                aria-label={mini ? "Abrir menu" : "Recolher menu"}
+                aria-controls="menu-lateral"
+                aria-expanded={!mini}
+                className="iconBtn collapse"
+                onClick={setMini}
+              >
+                {mini ? (
+                  <>
+                    <PanelLeftOpen />
+                    <b>Abrir</b>
+                  </>
+                ) : (
+                  <PanelLeftClose />
+                )}
+              </button>
+            </div>
+            {nav()}
+            <div className="sideBottom">
+              <button className="p-sidebar-row" onClick={() => dialog({ type: "help" })} title="Ajuda">
+                <CircleHelp />
+                <span>Ajuda</span>
+              </button>
+              <div className="p-sidebar-row modeRow">
+                <button onClick={setTheme} aria-label="Alternar tema" title="Alternar tema">
+                  {dark ? <Sun /> : <Moon />}
+                  <span>Modo escuro</span>
+                </button>
+                <Switch on={dark} change={setTheme} label="Modo escuro" />
+              </div>
+              <button className="account" onClick={access} title={accountTitle} aria-label={accountTitle}>
+                <i>
+                  <UserRound />
+                </i>
+                <span>
+                  <b>{accountTitle}</b>
+                  <small>{open ? "Acesso privado" : "Voltar ao acesso"}</small>
+                </span>
+                <ChevronRight />
+              </button>
+            </div>
+          </aside>
+          <div className="mobileHead">
+            <Brand />
+            <div>
+              {toggleTheme}
+              <Button className="compact" onClick={access}>
+                <UserRound />
+                {open ? "Conta" : accountTitle}
+              </Button>
+            </div>
+          </div>
+          {nav(true)}
+          <main className={"main " + (notice ? "hasNotice" : "")}>
+            <div className="workspace">
+              <div className="pageHead">
+                <div className="pageTitle">
+                  <h1>{views[view][0]}</h1>
+                  {!open && (
+                    <button
+                      className="badge"
+                      onClick={() => dialog({ type: "demo" })}
+                      title="Sobre a demonstração"
+                    >
+                      Demonstração
+                    </button>
+                  )}
+                  {open && view !== 0 && view !== 4 && (
+                    <button
+                      className="iconBtn"
+                      aria-label={hidden ? "Mostrar valores" : "Ocultar valores"}
+                      onClick={() => hide(!hidden)}
+                    >
+                      {hidden ? <EyeOff /> : <Eye />}
+                    </button>
+                  )}
+                </div>
+                {view !== 4 && (
+                  <div className="headingActions">
+                    <MonthPicker
+                      month={month}
+                      months={ledger.months}
+                      pick={setMonthView}
+                      add={() => dialog({ type: "month" })}
+                    />
+                    <Button kind="primary" className="newButton" onClick={() => dialog({ type: "edit" })}>
+                      <Plus />
+                      Nova despesa
+                    </Button>
+                  </div>
+                )}
+              </div>
+              {account.state === "offline" && (
+                <p className="offline">
+                  Sua sessão não pôde ser verificada. Apenas os exemplos estão disponíveis.{" "}
+                  <button className="textBtn" onClick={refresh}>
+                    Reconectar
+                  </button>
+                </p>
+              )}
+              {view === 0 && (
+                <>
+                  <Summary
+                    items={current}
+                    show={show}
+                    hidden={hidden}
+                    toggle={() => hide(!hidden)}
+                    findMissing={() => {
+                      navigate(1);
+                      filter({ ...initialFilter, status: "missing" });
+                    }}
+                  />
+                  <div className="columns">
+                    {table}
+                    <Donut items={current} show={show} go={go} />
+                  </div>
+                </>
+              )}
+              {view === 1 && table}
+              {view === 2 && <CategoryPanel items={current} show={show} go={go} />}
+              {view === 3 && (
+                <Reports
+                  ledger={ledger}
+                  month={month}
+                  show={show}
+                  go={(m) => {
+                    navigate(0);
+                    setMonthView(m);
+                  }}
+                  open={dialog}
+                />
+              )}
+              {view === 4 && (
+                <div className="settings">
+                  <div className="stack">
+                    <article className="panel setting stack">
+                      <h2>
+                        <Settings /> Preferências
+                      </h2>
+                      <div className="spread lineRow">
+                        <span>
+                          <Moon /> Modo escuro
+                        </span>
+                        <Switch label="Ativar modo escuro" on={dark} change={setTheme} />
+                      </div>
+                      <div className="spread lineRow">
+                        <span>
+                          <EyeOff /> Ocultar valores
+                        </span>
+                        <Switch label="Ocultar valores" on={hidden} change={() => hide(!hidden)} />
+                      </div>
+                      <Button onClick={() => dialog({ type: "month" })}>
+                        <CalendarPlus />
+                        Adicionar mês
+                      </Button>
+                      <Button onClick={cookies}>
+                        <Cookie />
+                        Preferências de cookies
+                      </Button>
+                      <Button onClick={() => showDetails(true)}>
+                        <ShieldCheck />
+                        Privacidade e termos
+                      </Button>
+                      <Button onClick={() => dialog({ type: "help" })}>
+                        <CircleHelp />
+                        Como usar o Saldo em Dia
+                      </Button>
+                    </article>
+                  </div>
+                  {open ? (
+                    <Security account={account} call={call} logout={leave} />
+                  ) : (
+                    <article className="panel setting stack">
+                      <h2>
+                        <LockKeyhole />
+                        Área pessoal
+                      </h2>
+                      <p>
+                        Você está vendo despesas fictícias. Entre na sua conta para salvar lançamentos
+                        pessoais.
+                      </p>
+                      <Button kind="primary" onClick={access}>
+                        {accountTitle}
+                      </Button>
+                      <HelpText />
+                    </article>
+                  )}
+                </div>
+              )}
+              <footer className="pageFoot">
+                <button onClick={() => showDetails(true)}>
+                  <ShieldCheck size={16} />
+                  Privacidade e termos
+                </button>
+                <button onClick={cookies}>Cookies</button>
+              </footer>
+            </div>
+          </main>
+        </>
+      )}
+      {popup && (
+        <Manage
+          allMonths={view === 3}
+          start={access}
+          key={popup.type + (popup.entry?.id || "")}
+          popup={popup}
+          ledger={ledger}
+          month={month}
+          close={close}
+          submit={submit}
+          filtered={view === 3 ? ledger.entries : rows}
+          pick={setMonthView}
+          demo={!open}
+          error={error}
+          busy={busy}
+          announce={announce}
+        />
+      )}
+      {popup?.type === "demo" && (
+        <Modal title="Modo de demonstração" close={close}>
+          <div className="stack">
+            <p>
+              Os valores são fictícios. Você pode testar tudo aqui. As alterações somem quando você recarregar
+              a página ou entrar na sua área pessoal.
+            </p>
+            <HelpText />
+            <Button kind="primary" onClick={access}>
+              {accountTitle}
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {popup?.type === "exit" && (
+        <Modal title="Minha conta" close={close}>
+          <div className="stack">
+            <p>Suas despesas estão salvas na sua área pessoal.</p>
+            <Button
+              onClick={() => {
+                close();
+                navigate(4);
+              }}
+            >
+              <Settings />
+              Ajustes de segurança
+            </Button>
+            <Button kind="primary" onClick={leave}>
+              <LogOut />
+              Sair do Saldo em Dia
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {backup && <Backup account={account} call={call} value={backup} close={() => backupSet("")} />}
+      {popup?.type === "help" && (
+        <Modal title="Como usar o Saldo em Dia" close={close}>
+          <div className="stack info">
+            {!open && (
+              <>
+                <p>A demonstração é temporária. Entre para acessar sua lista pessoal.</p>
+                <Button kind="primary" onClick={access}>
+                  {accountTitle}
+                </Button>
+              </>
+            )}
+            <h3>Menu e acesso</h3>
+            <p>
+              No computador, clique em “Abrir” abaixo da marca para expandir o menu. No celular, use a barra
+              inferior. Para voltar à tela de login, escolha “Minha conta” e depois “Sair do Saldo em Dia”.
+            </p>
+            <h3>Registrar e dividir</h3>
+            <p>
+              Em “Nova despesa”, informe o objeto, o vencimento e o valor integral. Para dividir em partes
+              iguais, indique o número de pessoas. Só a sua parte, arredondada ao centavo, entra no total.
+            </p>
+            <h3>Contas mensais</h3>
+            <p>
+              Em “Nova despesa”, escolha a data e ative “Repetir todo mês”. Use “Valor fixo” se o valor se
+              repete ou “Valor variável” para deixar as próximas contas em branco. Sem término, a conta também
+              aparece nos novos meses.
+            </p>
+            <p>
+              Para a fatura do cartão, escolha o dia 10 e “Valor variável”. Toque em “A preencher” quando
+              souber o valor. Só os valores informados entram nos totais.
+            </p>
+            <h3>Pagar e editar</h3>
+            <p>
+              Toque no status para marcar uma conta como paga ou pendente. Use os três pontos para editar,
+              duplicar ou excluir. “Duplicar mês” mantém as regras das contas recorrentes. Em “Editar
+              recorrência”, altere este mês e os próximos. Para parar, use “Excluir” e selecione “Este e as
+              próximas previsões” a partir do primeiro mês que quer remover.
+            </p>
+            <h3>Consultar e exportar</h3>
+            <p>
+              Toque no mês para mudar de período ou adicionar outro. Toque em uma categoria para ver suas
+              despesas. Em “Exportar”, escolha o período e o formato do arquivo.
+            </p>
+            <HelpText />
+            <button className="textBtn" onClick={() => showDetails(true)}>
+              Privacidade e termos
+            </button>
+          </div>
+        </Modal>
+      )}
+      {notice && (
+        <aside className="cookieBar" aria-label="Privacidade e cookies">
+          <div className="cookieContent">
+            <i>
+              <Cookie />
+            </i>
+            <div>
+              <b>Privacidade e cookies</b>
+              <p>
+                Cookies essenciais mantêm o acesso. Tema e menu são opcionais. Não informe dados sensíveis.{" "}
+                <button className="textBtn" onClick={() => showDetails(true)}>
+                  Ver termos
+                </button>
+              </p>
+            </div>
+          </div>
+          <div className="cookieActions">
+            <button className="textBtn" onClick={cookies}>
+              Personalizar
+            </button>
+            <Button className="compact" onClick={() => remember(none)}>
+              Só essenciais
+            </Button>
+            <Button className="compact" kind="primary" onClick={() => remember({ theme: true, menu: true })}>
+              Aceitar todos
+            </Button>
+          </div>
+        </aside>
+      )}
+      {popup?.type === "cookies" && (
+        <Modal title="Preferências de cookies" close={close}>
+          <div className="stack">
+            <p>
+              O acesso usa cookies essenciais. Você escolhe quais preferências o Saldo em Dia pode guardar
+              neste navegador.
+            </p>
+            <div className="spread lineRow">
+              <span>Salvar tema</span>
+              <Switch
+                label="Salvar tema"
+                on={draft.theme}
+                change={() => draftSet({ ...draft, theme: !draft.theme })}
+              />
+            </div>
+            <div className="spread lineRow">
+              <span>Salvar estado do menu</span>
+              <Switch
+                label="Salvar estado do menu"
+                on={draft.menu}
+                change={() => draftSet({ ...draft, menu: !draft.menu })}
+              />
+            </div>
+            <p className="helper">Sem opcionais, removemos as preferências e o aviso volta ao recarregar.</p>
+            <button className="textBtn" onClick={() => showDetails(true)}>
+              Privacidade e termos
+            </button>
+            <div className="actions">
+              <Button onClick={() => remember(none)}>Rejeitar opcionais</Button>
+              <Button kind="primary" onClick={() => remember(draft)}>
+                Salvar escolhas
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {details && (
+        <Modal title="Privacidade e termos de uso" close={() => showDetails(false)}>
+          <div className="stack info">
+            <h3>Controle pessoal</h3>
+            <p>
+              O Saldo em Dia organiza suas despesas. Informe apenas o nome simples da conta, data, valor,
+              categoria, divisão e situação. Nunca inclua documentos, dados bancários, senhas de outros
+              serviços ou informações sensíveis.
+            </p>
+            <h3>Sua responsabilidade</h3>
+            <p>
+              Conferir valores, vencimentos e pagamentos é responsabilidade sua. Marcar uma despesa não paga a
+              conta. O Saldo em Dia não realiza operações bancárias nem se responsabiliza por erros nos
+              lançamentos, atrasos, perdas ou decisões tomadas com base nos registros, nos limites da lei.
+            </p>
+            <h3>Dados e acesso</h3>
+            <p>
+              Seu acesso fica vinculado ao identificador da sua conta do ChatGPT. O banco guarda as despesas
+              cifradas, o hash da senha e os controles de recuperação. A demonstração usa apenas dados
+              fictícios. Você pode excluir lançamentos e exportar os dados. Proteja os arquivos baixados.
+            </p>
+            <h3>Cookies e notificações</h3>
+            <p>
+              Cookies essenciais mantêm as sessões. Com sua autorização, este aparelho lembra o tema e o menu.
+              Não usamos anúncios nem rastreadores. Ao ativar notificações, o serviço do navegador recebe
+              mensagens cifradas para entregar códigos de recuperação. Não compartilhe seus códigos.
+            </p>
+            <Button kind="primary" onClick={() => showDetails(false)}>
+              Entendi
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {msg && (
+        <div className="toast" role="status">
+          {msg}
+        </div>
+      )}
+    </div>
+  );
+}

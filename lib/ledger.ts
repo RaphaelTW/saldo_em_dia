@@ -1,0 +1,337 @@
+import { z } from "zod";
+
+export const categories = [
+  "Moradia",
+  "Alimentação",
+  "Transporte",
+  "Serviços",
+  "Lazer",
+  "Saúde",
+  "Educação",
+  "Compras",
+  "Outros",
+] as const;
+export type Category = (typeof categories)[number];
+export const monthsPT = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
+export function period(m: string, full = false) {
+  return monthsPT[+m.slice(5) - 1] + (full ? " de " : " ") + m.slice(0, 4);
+}
+export function dayLabel(d: string) {
+  return d.slice(8) + " " + monthsPT[+d.slice(5, 7) - 1].slice(0, 3).toLowerCase();
+}
+export function dateBR(d: string) {
+  return d.split("-").reverse().join("/");
+}
+export function increment(m: string, n: number) {
+  return new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 7);
+}
+export function moveDate(d: string, n: number) {
+  const m = increment(d, n);
+  const last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate();
+  return m + "-" + String(Math.min(+d.slice(8), last)).padStart(2, "0");
+}
+const validMonth = /^(?:19|20|21)\d{2}-(?:0[1-9]|1[012])$/;
+export const isMonth = (m: string) => validMonth.test(m);
+export function isDate(d: string) {
+  return isMonth(d.slice(0, 7)) && /^\d{4}-\d\d-(0[1-9]|[12]\d|3[01])$/.test(d) && moveDate(d, 0) === d;
+}
+export function money(n: number) {
+  return (n / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+export function parseMoney(raw: string) {
+  let s = raw.replace(/^R\$\s*/, "").trim();
+  if (/^\d{1,3}(?:\.\d{3})+(,\d{1,2})?$/.test(s)) s = s.replaceAll(".", "");
+  if (!/^\d{1,10}([,.]\d{1,2})?$/.test(s)) return 0;
+  const [w, f = ""] = s.split(/[.,]/);
+  return Number(w) * 100 + Number(f.padEnd(2, "0"));
+}
+export const requirements = [
+  ["12 caracteres ou mais", (p: string) => Array.from(p).length >= 12],
+  ["Letra maiúscula", (p: string) => /\p{Lu}/u.test(p)],
+  ["Letra minúscula", (p: string) => /\p{Ll}/u.test(p)],
+  ["Número", (p: string) => /[0-9]/.test(p)],
+  ["Símbolo especial", (p: string) => /[\p{P}\p{S}]/u.test(p)],
+] as const;
+export const strong = (p: string) =>
+  requirements.every((x) => x[1](p)) && new TextEncoder().encode(p).length <= 72;
+const fields = z
+  .object({
+    date: z.string().refine(isDate),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .refine((x) => !/@|\b(?:\d[. \/-]?){11,19}\b/.test(x))
+      .refine((x) => !/\p{Cc}/u.test(x)),
+    cents: z.number().int().positive().max(999999999999).nullable(),
+    split: z.number().int().min(1).max(100),
+    category: z.enum(categories),
+    paid: z.boolean(),
+  })
+  .strict()
+  .refine((x) => (x.cents === null ? !x.paid : x.cents >= x.split));
+const id = z.string().min(1).max(52);
+const repeat = z.number().int().min(1).max(36);
+const recurrence = z
+  .object({
+    mode: z.enum(["fixed", "variable"]),
+    until: z.string().regex(validMonth).optional(),
+  })
+  .strict();
+export const command = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("addMonth"), month: z.string().regex(validMonth) }).strict(),
+  z
+    .object({ op: z.literal("save"), id: id.optional(), entry: fields, recurrence: recurrence.optional() })
+    .strict(),
+  z.object({ op: z.literal("pay"), id, paid: z.boolean() }).strict(),
+  z.object({ op: z.literal("delete"), id, following: z.boolean().optional() }).strict(),
+  z.object({ op: z.literal("duplicate"), id, n: repeat }).strict(),
+  z.object({ op: z.literal("copy"), month: z.string().regex(validMonth), n: repeat }).strict(),
+]);
+export type Op = z.infer<typeof command>;
+export type Fields = z.infer<typeof fields>;
+export type Mode = z.infer<typeof recurrence>["mode"];
+export type Entry = Fields & { id: string; series: string; monthly?: Mode; automatic?: boolean };
+export type Plan = Pick<Fields, "name" | "category" | "split" | "cents"> & {
+  series: string;
+  start: string;
+  day: number;
+  until?: string;
+};
+export type Ledger = { months: string[]; entries: Entry[]; plans?: Plan[] };
+export function empty(): Ledger {
+  return { months: Array.from({ length: 13 }, (_, i) => increment("2026-12", i)), entries: [] };
+}
+export const share = (e: Fields) => (e.cents === null ? null : Math.round(e.cents / e.split));
+export const sum = (items: Entry[]) => items.reduce((total, x) => total + (share(x) ?? 0), 0);
+export function stats(items: Entry[]) {
+  const total = sum(items),
+    paid = items.filter((x) => x.paid),
+    amount = sum(paid);
+  return {
+    total,
+    amount,
+    pending: total - amount,
+    missing: items.filter((e) => e.cents === null).length,
+    paid: paid.length,
+    len: items.length,
+    ratio: total ? Math.round((100 * amount) / total) : 0,
+  };
+}
+export function breakdown(items: Entry[]) {
+  return categories
+    .map((category) => {
+      const records = items.filter((x) => x.category === category);
+      return { category, ...stats(records) };
+    })
+    .filter((g) => g.len)
+    .sort((a, b) => b.total - a.total);
+}
+export class InputError extends Error {}
+function active(plan: Plan, month: string) {
+  return plan.start <= month && (!plan.until || month <= plan.until);
+}
+export function planFor(ledger: Ledger, entry: Entry) {
+  return ledger.plans?.find((p) => p.series === entry.series && active(p, entry.date.slice(0, 7)));
+}
+export function dueDate(month: string, day: number) {
+  return moveDate(month + "-" + String(day).padStart(2, "0"), 0);
+}
+function scheduled(plan: Plan, month: string): Entry {
+  const { series, name, split, cents, category } = plan;
+  // O ID continua igual entre a leitura da conta e a primeira edição do mês.
+  return {
+    id: series + "@" + month,
+    series,
+    name,
+    split,
+    cents,
+    category,
+    date: dueDate(month, plan.day),
+    paid: false,
+    automatic: true,
+    monthly: cents === null ? "variable" : "fixed",
+  };
+}
+const fits = (l: Ledger) => new TextEncoder().encode(JSON.stringify(l)).length <= 1350000;
+export function withCurrentMonth(ledger: Ledger, month: string): Ledger {
+  if (!ledger.plans?.length || !isMonth(month)) return ledger;
+  const last = ledger.months.findLast((m) => m <= month);
+  if (!last || last === month) return ledger;
+  const months = ledger.months.slice(),
+    entries = ledger.entries.slice();
+  for (let m = increment(last, 1); m <= month; m = increment(m, 1)) {
+    const applicable = ledger.plans.filter((p) => active(p, m));
+    if (!applicable.length) continue;
+    months.push(m);
+    for (const p of applicable) entries.push(scheduled(p, m));
+  }
+  const next = { ...ledger, months: months.sort(), entries };
+  // Mesmo no limite de armazenamento é preciso conseguir abrir e exportar os dados.
+  return fits(next) ? next : ledger;
+}
+export function applyOp(ledger: Ledger, raw: Op): Ledger {
+  const parsed = command.safeParse(raw);
+  if (!parsed.success) throw new InputError("Confira a data, o valor e os demais campos.");
+  const c = parsed.data,
+    periods = new Set(ledger.months),
+    newMonths = new Set<string>();
+  let entries = ledger.entries.slice(),
+    plans = ledger.plans?.slice() || [];
+  function addMonth(m: string) {
+    if (!isMonth(m)) throw new InputError("Use um período entre 1900 e 2199.");
+    if (!periods.has(m)) newMonths.add(m);
+    periods.add(m);
+  }
+  function find(id: string) {
+    const i = entries.findIndex((e) => e.id === id);
+    if (i < 0) throw new InputError("Esta despesa não foi encontrada.");
+    return i;
+  }
+  // Os lançamentos pagos ou editados à mão são exceções e não podem ser apagados pela regra.
+  function cut(series: string, from: string, next?: Plan) {
+    plans = plans
+      .filter((p) => p.series !== series || p.start < from)
+      .map((p) => (p.series === series && active(p, from) ? { ...p, until: increment(from, -1) } : p));
+    entries = entries.flatMap((e): Entry[] => {
+      const m = e.date.slice(0, 7);
+      if (e.series !== series || m <= from) return [e];
+      if (e.automatic && !e.paid) return [];
+      if (next && active(next, m)) return [{ ...e, monthly: next.cents === null ? "variable" : "fixed" }];
+      if (!e.monthly) return [e];
+      const id = crypto.randomUUID();
+      return [{ ...e, id, series: id, monthly: undefined, automatic: undefined }];
+    });
+  }
+  let changed: Plan | undefined;
+  const skipped = new Set<string>();
+  if (c.op === "addMonth") addMonth(c.month);
+  else if (c.op === "save") {
+    const i = c.id ? find(c.id) : -1,
+      previous = entries[i],
+      month = c.entry.date.slice(0, 7);
+    const id = previous?.id || crypto.randomUUID(),
+      series = previous?.series || id;
+    const old = previous && planFor(ledger, previous);
+    if (old && !previous.date.startsWith(month))
+      throw new InputError("Altere apenas o dia do vencimento dentro deste mês.");
+    if (entries.some((e, j) => j !== i && e.series === series && e.date.startsWith(month)))
+      throw new InputError("Já existe uma cópia desta despesa nesse mês.");
+    const monthly = c.recurrence?.mode || previous?.monthly;
+    if (c.entry.cents === null && monthly !== "variable" && !(previous?.cents === null && !c.recurrence))
+      throw new InputError("Informe o valor ou escolha uma recorrência de valor variável.");
+    addMonth(month);
+    const saved: Entry = { ...c.entry, id, series, ...(monthly ? { monthly } : {}) };
+    if (i < 0) entries.push(saved);
+    else entries[i] = saved;
+    if (c.recurrence) {
+      const { until, mode } = c.recurrence;
+      if (until && (until <= month || until > increment(month, 36)))
+        throw new InputError("Escolha um dos próximos 36 meses para encerrar a recorrência.");
+      if (old) {
+        const kept = new Set(entries.filter((e) => e.series === series).map((e) => e.date.slice(0, 7)));
+        for (const m of periods)
+          if (m > month && !kept.has(m) && plans.some((p) => p.series === series && active(p, m)))
+            skipped.add(m);
+      }
+      const { name, category, split, cents, date } = saved;
+      const day = old && date === dueDate(month, old.day) ? old.day : +date.slice(8);
+      changed = {
+        name,
+        category,
+        split,
+        series,
+        start: month,
+        day,
+        until,
+        cents: mode === "variable" ? null : cents,
+      };
+      cut(series, month, changed);
+      plans.push(changed);
+      if (until) for (let m = increment(month, 1); m <= until; m = increment(m, 1)) addMonth(m);
+    }
+  } else if (c.op === "copy" || c.op === "duplicate") {
+    const sources = entries.filter((x) => (c.op === "copy" ? x.date.startsWith(c.month) : x.id === c.id));
+    if (!sources.length) throw new InputError("Não há despesas para duplicar.");
+    const seen = new Set(entries.map((e) => e.series + e.date.slice(0, 7)));
+    const planned = new Map<string, Plan[]>();
+    for (const p of plans) {
+      if (!planned.has(p.series)) planned.set(p.series, []);
+      planned.get(p.series)!.push(p);
+    }
+    for (const source of sources) {
+      for (let i = 1; i <= c.n; i++) {
+        const date = moveDate(source.date, i),
+          month = date.slice(0, 7),
+          key = source.series + month;
+        if (seen.has(key)) continue;
+        const covered = planned.get(source.series)?.some((p) => active(p, month));
+        if (source.monthly || covered) {
+          if (covered) addMonth(month);
+          continue;
+        }
+        addMonth(month);
+        seen.add(key);
+        entries.push({ ...source, id: crypto.randomUUID(), paid: false, date });
+      }
+    }
+    if (entries.length === ledger.entries.length && !newMonths.size)
+      throw new InputError("Não há novas cópias. As recorrências seguem o período configurado.");
+  } else {
+    const index = find(c.id),
+      entry = entries[index];
+    if (c.op === "delete") {
+      entries.splice(index, 1);
+      if (c.following && entry.monthly) cut(entry.series, entry.date.slice(0, 7));
+    } else {
+      if (entry.cents === null && c.paid) throw new InputError("Informe o valor antes de marcar como paga.");
+      entries[index] = { ...entry, paid: c.paid, automatic: false };
+    }
+  }
+  if (changed || newMonths.size) {
+    const seen = new Set(entries.map((e) => e.series + e.date.slice(0, 7)));
+    for (const plan of plans) {
+      for (const m of plan === changed ? periods : newMonths) {
+        if (!active(plan, m) || seen.has(plan.series + m) || (plan === changed && skipped.has(m))) continue;
+        entries.push(scheduled(plan, m));
+        seen.add(plan.series + m);
+      }
+    }
+  }
+  const next: Ledger = { months: Array.from(periods).sort(), entries, ...(plans.length ? { plans } : {}) };
+  if (!fits(next))
+    throw new InputError(
+      "Limite por conta atingido. Exporte o histórico antes de remover lançamentos antigos.",
+    );
+  return next;
+}
+export type Access = {
+  state: "anonymous" | "new" | "locked" | "open" | "blocked" | "offline";
+  blocked?: number;
+  revision?: number;
+  ledger?: Ledger;
+  push?: boolean;
+  totp?: boolean;
+  publicKey?: string;
+  backup?: string;
+  uri?: string;
+  secret?: string;
+  error?: string;
+  attempts?: number;
+  ends?: number;
+  canResume?: boolean;
+};
