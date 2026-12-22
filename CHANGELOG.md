@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## Próxima versão
+
+- Ativação obrigatória por e-mail antes do primeiro login e recuperação com código de seis dígitos.
+- E-mail cifrado, códigos de uso único com validade de dez minutos e limite de reenvio.
+- Configuração de remetente com teste de envio e vínculo de e-mail para contas existentes.
+
 ## [1.0.0] — 22 de dezembro de 2026
 
 Primeira versão pública do Saldo em Dia.

@@ -322,7 +322,13 @@ export default function Dashboard({ signIn, signOut }: { signIn: string; signOut
       len={current.length}
     />
   );
-  const accountTitle = open ? "Minha conta" : account.state === "new" ? "Criar acesso" : "Entrar";
+  const accountTitle = open
+    ? "Minha conta"
+    : account.state === "new"
+      ? "Criar acesso"
+      : account.state === "pending"
+        ? "Ativar conta"
+        : "Entrar";
   function nav(mobile = false) {
     return (
       <nav
@@ -760,9 +766,11 @@ export default function Dashboard({ signIn, signOut }: { signIn: string; signOut
             </p>
             <h3>Dados e acesso</h3>
             <p>
-              Seu acesso fica vinculado ao identificador da sua conta do ChatGPT. O banco guarda as despesas
-              cifradas, o hash da senha e os controles de recuperação. A demonstração usa apenas dados
-              fictícios. Você pode excluir lançamentos e exportar os dados. Proteja os arquivos baixados.
+              Seu acesso fica vinculado ao identificador da sua conta do ChatGPT. O banco guarda as despesas e
+              o e-mail cifrados, o hash da senha e os controles de recuperação. A Brevo recebe o endereço e o
+              código para entregar as mensagens de confirmação e recuperação, sem acesso às despesas. A
+              demonstração usa apenas dados fictícios. Você pode excluir lançamentos e exportar os dados.
+              Proteja os arquivos baixados.
             </p>
             <h3>Cookies e notificações</h3>
             <p>

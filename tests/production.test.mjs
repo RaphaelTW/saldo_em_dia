@@ -1,3 +1,4 @@
+import { migrate, mailbox } from "./support.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
@@ -10,20 +11,24 @@ test("Pacote de produção, CSP, senha e persistência com D1 efêmero", async (
     "index.js",
     ...readdirSync(dir, { recursive: true }).filter((s) => s !== "index.js" && s.endsWith(".js")),
   ].map((s) => ({ type: "ESModule", path: resolve(dir, s) }));
+  const mail = mailbox(),
+    email = "pessoa@example.invalid";
   const mf = new Miniflare({
     modules,
     modulesRoot: dir,
     compatibilityDate: "2026-05-15",
     compatibilityFlags: ["nodejs_compat"],
     d1Databases: ["DB"],
-    bindings: { TRUST_SITES_IDENTITY: "1", LUME_DATA_KEY: randomBytes(32).toString("base64") },
+    outboundService: (req) => mail.receive(req),
+    bindings: {
+      TRUST_SITES_IDENTITY: "1",
+      MAIL_ADMIN_EMAIL: "example@example.invalid",
+      LUME_DATA_KEY: randomBytes(32).toString("base64"),
+    },
   });
   try {
     const db = await mf.getD1Database("DB");
-    for (const sql of readFileSync("drizzle/0000_thin_mentallo.sql", "utf8").split(
-      "--> statement-breakpoint",
-    ))
-      await db.prepare(sql.trim()).run();
+    await migrate(db);
     const origin = "https://lume.local",
       url = origin + "/api/lume";
     const headers = {
@@ -59,7 +64,31 @@ test("Pacote de produção, CSP, senha e persistência com D1 efêmero", async (
     assert.equal((await init.json()).state, "new");
     const password = "A#b1" + randomBytes(16).toString("hex");
     const post = (body) => mf.dispatchFetch(url, { method: "POST", body: JSON.stringify(body), headers });
-    const res = await post({ action: "register", password });
+    const settings = { action: "setupMail", from: "remetente@example.invalid", key: "local-dummy-key" };
+    assert.equal((await post({ action: "register", email, password })).status, 503);
+    assert.equal((await (await mf.dispatchFetch(url, { headers })).json()).state, "new");
+    headers["oai-authenticated-user-email"] = "outro@example.invalid";
+    assert.equal((await post(settings)).status, 403);
+    headers["oai-authenticated-user-email"] = "example@example.invalid";
+    mail.reject = true;
+    assert.equal((await post(settings)).status, 503);
+    mail.reject = false;
+    const configured = await post(settings);
+    assert.equal(configured.status, 200);
+    assert.equal((await configured.text()).includes(settings.key), false);
+    assert.ok(
+      !(await db.prepare("select encrypted from mail_settings").first()).encrypted.includes(settings.key),
+    );
+    assert.equal(mail.sent[0].email, "example@example.invalid");
+    const registration = await post({ action: "register", email, password });
+    assert.equal((await registration.json()).state, "pending");
+    assert.equal(registration.headers.get("set-cookie"), null);
+    assert.equal((await post({ action: "login", email, password })).status, 403);
+    assert.equal(mail.sent.at(-1).email, email);
+    const activate = await post({ action: "activate", code: mail.sent.at(-1).code });
+    assert.equal((await activate.json()).state, "locked");
+    assert.equal((await post(settings)).status, 403);
+    const res = await post({ action: "login", email, password });
     assert.equal(res.status, 200);
     assert.equal((await res.json()).state, "open");
     headers.cookie = res.headers.get("set-cookie").split(";")[0];
@@ -111,13 +140,30 @@ test("Pacote de produção, CSP, senha e persistência com D1 efêmero", async (
     assert.ok(!(await privateLogin.text()).includes("Luz fictícia"));
     assert.equal((await post({ action: "logout" })).status, 200);
     assert.equal((await (await mf.dispatchFetch(url, { headers })).json()).state, "locked");
-    const reopened = await (await post({ action: "login", password })).json();
+    const reopened = await (await post({ action: "login", email, password })).json();
     assert.equal(reopened.state, "open");
     const invoices = reopened.ledger.entries.filter((e) => e.series === secondMonth.series);
     assert.equal(invoices.length, 13);
     assert.equal(invoices.filter((e) => e.cents === null).length, 12);
     assert.equal(invoices.find((e) => e.paid).cents, 3091);
     assert.equal(reopened.ledger.plans[0].cents, null);
+    headers.cookie = (await post({ action: "login", email, password })).headers
+      .get("set-cookie")
+      .split(";")[0];
+    assert.equal((await post({ action: "requestEmail", email: "outro@example.invalid" })).status, 200);
+    assert.equal(mail.sent.at(-1).email, email);
+    const changed = "B#2a" + randomBytes(12).toString("hex");
+    const reset = await post({
+      action: "reset",
+      method: "email",
+      code: mail.sent.at(-1).code,
+      password: changed,
+    });
+    assert.equal(reset.status, 200);
+    assert.equal((await (await mf.dispatchFetch(url, { headers })).json()).state, "locked");
+    assert.equal((await post({ action: "login", email, password })).status, 403);
+    const finalLogin = await (await post({ action: "login", email, password: changed })).json();
+    assert.equal(finalLogin.ledger.entries.length, reopened.ledger.entries.length);
   } finally {
     await mf.dispose();
   }

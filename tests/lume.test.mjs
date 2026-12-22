@@ -1,7 +1,8 @@
+import { migrate, mailbox } from "./support.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes, createECDH } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { Miniflare } from "miniflare";
 import { build } from "esbuild";
 import { TOTP, URI } from "otpauth";
@@ -84,7 +85,7 @@ test("Validações, dinheiro e exportação segura", () => {
   assert.equal(xlsx(ex)[0], 80);
   if (process.env.TEST_XLSX) writeFileSync(process.env.TEST_XLSX, xlsx(ex));
 });
-test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recuperação e notificações simuladas", async () => {
+test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recuperação e notificações simuladas", async (t) => {
   const keys = createECDH("prime256v1");
   keys.generateKeys();
   let push = 0;
@@ -102,6 +103,8 @@ test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recu
     external: ["node:*", "crypto"],
     alias: { crypto: "node:crypto" },
   });
+  const mail = mailbox(),
+    email = "pessoa@example.invalid";
   const mf = new Miniflare({
     modules: true,
     script: bundled.outputFiles[0].text,
@@ -109,11 +112,14 @@ test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recu
     compatibilityFlags: ["nodejs_compat"],
     d1Databases: ["DB"],
     bindings: {
+      MAIL_FROM: "remetente@example.invalid",
+      BREVO_API_KEY: "local-dummy-key",
       LUME_DATA_KEY: randomBytes(32).toString("base64"),
       LUME_VAPID_PUBLIC: keys.getPublicKey().toString("base64url"),
       LUME_VAPID_PRIVATE: keys.getPrivateKey().toString("base64url"),
     },
     outboundService: async (req) => {
+      if (req.url.startsWith("https://api.brevo.com/")) return mail.receive(req);
       assert.equal(req.url, "https://fcm.googleapis.com/fake");
       assert.equal((await req.arrayBuffer()).byteLength, 4096);
       push++;
@@ -122,10 +128,7 @@ test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recu
   });
   try {
     const db = await mf.getD1Database("DB");
-    for (const sql of readFileSync("drizzle/0000_thin_mentallo.sql", "utf8").split(
-      "--> statement-breakpoint",
-    ))
-      await db.prepare(sql.trim()).run();
+    await migrate(db);
     let ck = "";
     const origin = "https://lume.test";
     const api = async (data, user = "a", cookie = ck, from = origin) => {
@@ -142,7 +145,8 @@ test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recu
       });
       assert.ok(res.headers.get("cache-control").includes("no-store"));
       const json = await res.json();
-      assert.notEqual(res.status, 503, JSON.stringify({ error: json.error, action: data?.action }));
+      if (!mail.reject)
+        assert.notEqual(res.status, 503, JSON.stringify({ error: json.error, action: data?.action }));
       return { ...json, status: res.status, cookie: res.headers.get("set-cookie") };
     };
     assert.equal((await api(null, "")).status, 401);
@@ -151,15 +155,48 @@ test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recu
     const next = "B?9a" + randomBytes(16).toString("hex");
     assert.equal((await api({ action: "register", password: "weak" })).status, 400);
     assert.equal((await api({ action: "register", password }, "a", "", "https://other.test")).status, 403);
-    const first = await api({ action: "register", password });
+    assert.equal((await api({ action: "register", email, password: "fraca" })).status, 400);
+    assert.equal((await api({ action: "register", email: "invalido", password })).status, 400);
+    assert.equal((await api({ action: "register", password })).status, 400);
+    const pending = await api({ action: "register", email: " PESSOA@example.invalid ", password });
+    assert.equal(pending.state, "pending");
+    assert.equal(pending.cookie, null);
+    assert.equal(pending.backup, undefined);
+    assert.equal(pending.ledger, undefined);
+    assert.equal(mail.sent[0].email, email);
+    assert.ok(!JSON.stringify(pending).includes(email));
+    assert.ok(!(await db.prepare("select email from accounts").first()).email.includes(email));
+    assert.equal((await api()).state, "pending");
+    for (const action of [
+      "login",
+      "change",
+      "reset",
+      "requestEmail",
+      "renewBackup",
+      "requestCode",
+      "linkEmail",
+      "confirmAuthenticator",
+    ]) {
+      const denied = await api({ action, email, password, code: mail.sent[0].code, method: "email" });
+      assert.equal(denied.status, 403);
+      assert.equal(denied.ledger, undefined);
+    }
+    assert.equal((await api({ action: "resendActivation" })).status, 429);
+    const confirmed = await api({ action: "activate", code: mail.sent[0].code });
+    assert.equal(confirmed.state, "locked");
+    assert.equal(confirmed.emailVerified, true);
+    assert.equal(confirmed.ledger, undefined);
+    assert.equal((await api({ action: "activate", code: mail.sent[0].code })).status, 401);
+    assert.equal((await api({ action: "login", email: "outra@example.invalid", password })).status, 403);
+    const first = await api({ action: "login", email, password });
     assert.equal(first.state, "open");
-    assert.match(first.backup, /^\d{6}$/);
+    assert.match(confirmed.backup, /^\d{6}$/);
     assert.equal(first.ledger.entries.length, 0);
     assert.match(first.cookie, /Secure; HttpOnly; SameSite=Strict/);
     ck = first.cookie.split(";")[0];
     const raw = () => db.prepare("select * from accounts where owner='a'").first();
     assert.match((await raw()).password, /^\$2[aby]\$11\$/);
-    assert.notEqual((await raw()).backup, first.backup);
+    assert.notEqual((await raw()).backup, confirmed.backup);
     assert.equal((await api()).state, "open");
     assert.equal((await api(null, "b")).state, "new");
     assert.equal(
@@ -186,20 +223,20 @@ test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recu
     assert.ok((await api({ action: "requestCode" })).sent);
     assert.equal(push, 1);
     assert.equal((await api({ action: "requestCode" })).status, 429);
-    const wrong = { action: "login", password: next };
+    const wrong = { action: "login", email, password: next };
     assert.equal((await api(wrong)).attempts, 2);
     assert.equal((await api(wrong)).attempts, 1);
     const start = Date.now();
     assert.equal((await api(wrong)).state, "blocked");
     assert.ok((await raw()).blocked >= start + 599000);
-    assert.equal((await api({ action: "login", password })).status, 429);
+    assert.equal((await api({ action: "login", email, password })).status, 429);
     assert.equal((await api()).state, "blocked");
     const expire = async () => db.prepare("UPDATE accounts SET blocked=0").run();
     await expire();
     assert.equal((await api()).state, "locked");
     const wrongCode = {
       action: "reset",
-      code: first.backup === "000123" ? "123456" : "000123",
+      code: confirmed.backup === "000123" ? "123456" : "000123",
       password: next,
       method: "backup",
     };
@@ -208,11 +245,11 @@ test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recu
     assert.equal((await api(wrongCode)).state, "blocked");
     assert.ok((await raw()).blocked > Date.now() + 598000);
     await expire();
-    const reset = await api({ ...wrongCode, code: first.backup });
+    const reset = await api({ ...wrongCode, code: confirmed.backup });
     assert.equal(reset.state, "locked");
     assert.match(reset.backup, /^\d{6}$/);
-    assert.equal((await api({ action: "login", password })).status, 403);
-    const second = await api({ action: "login", password: next });
+    assert.equal((await api({ action: "login", email, password })).status, 403);
+    const second = await api({ action: "login", email, password: next });
     ck = second.cookie.split(";")[0];
     assert.equal(second.ledger.entries.length, 1);
     const setup = await api({ action: "startAuthenticator" });
@@ -229,10 +266,109 @@ test("Worker e D1 em memória — acesso, sessão, armazenamento, bloqueio, recu
     });
     assert.equal(change.status, 200);
     assert.equal((await api()).state, "locked");
-    const third = await api({ action: "login", password });
+    const third = await api({ action: "login", email, password });
     ck = third.cookie.split(";")[0];
     assert.equal((await api({ action: "logout" })).state, "locked");
     assert.equal((await api()).state, "locked");
+
+    await t.test("E-mail indisponível, reenvio, correção, expiração e bloqueio da ativação", async () => {
+      const candidate = "b",
+        alt = "pessoa2@example.invalid";
+      const call = (data) => api(data, candidate, "");
+      const read = () => db.prepare("SELECT * FROM accounts WHERE owner='b'").first();
+      const afterMinute = () => db.prepare("UPDATE accounts SET email_sent=0 WHERE owner='b'").run();
+      mail.reject = true;
+      const failed = await call({ action: "register", email, password });
+      assert.equal(failed.status, 503);
+      assert.equal(failed.state, "pending");
+      assert.ok(!failed.error.includes("internal provider"));
+      assert.equal((await read()).email_challenge, null);
+      assert.equal((await call({ action: "resendActivation" })).status, 429);
+      mail.reject = false;
+      await afterMinute();
+      const resend = { action: "resendActivation", email: alt };
+      const attempts = await Promise.all([call(resend), call(resend)]);
+      assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 429]);
+      assert.equal(mail.sent.at(-1).email, alt);
+      const activate = { action: "activate", code: mail.sent.at(-1).code };
+      assert.notEqual((await read()).email_challenge, activate.code);
+      assert.equal((await read()).email_verified_at, null);
+      await db.prepare("UPDATE accounts SET email_expires=0 WHERE owner='b'").run();
+      assert.equal((await call(activate)).attempts, 2);
+      await afterMinute();
+      assert.equal((await call(resend)).sent, true);
+      const wrong = mail.sent.at(-1).code === "123456" ? "123455" : "123456";
+      assert.equal((await call({ ...activate, code: wrong })).attempts, 1);
+      const lock = await call({ ...activate, code: wrong });
+      assert.equal(lock.state, "blocked");
+      assert.ok(lock.blocked > Date.now() + 598000);
+      assert.equal((await read()).email_challenge, null);
+      assert.equal((await call(resend)).status, 429);
+      assert.equal((await call({ ...activate, code: mail.sent.at(-1).code })).status, 429);
+      await expire();
+      await afterMinute();
+      await call(resend);
+      assert.equal((await call({ ...activate, code: mail.sent.at(-1).code })).state, "locked");
+      assert.equal((await call({ action: "login", password, email: alt })).state, "open");
+    });
+
+    await t.test(
+      "Recuperação entrega apenas ao e-mail confirmado e o código só pode ser usado uma vez",
+      async () => {
+        const send = { action: "requestEmail", email: "outro@example.invalid" };
+        const details = await api(send);
+        assert.ok(details.sent);
+        assert.equal(details.code, undefined);
+        assert.equal(mail.sent.at(-1).email, email);
+        assert.ok(mail.sent.at(-1).subject.includes("senha"));
+        assert.equal((await api(send)).status, 429);
+        const reset = { action: "reset", method: "email", password: next, code: mail.sent.at(-1).code };
+        const firstCode = reset.code;
+        assert.equal((await api({ ...reset, method: "push" })).status, 403);
+        await db.prepare("UPDATE accounts SET email_sent=0 WHERE owner='a'").run();
+        await api(send);
+        reset.code = mail.sent.at(-1).code;
+        if (reset.code !== firstCode) assert.equal((await api({ ...reset, code: firstCode })).status, 403);
+        const sessions = await Promise.all([api(reset), api(reset)]);
+        assert.equal(sessions.filter((x) => x.status === 200).length, 1);
+        assert.equal((await raw()).email_challenge, null);
+        assert.equal((await api(reset)).status, 403);
+        assert.equal((await api({ action: "login", password: next, email })).ledger.entries.length, 1);
+        await db.prepare("UPDATE accounts SET email_sent=0 WHERE owner='a'").run();
+        await api(send);
+        const incorrect = mail.sent.at(-1).code === "456789" ? "456790" : "456789";
+        for (const n of [2, 1]) assert.equal((await api({ ...reset, code: incorrect })).attempts, n);
+        assert.equal((await api({ ...reset, code: incorrect })).state, "blocked");
+        assert.equal((await api(send)).status, 429);
+        assert.equal((await raw()).email_challenge, null);
+        await expire();
+      },
+    );
+
+    await t.test(
+      "Conta anterior preserva seus dados e vincula e-mail só com sessão, senha e confirmação",
+      async () => {
+        await db
+          .prepare("UPDATE accounts SET email=NULL,email_verified_at=NULL,email_sent=0 WHERE owner='a'")
+          .run();
+        const link = { action: "linkEmail", email, password: next };
+        assert.equal((await api({ action: "requestEmail" })).status, 403);
+        assert.equal((await api(link, "a", "")).status, 401);
+        const old = await api({ action: "login", password: next });
+        assert.equal(old.state, "open");
+        ck = old.cookie.split(";")[0];
+        assert.equal((await api({ ...link, password })).status, 403);
+        assert.equal((await api(link)).sent, true);
+        assert.equal((await raw()).email, null);
+        const confirm = { action: "confirmLink", email, code: mail.sent.at(-1).code };
+        assert.equal((await api({ ...confirm, email: "outra@example.invalid" })).status, 403);
+        assert.equal((await api(confirm)).emailVerified, true);
+        assert.equal((await api(link)).status, 409);
+        assert.equal((await api()).ledger.entries[0].name, entry.name);
+        assert.equal((await api({ action: "login", password: next })).status, 403);
+        assert.equal((await api({ action: "login", password: next, email })).state, "open");
+      },
+    );
   } finally {
     await mf.dispose();
   }

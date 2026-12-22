@@ -3,6 +3,11 @@ import { integer, sqliteTable, text, index } from "drizzle-orm/sqlite-core";
 export const accounts = sqliteTable("accounts", {
   owner: text("owner").primaryKey(),
   password: text("password").notNull(),
+  email: text("email"),
+  emailVerifiedAt: integer("email_verified_at"),
+  emailChallenge: text("email_challenge"),
+  emailExpires: integer("email_expires").notNull().default(0),
+  emailSent: integer("email_sent").notNull().default(0),
   backup: text("backup").notNull(),
   failures: integer("failures").notNull().default(0),
   blocked: integer("blocked").notNull().default(0),
@@ -31,3 +36,9 @@ export const sessions = sqliteTable(
   },
   (t) => [index("by_owner").on(t.owner, t.expires)],
 );
+
+// Usada apenas se o proprietário habilitar a configuração do remetente pelo site.
+export const mailSettings = sqliteTable("mail_settings", {
+  id: integer("id").primaryKey(),
+  encrypted: text("encrypted").notNull(),
+});

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import {
+  Mail,
   Bell,
   LockKeyhole,
   PlayCircle,
@@ -43,7 +44,8 @@ export async function request(
   if (!res.headers.get("content-type")?.includes("application/json"))
     throw new Error("Não foi possível abrir a sessão. Atualize o site.");
   const result = (await res.json()) as Access;
-  if (!res.ok && !result.state) throw new Error(result.error || "Não foi possível concluir a ação.");
+  if (!res.ok && !result.state && !result.resendAt)
+    throw new Error(result.error || "Não foi possível concluir a ação.");
   return result;
 }
 function Password({
@@ -64,6 +66,7 @@ function Password({
       <span className="pw">
         <input
           className="p-field p-field-touch"
+          name={confirm ? "confirmPassword" : "password"}
           type={visible ? "text" : "password"}
           placeholder={confirm ? "Repita a senha" : fresh ? "Pelo menos 12 caracteres" : "Digite sua senha"}
           required
@@ -102,6 +105,331 @@ function CodeField({ code, set }: { code: string; set: (v: string) => void }) {
     </label>
   );
 }
+function EmailField({
+  value,
+  set,
+  sender = false,
+}: {
+  value: string;
+  set: (v: string) => void;
+  sender?: boolean;
+}) {
+  return (
+    <label className="field">
+      {sender ? "Remetente verificado na Brevo" : "E-mail"}
+      <input
+        className="p-field p-field-touch"
+        required
+        type="email"
+        maxLength={254}
+        name={sender ? "sender" : "email"}
+        inputMode="email"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        autoComplete={sender ? "off" : "username"}
+        placeholder="voce@exemplo.com"
+        value={value}
+        onChange={(e) => set(e.target.value)}
+      />
+    </label>
+  );
+}
+
+function MailSetup({ account, call, initial = false }: { account: Access; call: Call; initial?: boolean }) {
+  const [shown, show] = useState(false),
+    [from, setFrom] = useState(""),
+    [key, setKey] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [done, setDone] = useState(false);
+  function close() {
+    setKey("");
+    setError("");
+    show(false);
+  }
+  if (!account.mailAdmin)
+    return account.mailReady === false ? (
+      <p className="mailNotice">O envio de e-mails aguarda configuração pelo responsável pelo site.</p>
+    ) : null;
+  return (
+    <>
+      {done && (
+        <p className="success" role="status">
+          <Check />
+          Remetente salvo. Confira o e-mail de teste.
+        </p>
+      )}
+      {!account.mailReady && (
+        <div className="mailNotice">
+          <Mail size={20} />
+          <span>Configure o remetente para enviar os códigos de acesso.</span>
+        </div>
+      )}
+      {(!initial || !account.mailReady) && (
+        <button type="button" className="textBtn" onClick={() => show(true)}>
+          {account.mailReady ? "Alterar remetente" : "Configurar envio de e-mails"}
+        </button>
+      )}
+      {shown && (
+        <Modal title="Envio de e-mails" busy={busy} close={close}>
+          <form
+            className="stack info"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (busy) return;
+              setBusy(true);
+              setError("");
+              try {
+                await call("setupMail", { from, key });
+                setDone(true);
+                close();
+              } catch (err) {
+                setError((err as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <p>
+              Só o proprietário pode configurar o remetente. Na Brevo,{" "}
+              <a
+                className="textBtn"
+                href="https://app.brevo.com/senders"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                confirme o remetente
+              </a>{" "}
+              e{" "}
+              <a
+                className="textBtn"
+                href="https://app.brevo.com/settings/keys/api"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                crie uma chave de API
+              </a>{" "}
+              para o Saldo em Dia.
+            </p>
+            <EmailField value={from} set={setFrom} sender />
+            <label className="field">
+              Chave de API da Brevo
+              <input
+                type="password"
+                required
+                autoComplete="off"
+                className="p-field p-field-touch"
+                minLength={12}
+                maxLength={1024}
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                placeholder="Cole a chave aqui"
+              />
+            </label>
+            <p>
+              Enviaremos um teste ao e-mail do proprietário no ChatGPT. Se a Brevo aceitar o envio, a chave
+              será guardada cifrada no servidor.
+            </p>
+            <Note error={error} />
+            <Button type="submit" kind="primary" disabled={busy}>
+              {busy ? "Testando…" : "Enviar teste e salvar"}
+            </Button>
+          </form>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function useCountdown(until = 0) {
+  const [now, set] = useState(Date.now);
+  useEffect(() => {
+    set(Date.now());
+    if (until <= Date.now()) return;
+    const id = setInterval(() => {
+      const time = Date.now();
+      set(time);
+      if (time >= until) clearInterval(id);
+    }, 500);
+    return () => clearInterval(id);
+  }, [until]);
+  return Math.max(0, Math.ceil((until - now) / 1000));
+}
+
+function Activate({ account, call }: { account: Access; call: Call }) {
+  const [code, setCode] = useState(""),
+    [email, setEmail] = useState(""),
+    [edit, setEdit] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(account.error || ""),
+    [notice, notify] = useState("");
+  const wait = useCountdown(account.resendAt);
+  async function act(resend = false) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    notify("");
+    try {
+      if (resend || edit || !account.codeAvailable) {
+        await call("resendActivation", edit ? { email } : {});
+        setEdit(false);
+        setCode("");
+        notify("Novo código enviado. Use o e-mail mais recente.");
+      } else await call("activate", { code });
+    } catch (err) {
+      setError((err as Error).message);
+      setCode("");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="stack">
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          act();
+        }}
+      >
+        <h1>{edit ? "Corrigir e-mail" : "Confirme seu e-mail"}</h1>
+        {edit ? (
+          <>
+            <p>Informe o endereço correto para receber outro código de ativação.</p>
+            <EmailField value={email} set={setEmail} />
+          </>
+        ) : (
+          <>
+            <p>
+              Sua conta está inativa.{" "}
+              {account.codeAvailable ? "Digite o código enviado para" : "Peça um novo código para"}{" "}
+              <strong className="mailAddress">{account.maskedEmail}</strong>. Ele vale por 10 minutos.
+            </p>
+            {account.codeAvailable && <CodeField code={code} set={setCode} />}
+          </>
+        )}
+        {notice && (
+          <p className="success" role="status">
+            {notice}
+          </p>
+        )}
+        <Note error={error} />
+        <Button
+          kind="primary"
+          type="submit"
+          disabled={busy || ((edit || !account.codeAvailable) && wait > 0)}
+        >
+          {busy
+            ? "Aguarde…"
+            : edit || !account.codeAvailable
+              ? wait
+                ? "Enviar em " + wait + "s"
+                : "Enviar novo código"
+              : "Ativar conta"}
+        </Button>
+        {!edit && account.codeAvailable && (
+          <button className="textBtn" disabled={busy || wait > 0} type="button" onClick={() => act(true)}>
+            {wait ? "Reenviar código em " + wait + "s" : "Reenviar código"}
+          </button>
+        )}
+        <button
+          type="button"
+          className="textBtn"
+          disabled={busy}
+          onClick={() => {
+            setEdit(!edit);
+            setCode("");
+            notify("");
+            setError("");
+          }}
+        >
+          {edit ? "Voltar à confirmação" : "Corrigir e-mail"}
+        </button>
+      </form>
+      {account.mailAdmin && error && <MailSetup account={account} call={call} />}
+    </div>
+  );
+}
+
+function LinkEmail({ account, call }: { account: Access; call: Call }) {
+  const [email, setEmail] = useState(""),
+    [password, setPassword] = useState(""),
+    [code, setCode] = useState(""),
+    [sent, setSent] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const wait = useCountdown(account.resendAt);
+  if (account.emailVerified)
+    return (
+      <p className="success mailAddress">
+        <Check />
+        E-mail confirmado · {account.maskedEmail}
+      </p>
+    );
+  return (
+    <form
+      className="stack"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        try {
+          if (sent) await call("confirmLink", { email, code });
+          else {
+            await call("linkEmail", { email, password });
+            setSent(true);
+            setPassword("");
+          }
+        } catch (err) {
+          setError((err as Error).message);
+          setCode("");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <h3>Vincular e-mail</h3>
+      {sent ? (
+        <>
+          <p className="mailAddress">
+            Digite o código de seis dígitos enviado para {email}. Ele vale por 10 minutos.
+          </p>
+          <CodeField code={code} set={setCode} />
+        </>
+      ) : (
+        <>
+          <p>
+            Confirme um e-mail para receber códigos de recuperação. A senha atual e suas despesas serão
+            mantidas.
+          </p>
+          <EmailField value={email} set={setEmail} />
+          <Password value={password} setValue={setPassword} />
+        </>
+      )}
+      <Note error={error} />
+      <Button disabled={busy || (!sent && (wait > 0 || account.mailReady === false))} type="submit">
+        <Mail />
+        {sent ? "Confirmar e-mail" : wait ? "Enviar em " + wait + "s" : "Enviar código"}
+      </Button>
+      {sent && (
+        <button
+          className="textBtn"
+          type="button"
+          onClick={() => {
+            setSent(false);
+            setCode("");
+            setError("");
+          }}
+        >
+          Corrigir e-mail ou reenviar
+        </button>
+      )}
+    </form>
+  );
+}
+
 export function AccessForm({
   demo,
   account,
@@ -117,8 +445,9 @@ export function AccessForm({
   legal: () => void;
   refresh: () => void;
 }) {
-  const [mode, modeSet] = useState<"login" | "choose" | "backup" | "push" | "totp">("login");
-  const [now, setNow] = useState(Date.now),
+  const [mode, modeSet] = useState<"login" | "choose" | "backup" | "push" | "totp" | "email">("login");
+  const [email, setEmail] = useState(""),
+    [resent, setResent] = useState(false),
     [pass, setPass] = useState(""),
     [again, setAgain] = useState(""),
     [code, setCode] = useState(""),
@@ -129,12 +458,8 @@ export function AccessForm({
     reset = mode !== "login",
     fresh = create || reset,
     blocked = account.state === "blocked";
-  const remaining = Math.max(0, Math.ceil(((account.blocked || 0) - now) / 1000));
-  useEffect(() => {
-    if (!blocked) return;
-    const h = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(h);
-  }, [blocked]);
+  const remaining = useCountdown(account.blocked);
+  const wait = useCountdown(account.resendAt);
   useEffect(() => {
     if (!remaining && blocked) refresh();
   }, [remaining, blocked, refresh]);
@@ -143,7 +468,33 @@ export function AccessForm({
     setCode("");
     setPass("");
     setAgain("");
+    setResent(false);
     modeSet(m);
+  }
+  async function emailCode() {
+    if (busy) return;
+    if (wait) {
+      if (!account.codeAvailable) {
+        setError("Aguarde um minuto entre os envios de código.");
+        return;
+      }
+      go("email");
+      return;
+    }
+    busySet(true);
+    setError("");
+    try {
+      await call("requestEmail");
+      if (mode === "email") {
+        setCode("");
+        setResent(true);
+      } else go("email");
+    } catch (e) {
+      if (mode === "login") go("choose");
+      setError((e as Error).message);
+    } finally {
+      busySet(false);
+    }
   }
   async function send() {
     busySet(true);
@@ -171,7 +522,12 @@ export function AccessForm({
     busySet(true);
     setError("");
     try {
-      await call(create ? "register" : reset ? "reset" : "login", { password: pass, code, method: mode });
+      await call(create ? "register" : reset ? "reset" : "login", {
+        email,
+        password: pass,
+        code,
+        method: mode,
+      });
       go("login");
     } catch (e) {
       setError((e as Error).message);
@@ -223,13 +579,24 @@ export function AccessForm({
         {exampleButton}
       </div>
     );
+  if (account.state === "pending") return <Activate account={account} call={call} />;
   if (mode === "choose")
     return (
       <div className="stack">
         <h2>Recuperar senha</h2>
-        <p>Escolha como confirmar que a conta é sua.</p>
+        <p>
+          {account.emailVerified
+            ? "Escolha como confirmar que a conta é sua."
+            : "Esta conta ainda não tem e-mail confirmado. Depois de entrar, vincule um endereço em Ajustes."}
+        </p>
+        {account.emailVerified && (
+          <Button disabled={busy} onClick={emailCode} kind="primary">
+            <Mail />
+            {wait && account.codeAvailable ? "Já tenho o código do e-mail" : "Enviar código por e-mail"}
+          </Button>
+        )}
         {account.push && (
-          <Button disabled={busy} onClick={send} kind="primary">
+          <Button disabled={busy} onClick={send}>
             <Bell />
             Enviar código por notificação
           </Button>
@@ -251,84 +618,119 @@ export function AccessForm({
       </div>
     );
   return (
-    <form className="stack" onSubmit={submit}>
-      {create ? (
-        <>
-          <h1>Crie sua senha</h1>
-          <p>Primeiro acesso ao Saldo em Dia. Escolha uma senha exclusiva para proteger suas despesas.</p>
-        </>
-      ) : reset ? (
-        <>
-          <h2>Redefinir senha</h2>
-          <p>
-            {mode === "push"
-              ? "Confira o aparelho autorizado. A notificação traz um código válido por 10 minutos."
-              : mode === "totp"
-                ? "Digite o código atual do Saldo em Dia no aplicativo autenticador."
-                : "Use o último código de reserva que você guardou."}
-          </p>
-          <CodeField code={code} set={setCode} />
-          {mode === "push" && (
-            <button className="textBtn" type="button" disabled={busy} onClick={send}>
-              Reenviar código
-            </button>
-          )}
-        </>
-      ) : (
-        <>
-          <h1>Acesse sua conta</h1>
-          <p>Digite sua senha do Saldo em Dia para acessar suas despesas.</p>
-        </>
-      )}
-      <Password value={pass} setValue={setPass} fresh={fresh} />
-      {fresh && (
-        <>
-          <div className="requirements">
-            {requirements.map(([label, test]) => (
-              <span key={label} className={test(pass) ? "met" : ""}>
-                <Check size={14} />
-                {label}
-              </span>
-            ))}
-          </div>
-          <Password value={again} setValue={setAgain} fresh confirm />
-        </>
-      )}
+    <div className="stack">
       {create && (
-        <label className="agree">
-          <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-          <span>
-            Li os{" "}
-            <button type="button" onClick={legal} className="textBtn">
-              termos de uso e privacidade
-            </button>{" "}
-            e concordo em não inserir dados sensíveis ou bancários.
-          </span>
-        </label>
+        <>
+          <h1>Crie seu acesso</h1>
+          <p>Confirme seu e-mail com um código de seis dígitos para ativar a conta.</p>
+          <MailSetup account={account} call={call} initial />
+        </>
       )}
-      <Note error={error} />
-      <Button type="submit" disabled={busy} kind="primary">
-        {busy ? "Aguarde…" : create ? "Criar acesso" : reset ? "Salvar nova senha" : "Entrar"}
-      </Button>
-      {!create && (
-        <button
-          className="textBtn"
-          disabled={busy}
-          type="button"
-          onClick={() => go(reset ? "login" : account.push || account.totp ? "choose" : "backup")}
-        >
-          {reset ? "Voltar ao login" : "Esqueci minha senha"}
-        </button>
-      )}
-      {!reset &&
-        (account.canResume ? (
-          <a className="previewBtn" href="/">
-            Continuar na sessão aberta
-          </a>
+      <form className="stack" onSubmit={submit}>
+        {create ? (
+          <EmailField value={email} set={setEmail} />
+        ) : reset ? (
+          <>
+            <h2>Redefinir senha</h2>
+            <p>
+              {mode === "email" ? (
+                <>
+                  Confira o código enviado para <strong className="mailAddress">{account.maskedEmail}</strong>
+                  . Ele vale por 10 minutos.
+                </>
+              ) : mode === "push" ? (
+                "Confira o aparelho autorizado. A notificação traz um código válido por 10 minutos."
+              ) : mode === "totp" ? (
+                "Digite o código atual do Saldo em Dia no aplicativo autenticador."
+              ) : (
+                "Use o último código de reserva que você guardou."
+              )}
+            </p>
+            <CodeField code={code} set={setCode} />
+            {mode === "email" && (
+              <>
+                {resent && (
+                  <p className="success" role="status">
+                    Novo código enviado. Use o e-mail mais recente.
+                  </p>
+                )}
+                <button type="button" className="textBtn" onClick={emailCode} disabled={busy || wait > 0}>
+                  {wait ? "Reenviar código em " + wait + "s" : "Reenviar código"}
+                </button>
+              </>
+            )}
+            {mode === "push" && (
+              <button className="textBtn" type="button" disabled={busy} onClick={send}>
+                Reenviar código
+              </button>
+            )}
+          </>
         ) : (
-          exampleButton
-        ))}
-    </form>
+          <>
+            <h1>Acesse sua conta</h1>
+            <p>
+              {account.emailVerified
+                ? "Entre com o e-mail confirmado e sua senha."
+                : "Digite a senha do Saldo em Dia para acessar suas despesas."}
+            </p>
+            {account.emailVerified && <EmailField value={email} set={setEmail} />}
+          </>
+        )}
+        <Password value={pass} setValue={setPass} fresh={fresh} />
+        {fresh && (
+          <>
+            <div className="requirements">
+              {requirements.map(([label, test]) => (
+                <span key={label} className={test(pass) ? "met" : ""}>
+                  <Check size={14} />
+                  {label}
+                </span>
+              ))}
+            </div>
+            <Password value={again} setValue={setAgain} fresh confirm />
+          </>
+        )}
+        {create && (
+          <label className="agree">
+            <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <span>
+              Li os{" "}
+              <button type="button" onClick={legal} className="textBtn">
+                termos de uso e privacidade
+              </button>{" "}
+              e concordo em não inserir dados sensíveis ou bancários.
+            </span>
+          </label>
+        )}
+        <Note error={error} />
+        <Button type="submit" disabled={busy || (create && account.mailReady === false)} kind="primary">
+          {busy ? "Aguarde…" : create ? "Criar acesso" : reset ? "Salvar nova senha" : "Entrar"}
+        </Button>
+        {!create && (
+          <button
+            className="textBtn"
+            disabled={busy}
+            type="button"
+            onClick={() => (reset ? go("login") : account.emailVerified ? emailCode() : go("choose"))}
+          >
+            {reset ? "Voltar ao login" : "Esqueci minha senha"}
+          </button>
+        )}
+        {reset && (
+          <button type="button" className="textBtn" disabled={busy} onClick={() => go("choose")}>
+            Usar outro método
+          </button>
+        )}
+        {!reset &&
+          (account.canResume ? (
+            <a className="previewBtn" href="/">
+              Continuar na sessão aberta
+            </a>
+          ) : (
+            exampleButton
+          ))}
+      </form>
+    </div>
   );
 }
 export function LockScreen({
@@ -461,9 +863,11 @@ export function Backup({
     <Modal title="Código de reserva" close={close} busy={busy}>
       <div className="stack">
         <p>
-          {account.state === "locked"
-            ? "Sua senha foi atualizada. Entre novamente depois de guardar o novo código. "
-            : ""}
+          {account.activated
+            ? "E-mail confirmado e conta ativada. Guarde o código e entre com seu e-mail e senha. "
+            : account.state === "locked"
+              ? "Sua senha foi atualizada. Entre novamente depois de guardar o novo código. "
+              : ""}
           Guarde este código de uso único em um lugar seguro. Ele permite recuperar a senha e só aparece
           agora.
         </p>
@@ -552,6 +956,9 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
         A senha protege as despesas desta conta. Três erros de senha ou de código bloqueiam o acesso por 10
         minutos.
       </p>
+      <h3>Recuperação por e-mail</h3>
+      <LinkEmail account={account} call={call} />
+      <MailSetup account={account} call={call} />
       <h3>Notificação de recuperação</h3>
       <p>
         {account.push

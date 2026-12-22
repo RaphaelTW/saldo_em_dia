@@ -2,6 +2,25 @@
 
 Controle financeiro pessoal em português para organizar despesas, acompanhar vencimentos e consultar o que já foi pago. Funciona no celular e no computador, com temas claro e escuro.
 
+## Cadastro e recuperação
+
+Depois de entrar com o ChatGPT, informe seu e-mail e crie a senha do Saldo em Dia. A conta fica inativa até você digitar o código de seis dígitos recebido por e-mail. É possível corrigir o endereço enquanto a confirmação estiver pendente. Guarde o código de reserva em local seguro. Para entrar, use o e-mail confirmado e a senha na mesma conta do ChatGPT.
+
+Em **Esqueci minha senha**, você recebe um código no endereço confirmado. Digite o código e repita a nova senha. A troca encerra as sessões anteriores e gera um novo código de reserva. O código de e-mail vale por 10 minutos e um novo envio substitui o anterior. Aguarde um minuto entre envios. Após três tentativas inválidas de senha ou de código, a conta fica bloqueada por 10 minutos.
+
+**Já usava a versão 1.0.0?** Entre com a senha atual e abra **Ajustes → Acesso e recuperação → Vincular e-mail**. Informe o e-mail e a senha atual, depois digite o código recebido. As despesas são preservadas. Antes desse vínculo, a recuperação usa o código de reserva, o autenticador ou um dispositivo autorizado previamente.
+
+## Como habilitar os e-mails
+
+A entrega usa a [API de e-mails transacionais da Brevo](https://developers.brevo.com/reference/send-transac-email). Para habilitar cadastros, [verifique um remetente](https://app.brevo.com/senders) e [gere uma chave de API](https://app.brevo.com/settings/keys/api) exclusiva para o projeto. Escolha uma das configurações a seguir.
+
+- **Segredos do servidor**. Defina `MAIL_FROM` com o endereço verificado e `BREVO_API_KEY` com a chave de API. Esta configuração tem precedência e desativa a edição no painel.
+- **Configuração pelo proprietário**. Defina apenas `MAIL_ADMIN_EMAIL` entre as variáveis de envio, com o e-mail da identidade autenticada do responsável pela instalação. Use **Configurar envio de e-mails** na tela de cadastro ou em **Ajustes**. O botão **Enviar teste e salvar** envia uma mensagem para o e-mail do proprietário. Se a Brevo aceitar a solicitação, o servidor salva o remetente e a chave cifrados no D1. Confira a caixa de entrada e a pasta de spam antes de usar o serviço.
+
+Guarde as variáveis no gerenciador de segredos do ambiente. Em desenvolvimento use apenas `.dev.vars` com chaves de teste. Não inclua chaves em código, logs ou conversas. Sem remetente, novos cadastros ficam indisponíveis e a demonstração continua funcionando. Uma falha de envio mantém a conta nova inativa e permite pedir outro código.
+
+O servidor armazena o endereço cifrado e mantém apenas um verificador HMAC para cada desafio de e-mail. O código é vinculado à pessoa, ao endereço e à finalidade. Na recuperação, o destinatário sempre vem do registro confirmado. A Brevo recebe o destinatário e o conteúdo da mensagem, sem acesso às despesas ou à senha.
+
 ## Como usar
 
 1. Escolha o mês e toque em **Nova despesa**. Informe o nome da conta, a data, a categoria e o valor total.
@@ -36,7 +55,7 @@ npm run setup
 npm run dev
 ```
 
-Abra [a aplicação local](http://127.0.0.1:5173). Em desenvolvimento, o provedor de identidade é simulado no computador. A opção **Ver demonstração** usa lançamentos fictícios descartados ao recarregar. O primeiro acesso pessoal permite definir uma senha local.
+Abra [a aplicação local](http://127.0.0.1:5173). Em desenvolvimento, o provedor de identidade é simulado no computador. A opção **Ver demonstração** usa lançamentos fictícios descartados ao recarregar. Para cadastrar usuários no ambiente local, configure o remetente e reinicie o servidor de desenvolvimento.
 
 O comando `npm run setup` cria chaves de desenvolvimento em `.dev.vars` e aplica as migrações ao D1 local. Ele mantém as chaves existentes. Guarde esse arquivo fora do Git. Perder a chave de dados impede a leitura dos registros cifrados.
 
@@ -49,7 +68,7 @@ npm run build
 npm run test:production
 ```
 
-Os testes usam um D1 temporário e simulam o envio de notificações. Para alterar o esquema, edite `db/schema.ts`, execute `npm run db:generate`, confira o SQL e aplique as novas migrações com `npm run db:migrate`.
+Os testes usam um D1 temporário e simulam a entrega de e-mails e notificações, sem envio real. Para alterar o esquema, edite `db/schema.ts`, execute `npm run db:generate`, confira o SQL e aplique as novas migrações com `npm run db:migrate`.
 
 ## Hospedagem e privacidade
 
@@ -59,7 +78,7 @@ Em produção, a API fica fechada por padrão. O modelo de identidade pressupõe
 
 - A senha adicional exige 12 caracteres, letras maiúsculas e minúsculas, número e símbolo. O armazenamento usa bcrypt com custo 11.
 - Três tentativas inválidas de senha ou código bloqueiam o acesso por dez minutos. O contador fica no banco.
-- A recuperação aceita um código de seis dígitos por notificação em aparelho autorizado, um autenticador previamente configurado ou um código de reserva de uso único.
+- Além do e-mail, a recuperação aceita um código por notificação em aparelho autorizado, um autenticador previamente configurado ou um código de reserva de uso único.
 - Os lançamentos são cifrados com AES-256-GCM. O servidor os decifra para atender a solicitações autorizadas. Os arquivos exportados não têm senha.
 
 Use descrições simples. Não registre documentos, senhas, números de cartão ou dados bancários.

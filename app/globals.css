@@ -2891,3 +2891,25 @@ input.p-field.p-field-touch.code {
     padding-bottom: 13px;
   }
 }
+
+.mailAddress {
+  overflow-wrap: anywhere;
+}
+.mailNotice {
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--soft);
+}
+.mailNotice svg {
+  flex: none;
+  color: var(--accent);
+}
+.lockedCard .textBtn:disabled {
+  color: var(--sub);
+  opacity: 1;
+}

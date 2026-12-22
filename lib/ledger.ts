@@ -320,7 +320,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   return next;
 }
 export type Access = {
-  state: "anonymous" | "new" | "locked" | "open" | "blocked" | "offline";
+  state: "anonymous" | "new" | "pending" | "locked" | "open" | "blocked" | "offline";
   blocked?: number;
   revision?: number;
   ledger?: Ledger;
@@ -334,4 +334,12 @@ export type Access = {
   attempts?: number;
   ends?: number;
   canResume?: boolean;
+  maskedEmail?: string;
+  emailVerified?: boolean;
+  codeAvailable?: boolean;
+  activated?: boolean;
+  mailAdmin?: boolean;
+  mailReady?: boolean;
+  resendAt?: number;
+  sent?: boolean;
 };
