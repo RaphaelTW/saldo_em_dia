@@ -26,6 +26,7 @@ import {
   type Access,
 } from "@/lib/ledger";
 import { emailAddress } from "@/lib/mail";
+import { AppFooter } from "./footer";
 import { VersionLink } from "./versions";
 import { Button, Note, Modal, Brand } from "./ui";
 
@@ -740,14 +741,7 @@ export function LockScreen({
         </span>
         {children}
       </div>
-      <footer>
-        <button className="textBtn" onClick={privacy}>
-          Privacidade e termos
-        </button>
-        <button className="textBtn" onClick={cookies}>
-          Cookies
-        </button>
-      </footer>
+      <AppFooter privacy={privacy} cookies={cookies} login />
     </main>
   );
 }

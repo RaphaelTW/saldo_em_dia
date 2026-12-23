@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2026-12-23",
+    "title": "Apoie o Saldo em Dia",
+    "changes": [
+      "O rodapé agora leva ao portfólio da CodeCreators e à licença do projeto.",
+      "Toque em Apoiar para ver o QR Code Pix. Você também pode copiar a chave com um clique ou toque e escolher o valor no seu banco.",
+      "A contribuição é opcional. Todos os recursos continuam gratuitos."
+    ]
+  },
+  {
     "version": "1.2.0",
     "date": "2026-12-23",
     "title": "Novidades ao seu alcance",

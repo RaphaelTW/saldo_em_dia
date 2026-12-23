@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.3.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.3.0) — Apoie o Saldo em Dia
+
+23 de dezembro de 2026
+
+- O rodapé agora leva ao portfólio da CodeCreators e à licença do projeto.
+- Toque em Apoiar para ver o QR Code Pix. Você também pode copiar a chave com um clique ou toque e escolher o valor no seu banco.
+- A contribuição é opcional. Todos os recursos continuam gratuitos.
+
 ## [v1.2.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.2.0) — Novidades ao seu alcance
 
 23 de dezembro de 2026

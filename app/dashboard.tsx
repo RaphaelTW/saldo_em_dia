@@ -34,6 +34,7 @@ import {
   empty,
   InputError,
 } from "@/lib/ledger";
+import { AppFooter } from "./footer";
 import { VersionLink } from "./versions";
 import { example } from "@/lib/demo";
 import { Brand, Button, Modal, Switch, HelpText } from "./ui";
@@ -599,13 +600,7 @@ export default function Dashboard() {
                   )}
                 </div>
               )}
-              <footer className="pageFoot">
-                <button onClick={() => showDetails(true)}>
-                  <ShieldCheck size={16} />
-                  Privacidade e termos
-                </button>
-                <button onClick={cookies}>Cookies</button>
-              </footer>
+              <AppFooter privacy={() => showDetails(true)} cookies={cookies} />
             </div>
           </main>
         </>
