@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v1.2.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.2.0) — Novidades ao seu alcance
+
+23 de dezembro de 2026
+
+- Toque no número da versão na tela de entrada ou ao lado do título de cada página para ver o que mudou.
+- A versão mais recente aparece aberta. Toque nas anteriores para ler as novidades por data, sem sair da tela em que estava.
+
 ## [v1.1.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.1.1) — Avisos mais claros
 
 23 de dezembro de 2026

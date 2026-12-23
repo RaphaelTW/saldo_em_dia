@@ -34,6 +34,7 @@ import {
   empty,
   InputError,
 } from "@/lib/ledger";
+import { VersionLink } from "./versions";
 import { example } from "@/lib/demo";
 import { Brand, Button, Modal, Switch, HelpText } from "./ui";
 import { Manage, MonthPicker, type Popup } from "./forms";
@@ -466,6 +467,7 @@ export default function Dashboard() {
               <div className="pageHead">
                 <div className="pageTitle">
                   <h1>{views[view][0]}</h1>
+                  <VersionLink />
                   {!open && (
                     <button
                       className="badge"

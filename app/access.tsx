@@ -26,6 +26,7 @@ import {
   type Access,
 } from "@/lib/ledger";
 import { emailAddress } from "@/lib/mail";
+import { VersionLink } from "./versions";
 import { Button, Note, Modal, Brand } from "./ui";
 
 const tryAgain = "Não conseguimos concluir agora. Aguarde um pouco e tente de novo.";
@@ -727,7 +728,10 @@ export function LockScreen({
         />
       </svg>
       <header>
-        <Brand />
+        <div className="brandVersion">
+          <Brand />
+          <VersionLink />
+        </div>
         {theme}
       </header>
       <div className="lockedCard panel">

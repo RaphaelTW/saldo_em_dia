@@ -4,7 +4,7 @@ Controle financeiro pessoal em português para organizar despesas, acompanhar ve
 
 ## Acesso
 
-A interface em React e Vite roda na Vercel. O PostgreSQL, o Vault, a função de servidor e o serviço de confirmação ficam no Supabase. A versão 1.1 funciona com e-mail e senha, sem depender da conta do ChatGPT. O código do repositório é público. Os dados de cada conta ficam separados.
+A interface em React e Vite roda na Vercel. O PostgreSQL, o Vault, a função de servidor e o serviço de confirmação ficam no Supabase. O acesso funciona com e-mail e senha, sem depender da conta do ChatGPT. O código do repositório é público. Os dados de cada conta ficam separados.
 
 1. Selecione **Criar conta** e informe o e-mail. Escolha uma senha com 12 caracteres ou mais, incluindo maiúscula, minúscula, número e símbolo. O limite do bcrypt é de 72 bytes.
 2. No modo pessoal, abra o link do Supabase no mesmo navegador em que iniciou o cadastro. Copie os seis dígitos exibidos e cole na tela de confirmação. Com um remetente Brevo configurado, os seis dígitos chegam diretamente na mensagem.
@@ -14,6 +14,8 @@ A interface em React e Vite roda na Vercel. O PostgreSQL, o Vault, a função de
 O prazo da confirmação é de 10 minutos. Aguarde pelo menos um minuto entre envios. Após três erros de login, o servidor bloqueia a conta por 10 minutos. Nesse período, o código de e-mail correto e a nova senha permitem voltar a entrar. Um código incorreto durante esse bloqueio soma 10 minutos ao tempo restante e suspende novas tentativas até o fim. Fora desse período, três erros de código bloqueiam o acesso por 10 minutos.
 
 ## Como usar
+
+Toque no número da versão ao lado do nome do aplicativo no login ou do título da página no painel. O [histórico de novidades](https://saldo-em-dia-raphaeltw.vercel.app/#novidades) mostra a versão atual e as mudanças anteriores. Você também pode ler o [histórico no GitHub](CHANGELOG.md).
 
 1. Escolha o mês e toque em **Nova despesa**. Informe o nome da conta, a data, a categoria e o valor total.
 2. Ative **Repetir todo mês** para uma conta recorrente. Defina um último mês ou deixe **Sem término**.
@@ -54,6 +56,16 @@ Use Node.js 22.13 ou superior. Instale com `npm ci`, execute `npm test` e valide
 ## Privacidade
 
 Registre apenas descrições simples e valores. Não guarde cartões, documentos nem dados bancários. Os arquivos exportados ficam sem senha. A demonstração usa dados fictícios e perde alterações ao recarregar.
+
+## Publicar uma nova versão
+
+Cada mudança tem um commit, uma tag e uma release próprios. As notas em `app/releases.json` abastecem o aplicativo, o [histórico](CHANGELOG.md) e as próximas [releases](https://github.com/RaphaelTW/saldo_em_dia/releases).
+
+1. Acrescente uma entrada no início do arquivo de novidades. Use uma versão maior, a data da mudança em São Paulo, um título curto e uma lista do que mudou para quem usa o aplicativo.
+2. Rode `npm run versions:sync` para atualizar os arquivos de versão. Execute `npm test` e `npm run build`. O build confere se o histórico e as versões coincidem.
+3. Revise as alterações e publique o commit na `main` com uma mensagem em português no formato Conventional Commits. Se houver mudanças no servidor, publique também a função do Supabase. Confira o site da Vercel.
+4. No repositório local atualizado, com o GitHub CLI conectado como proprietário, execute `npm run release`. O comando confere o último commit, testa a aplicação e publica a tag e a release na conta conectada. Ele é manual e não usa contas de robô. Também é possível criar a release no GitHub, selecionando o commit correspondente como destino da nova tag.
+5. Antes da próxima mudança, confira se a tag aponta para o commit correto e a release está pública.
 
 ## Licença
 

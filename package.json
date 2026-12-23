@@ -1,6 +1,6 @@
 {
   "name": "saldo-em-dia",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "description": "Controle de despesas mensais com recorrência fixa e variável.",
   "license": "MIT",
@@ -15,6 +15,10 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "versions:sync": "node scripts/versions.mjs sync",
+    "versions:check": "node scripts/versions.mjs check",
+    "release": "npm test && npm run build && node scripts/versions.mjs publish",
+    "prebuild": "npm run versions:check",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.mjs",

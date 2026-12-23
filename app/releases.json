@@ -1,0 +1,67 @@
+[
+  {
+    "version": "1.2.0",
+    "date": "2026-12-23",
+    "title": "Novidades ao seu alcance",
+    "changes": [
+      "Toque no número da versão na tela de entrada ou ao lado do título de cada página para ver o que mudou.",
+      "A versão mais recente aparece aberta. Toque nas anteriores para ler as novidades por data, sem sair da tela em que estava."
+    ]
+  },
+  {
+    "version": "1.1.1",
+    "date": "2026-12-23",
+    "title": "Avisos mais claros",
+    "changes": [
+      "Ao criar ou trocar sua senha, você vê o que ainda falta, como uma letra maiúscula ou um número. A lista acompanha o que você digita.",
+      "Se o e-mail trouxer um link, a tela explica onde encontrar o código. Se o envio falhar, o aviso orienta o próximo passo.",
+      "Ao registrar uma despesa, marcar um pagamento ou exportar um arquivo, você recebe uma confirmação. Se algo der errado, a mensagem indica o que conferir."
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-12-22",
+    "title": "Novo endereço do Saldo em Dia",
+    "changes": [
+      "O Saldo em Dia ganhou um novo endereço para você acessar suas despesas pelo celular ou computador.",
+      "Quando a mensagem de confirmação traz um link, você pode abri-lo no mesmo navegador para ver o código de seis dígitos."
+    ]
+  },
+  {
+    "version": "1.0.2",
+    "date": "2026-12-22",
+    "title": "Entrar, criar conta e recuperar o acesso",
+    "changes": [
+      "Agora há telas separadas para entrar e criar uma conta.",
+      "Após três erros de senha, você pode aguardar dez minutos ou usar “Esqueci minha senha” para recuperar o acesso antes disso.",
+      "Durante o bloqueio, cada código de recuperação errado acrescenta dez minutos à espera."
+    ]
+  },
+  {
+    "version": "1.0.1",
+    "date": "2026-12-22",
+    "title": "Confirmação do e-mail",
+    "changes": [
+      "O primeiro acesso passa a exigir a confirmação do seu e-mail.",
+      "Se esquecer a senha, você pode escolher outra usando um código de seis dígitos. Ele vale por dez minutos e só pode ser usado uma vez."
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-12-22",
+    "title": "Suas contas mês a mês",
+    "changes": [
+      "Cadastre, edite, divida ou exclua despesas. Marque as contas pagas e acompanhe quanto ainda falta pagar por mês e por categoria.",
+      "Repita contas com valor fixo ou deixe o valor em aberto para preencher quando a fatura chegar.",
+      "Pesquise e filtre suas despesas, exporte para Excel, CSV ou JSON e escolha entre os temas claro e escuro."
+    ]
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-12-21",
+    "title": "Início do projeto",
+    "changes": [
+      "O projeto começou com a licença MIT, que permite usar, estudar e adaptar o código do Saldo em Dia. A tela de despesas chegou na versão seguinte."
+    ]
+  }
+]
