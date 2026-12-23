@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Select, Button, Modal, HelpText, Note, Switch, Tick } from "./ui";
 import {
+  changeProblems,
   type Entry,
   type Op,
   type Ledger,
@@ -147,6 +148,8 @@ export function Manage({
     return (
       <Modal title={title} close={close} busy={busy}>
         <form
+          noValidate
+          onChange={() => setLocal("")}
           className={"stack" + (popup.type === "edit" ? " entryForm" : "")}
           onSubmit={(e) => {
             e.preventDefault();
@@ -165,10 +168,8 @@ export function Manage({
     return form(
       "Informar valor",
       () => {
-        if (!cents || cents < parts) {
-          setLocal("Informe um valor válido. Cada parte deve ter pelo menos R$ 0,01.");
-          return;
-        }
+        if (!cents) return setLocal(changeProblems.cents);
+        if (cents < parts) return setLocal(changeProblems.entry);
         submit(
           { op: "save", id: entry.id, entry: { name, date, category, split: parts, cents, paid } },
           paid ? "Valor salvo e conta marcada como paga." : "Valor do mês salvo.",
@@ -220,21 +221,14 @@ export function Manage({
     return form(
       entry ? "Editar despesa" : "Nova despesa",
       () => {
-        if (
-          !name.trim() ||
-          !valid ||
-          (!blank && (!cents || cents < parts)) ||
-          !Number.isInteger(parts) ||
-          parts < 1 ||
-          parts > 100
-        ) {
-          setLocal("Confira o nome, a data e o valor. Cada parte deve ter pelo menos R$ 0,01.");
-          return;
-        }
-        if (/@|\b(?:\d[. /-]?){11,19}\b/.test(name)) {
-          setLocal("Use um nome simples, sem e-mail, documentos ou números bancários.");
-          return;
-        }
+        if (!name.trim()) return setLocal("Digite o nome da despesa, como Luz ou Internet.");
+        if (/@|\b(?:\d[. /-]?){11,19}\b/.test(name)) return setLocal(changeProblems.name);
+        if (!valid) return setLocal(changeProblems.date);
+        if (plan && base !== source) return setLocal("Escolha um dia dentro do mês desta despesa.");
+        if (dividing && (!Number.isInteger(parts) || parts < 2 || parts > 100))
+          return setLocal(changeProblems.split);
+        if (!blank && !cents) return setLocal(changeProblems.cents);
+        if (!blank && cents < parts) return setLocal(changeProblems.entry);
         submit(
           {
             op: "save",
@@ -249,7 +243,13 @@ export function Manage({
             },
             ...(schedule ? { recurrence: { mode, until: until || undefined } } : {}),
           },
-          schedule ? "Recorrência mensal salva." : entry ? "Despesa atualizada." : "Despesa adicionada.",
+          schedule
+            ? variable
+              ? "Despesa salva. Preencha o valor a cada mês."
+              : "Despesa salva. O valor se repetirá todo mês."
+            : entry
+              ? "Despesa atualizada."
+              : "Despesa adicionada.",
           date.slice(0, 7),
         );
       },
@@ -420,7 +420,7 @@ export function Manage({
       () =>
         submit(
           { op: "delete", id: entry.id, following },
-          following ? "Recorrência encerrada." : "Despesa excluída.",
+          following ? "Despesa excluída e repetição mensal encerrada." : "Despesa excluída.",
         ),
       <>
         <p>
@@ -451,9 +451,14 @@ export function Manage({
     return form(
       entry ? "Duplicar despesa" : "Duplicar mês",
       () => {
+        if (!Number.isInteger(+repeat) || +repeat < 1 || +repeat > 36) return setLocal(changeProblems.n);
+        if (!isMonth(increment(source, +repeat)))
+          return setLocal("Escolha um período que termine até dezembro de 2199.");
         submit(
           entry ? { op: "duplicate", id: entry.id, n: +repeat } : { op: "copy", month, n: +repeat },
-          "Cópias criadas como pendentes.",
+          entry && +repeat === 1
+            ? "Despesa copiada para o próximo mês como pendente."
+            : "Cópias criadas. Elas ficam pendentes até você marcar o pagamento.",
         );
       },
       <>
@@ -505,10 +510,11 @@ export function Manage({
     return form(
       "Adicionar mês",
       () => {
+        if (!isMonth(m)) return setLocal(changeProblems.month);
         if (ledger.months.includes(m)) {
           pick(m);
           close();
-        } else submit({ op: "addMonth", month: m }, "Mês adicionado.", m);
+        } else submit({ op: "addMonth", month: m }, period(m, true) + " foi adicionado ao calendário.", m);
       },
       <>
         <label className="field">
@@ -537,7 +543,7 @@ export function Manage({
       "Exportar despesas",
       async () => {
         if (!list.length) {
-          setLocal("Não há despesas no período selecionado.");
+          setLocal("Não há despesas para exportar. Escolha outro período ou ajuste os filtros.");
           return;
         }
         try {
@@ -549,9 +555,13 @@ export function Manage({
             scope === "all" ? ledger.months : [month],
           );
           close();
-          announce("Arquivo gerado.");
+          announce(
+            "Arquivo " +
+              (format === "xlsx" ? "Excel" : format.toUpperCase()) +
+              " pronto. Confira os downloads do navegador.",
+          );
         } catch {
-          setLocal("Não foi possível gerar o arquivo. Tente novamente.");
+          setLocal("Não conseguimos criar o arquivo. Tente de novo ou escolha outro formato.");
         }
       },
       <>

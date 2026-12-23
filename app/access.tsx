@@ -9,6 +9,7 @@ import {
   EyeOff,
   ShieldCheck,
   Check,
+  Circle,
   KeyRound,
   Smartphone,
   Copy,
@@ -16,9 +17,21 @@ import {
   QrCode,
   LogOut,
 } from "lucide-react";
-import { requirements, strong, type Access } from "@/lib/ledger";
+import {
+  requirements,
+  passwordProblem,
+  InputError,
+  codeProblem,
+  emailProblem,
+  type Access,
+} from "@/lib/ledger";
+import { emailAddress } from "@/lib/mail";
 import { Button, Note, Modal, Brand } from "./ui";
 
+const tryAgain = "Não conseguimos concluir agora. Aguarde um pouco e tente de novo.";
+export function friendlyError(error: unknown, fallback = tryAgain) {
+  return error instanceof InputError ? error.message : fallback;
+}
 export type Call = (action: string, fields?: Record<string, unknown>) => Promise<Access>;
 export async function request(
   action = "",
@@ -39,13 +52,24 @@ export async function request(
         : { cache: "no-store" },
     );
   } catch {
-    throw new Error("Verifique sua conexão e tente novamente.");
+    throw new InputError("Verifique sua conexão com a internet e tente de novo.");
   }
-  if (!res.headers.get("content-type")?.includes("application/json"))
-    throw new Error("Não foi possível abrir a sessão. Atualize o site.");
-  const result = (await res.json()) as Access;
-  if (!res.ok && !result.state && !result.resendAt)
-    throw new Error(result.error || "Não foi possível concluir a ação.");
+  const result: Access | null = res.headers.get("content-type")?.includes("application/json")
+    ? await res.json().catch(() => null)
+    : null;
+  if (!result || typeof result !== "object" || Array.isArray(result)) throw new InputError(tryAgain);
+  // Só os avisos escritos pelo aplicativo podem chegar à tela.
+  if (!res.ok || result.error) {
+    const message =
+      result.feedback === true && typeof result.error === "string" && result.error
+        ? result.error
+        : res.status === 429
+          ? "Muitas tentativas. Espere alguns minutos e tente de novo."
+          : tryAgain;
+    if (!result.feedback || !result.state) throw new InputError(message);
+    return { ...result, error: message };
+  }
+  if (!action && !result.state) throw new InputError(tryAgain);
   return result;
 }
 function Password({
@@ -71,7 +95,7 @@ function Password({
           placeholder={confirm ? "Repita a senha" : fresh ? "Pelo menos 12 caracteres" : "Digite sua senha"}
           required
           autoComplete={fresh ? "new-password" : "current-password"}
-          maxLength={72}
+          aria-describedby={fresh && !confirm ? "password-rules" : undefined}
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
@@ -149,15 +173,37 @@ function useCountdown(until = 0) {
   return Math.max(0, Math.ceil((until - now) / 1000));
 }
 
-function Instructions({ account }: { account: Access }) {
+function Instructions({ account, recovery = false }: { account: Access; recovery?: boolean }) {
   return (
-    <p>
-      {account.viaLink
-        ? "Abra o link do e-mail neste mesmo navegador. Copie os seis dígitos exibidos e cole aqui."
-        : "Copie o código de seis dígitos do e-mail e cole aqui."}{" "}
-      O prazo é de 10 minutos.{" "}
-      {account.maskedEmail && <strong className="mailAddress">{account.maskedEmail}</strong>}
-    </p>
+    <div className="deliverySteps">
+      <p>
+        Confira a caixa de entrada
+        {account.maskedEmail && (
+          <>
+            {" "}
+            de <strong className="mailAddress">{account.maskedEmail}</strong>
+          </>
+        )}{" "}
+        e a pasta de spam.
+      </p>
+      {account.viaLink ? (
+        <ol>
+          <li>
+            Abra o link do e-mail neste mesmo navegador.
+            {!recovery && (
+              <>
+                {" "}
+                Ele pode aparecer como <strong lang="en">Confirm email address</strong>.
+              </>
+            )}
+          </li>
+          <li>Copie os seis números que aparecerem no Saldo em Dia e cole aqui.</li>
+        </ol>
+      ) : (
+        <p>Copie o código de seis dígitos do e-mail e cole aqui.</p>
+      )}
+      <small>Você tem 10 minutos a partir do pedido.</small>
+    </div>
   );
 }
 function Activate({ account, call }: { account: Access; call: Call }) {
@@ -167,6 +213,11 @@ function Activate({ account, call }: { account: Access; call: Call }) {
     [sent, setSent] = useState(false);
   const wait = useCountdown(account.resendAt);
   async function act(action: string) {
+    if (action === "activate" && code.length !== 6) {
+      setSent(false);
+      setError(codeProblem);
+      return;
+    }
     setBusy(true);
     setError("");
     setSent(false);
@@ -174,7 +225,7 @@ function Activate({ account, call }: { account: Access; call: Call }) {
       await call(action, { code });
       setSent(action === "resendActivation");
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e));
     } finally {
       setCode("");
       setBusy(false);
@@ -182,6 +233,7 @@ function Activate({ account, call }: { account: Access; call: Call }) {
   }
   return (
     <form
+      noValidate
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
@@ -190,9 +242,14 @@ function Activate({ account, call }: { account: Access; call: Call }) {
     >
       <h1>Confirme seu e-mail</h1>
       <Instructions account={account} />
-      <CodeField code={code} set={setCode} />
-      <Note error={error} />
-      {sent && <p role="status">Confira a última mensagem recebida.</p>}
+      <CodeField
+        code={code}
+        set={(v) => {
+          setError("");
+          setCode(v);
+        }}
+      />
+      <Note error={error} success={sent ? "Confira a mensagem mais recente para ativar a conta." : ""} />
       <Button type="submit" kind="primary" disabled={busy}>
         {busy ? "Aguarde…" : "Ativar minha conta"}
       </Button>
@@ -234,7 +291,8 @@ export function AccessForm({
     [code, setCode] = useState(""),
     [busy, busySet] = useState(false),
     [error, setError] = useState(""),
-    [agreed, setAgreed] = useState(false);
+    [agreed, setAgreed] = useState(false),
+    [checkPassword, setCheckPassword] = useState(false);
   const firstVisit = account.state === "new" || account.state === "locked",
     create = firstVisit && mode === "signup",
     reset = mode !== "login" && !create,
@@ -260,10 +318,17 @@ export function AccessForm({
     setPass("");
     setAgain("");
     setResent(false);
+    setCheckPassword(false);
     modeSet(m);
+  }
+  function hasEmail() {
+    if (emailAddress(email)) return true;
+    setError(emailProblem);
+    return false;
   }
   async function emailCode() {
     if (busy) return;
+    if (mode === "choose" && !blocked && !hasEmail()) return;
     if (wait) {
       if (!account.codeAvailable) {
         setError("Aguarde um minuto entre os envios de código.");
@@ -274,6 +339,7 @@ export function AccessForm({
     }
     busySet(true);
     setError("");
+    setResent(false);
     try {
       await call("requestEmail", { email: blocked ? "" : email });
       if (mode === "email") {
@@ -282,19 +348,20 @@ export function AccessForm({
       } else go("email");
     } catch (e) {
       if (mode === "login" && !blocked) go("choose");
-      setError((e as Error).message);
+      setError(friendlyError(e));
     } finally {
       busySet(false);
     }
   }
   async function send() {
+    if (mode === "choose" && !hasEmail()) return;
     busySet(true);
     setError("");
     try {
       await call("requestCode", { email });
       go("push");
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e));
     } finally {
       busySet(false);
     }
@@ -302,12 +369,31 @@ export function AccessForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy || (blocked && (!account.recoverable || mode !== "email"))) return;
-    if (fresh && !strong(pass)) {
-      setError("Confira os requisitos da senha. Use no máximo 72 bytes.");
+    setResent(false);
+    if (!reset && (create || account.emailVerified || firstVisit) && !hasEmail()) return;
+    if (reset && code.length !== 6) {
+      setError(codeProblem);
+      return;
+    }
+    if (fresh && passwordProblem(pass)) {
+      setError("");
+      setCheckPassword(true);
+      return;
+    }
+    if (!pass) {
+      setError("Digite sua senha para entrar.");
       return;
     }
     if (fresh && again !== pass) {
-      setError("As senhas não coincidem.");
+      setError(
+        again
+          ? "As senhas estão diferentes. Repita a mesma senha nos dois campos."
+          : "Repita a nova senha para confirmar.",
+      );
+      return;
+    }
+    if (create && !agreed) {
+      setError("Leia os termos de uso e privacidade e marque a caixa se estiver de acordo.");
       return;
     }
     busySet(true);
@@ -321,9 +407,9 @@ export function AccessForm({
       });
       go("login");
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e));
       if (reset) setCode("");
-      else setPass("");
+      else if (!create) setPass("");
     } finally {
       busySet(false);
     }
@@ -348,9 +434,9 @@ export function AccessForm({
               : "Houve três tentativas incorretas. Aguarde o fim do bloqueio para tentar novamente."}
         </p>
         {timer}
+        <Note error={error} />
         {account.recoverable && (
           <>
-            <Note error={error} />
             <Button
               kind="primary"
               onClick={emailCode}
@@ -369,7 +455,7 @@ export function AccessForm({
         <button
           type="button"
           className="textBtn"
-          onClick={() => call("logout").catch((e) => setError(e.message))}
+          onClick={() => call("logout").catch((e) => setError(friendlyError(e)))}
         >
           Entrar com outra conta
         </button>
@@ -389,6 +475,8 @@ export function AccessForm({
   if (mode === "choose")
     return (
       <form
+        noValidate
+        onChange={() => setError("")}
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
@@ -396,7 +484,7 @@ export function AccessForm({
         }}
       >
         <h1>Recuperar senha</h1>
-        <p>Informe o e-mail usado no cadastro para receber a verificação.</p>
+        <p>Digite o e-mail que você usou para criar a conta.</p>
         <EmailField value={email} set={setEmail} />
         <Note error={error} />
         <Button kind="primary" type="submit" disabled={busy}>
@@ -410,11 +498,11 @@ export function AccessForm({
               <Bell />
               Notificação no aparelho
             </Button>
-            <Button disabled={!email || busy} type="button" onClick={() => go("totp")}>
+            <Button disabled={!email || busy} type="button" onClick={() => hasEmail() && go("totp")}>
               <Smartphone />
               Usar autenticador
             </Button>
-            <Button disabled={!email || busy} type="button" onClick={() => go("backup")}>
+            <Button disabled={!email || busy} type="button" onClick={() => hasEmail() && go("backup")}>
               <KeyRound />
               Código de reserva
             </Button>
@@ -432,25 +520,19 @@ export function AccessForm({
           <h1>Criar conta</h1>
           <p>
             {account.viaLink
-              ? "Você receberá por e-mail um link para obter o código de ativação."
-              : "Você receberá um código de seis dígitos por e-mail."}{" "}
-            Sua conta só será ativada após a confirmação.
+              ? "Para ativar a conta, abra o link que chegará por e-mail e copie o código que aparecer na tela."
+              : "Para ativar a conta, digite o código de seis dígitos que chegará por e-mail."}
           </p>
-          {account.viaLink && (
-            <p className="lockHint">
-              O envio gratuito integrado está restrito aos e-mails da equipe do projeto no Supabase.
-            </p>
-          )}
         </>
       )}
-      <form className="stack" onSubmit={submit}>
+      <form className="stack" noValidate onChange={() => setError("")} onSubmit={submit}>
         {create ? (
           <EmailField value={email} set={setEmail} />
         ) : reset ? (
           <>
             <h2>Redefinir senha</h2>
             {mode === "email" ? (
-              <Instructions account={account} />
+              <Instructions account={account} recovery />
             ) : (
               <p>
                 {mode === "push"
@@ -469,14 +551,16 @@ export function AccessForm({
                 </p>
               </div>
             )}
-            <CodeField code={code} set={setCode} />
+            <CodeField
+              code={code}
+              set={(v) => {
+                setCode(v);
+                setError("");
+              }}
+            />
             {mode === "email" && (
               <>
-                {resent && (
-                  <p className="success" role="status">
-                    Confira o e-mail mais recente.
-                  </p>
-                )}
+                {resent && !error && <Note success="Use a mensagem mais recente para redefinir sua senha." />}
                 <button type="button" className="textBtn" onClick={emailCode} disabled={busy || wait > 0}>
                   {wait ? "Reenviar código em " + wait + "s" : "Reenviar código"}
                 </button>
@@ -502,10 +586,14 @@ export function AccessForm({
         <Password value={pass} setValue={setPass} fresh={fresh} />
         {fresh && (
           <>
-            <div className="requirements">
+            <div className="requirements" id="password-rules">
               {requirements.map(([label, test]) => (
-                <span key={label} className={test(pass) ? "met" : ""}>
-                  <Check size={14} />
+                <span key={label} className={test(pass) ? "met" : "missing"}>
+                  {test(pass) ? (
+                    <Check size={14} aria-label="Atendido" />
+                  ) : (
+                    <Circle size={11} aria-label="Falta" />
+                  )}
                   {label}
                 </span>
               ))}
@@ -525,7 +613,7 @@ export function AccessForm({
             </span>
           </label>
         )}
-        <Note error={error} />
+        <Note error={error || (checkPassword && fresh ? passwordProblem(pass) : "")} />
         <Button type="submit" disabled={busy} kind="primary">
           {busy
             ? "Aguarde…"
@@ -661,11 +749,11 @@ export function LockScreen({
 }
 export async function registerDevice(key: string, call: Call) {
   if (!key || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
-    throw new Error(
+    throw new InputError(
       "Notificações indisponíveis. No iPhone, adicione o site à tela de início e abra pelo ícone. Você também pode usar o autenticador.",
     );
   if ((await Notification.requestPermission()) !== "granted")
-    throw new Error("Permita notificações no navegador ou use o autenticador.");
+    throw new InputError("Permita notificações no navegador ou use o autenticador.");
   await navigator.serviceWorker.register("/sw.js");
   const sw = await Promise.race([
     navigator.serviceWorker.ready,
@@ -673,7 +761,7 @@ export async function registerDevice(key: string, call: Call) {
       setTimeout(
         () =>
           reject(
-            new Error(
+            new InputError(
               "Não foi possível ativar as notificações neste navegador. Use o autenticador ou o código de reserva.",
             ),
           ),
@@ -703,16 +791,19 @@ export function Backup({
   return (
     <Modal title="Código de reserva" close={close} busy={busy}>
       <div className="stack">
+        <Note
+          success={
+            account.activated
+              ? "Conta ativada! Você já pode entrar com seu e-mail e senha."
+              : account.unlocked
+                ? "Sua senha foi alterada e o acesso está liberado. Entre com a nova senha."
+                : account.changed
+                  ? "Senha alterada! Entre com a nova senha."
+                  : "Seu novo código de reserva está pronto."
+          }
+        />
         <p>
-          {account.activated
-            ? "E-mail confirmado e conta ativada. Guarde o código e entre com seu e-mail e senha. "
-            : account.unlocked
-              ? "Senha atualizada e acesso desbloqueado. Entre novamente com a nova senha. "
-              : account.changed
-                ? "Sua senha foi atualizada. Entre novamente depois de guardar o novo código. "
-                : ""}
-          Guarde este código de uso único em um lugar seguro. Ele permite recuperar a senha e só aparece
-          agora.
+          Guarde este código em um lugar seguro. Ele aparece só agora e permite recuperar a senha uma vez.
         </p>
         <div className="backup">
           <strong className="code">{value}</strong>
@@ -721,6 +812,8 @@ export function Backup({
             aria-label="Copiar código"
             onClick={async () => {
               try {
+                setError("");
+                setCopied(false);
                 await navigator.clipboard.writeText(value);
                 setCopied(true);
               } catch {
@@ -731,6 +824,7 @@ export function Backup({
             {copied ? <Check /> : <Copy />}
           </button>
         </div>
+        {copied && <Note success="Código copiado. Guarde-o em um lugar seguro." />}
         {account.state === "open" && !account.push && (
           <>
             <p>
@@ -745,7 +839,7 @@ export function Backup({
                 try {
                   await registerDevice(account.publicKey!, call);
                 } catch (e) {
-                  setError((e as Error).message);
+                  setError(friendlyError(e));
                 } finally {
                   setBusy(false);
                 }
@@ -756,11 +850,7 @@ export function Backup({
             </Button>
           </>
         )}
-        {account.push && (
-          <p className="success">
-            <Check /> Notificações de recuperação ativadas.
-          </p>
-        )}
+        {account.push && <Note success="Notificações de recuperação ativadas." />}
         <Note error={error} />
         <Button kind="primary" disabled={busy} onClick={close}>
           Guardei o código
@@ -785,7 +875,12 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
       await fn();
       setResult(success);
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(
+        friendlyError(
+          e,
+          "Não foi possível concluir a configuração. Tente de novo ou use outra forma de recuperação.",
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -812,7 +907,12 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
       </p>
       <Button
         disabled={busy}
-        onClick={() => act(() => registerDevice(account.publicKey!, call), "Aparelho autorizado.")}
+        onClick={() =>
+          act(
+            () => registerDevice(account.publicKey!, call),
+            "Você já pode receber códigos de recuperação neste aparelho.",
+          )
+        }
       >
         <Bell />
         {account.push ? "Autorizar este aparelho" : "Ativar notificações"}
@@ -821,7 +921,9 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
         <button
           disabled={busy}
           className="textBtn"
-          onClick={() => act(() => call("push", { subscription: null }), "Envio desativado.")}
+          onClick={() =>
+            act(() => call("push", { subscription: null }), "Notificações de recuperação desativadas.")
+          }
         >
           Desativar notificações
         </button>
@@ -849,21 +951,32 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
         </Button>
       ) : (
         <form
+          noValidate
           className="stack"
           onSubmit={(e) => {
             e.preventDefault();
+            if (code.length !== 6) {
+              setErr(codeProblem);
+              return;
+            }
             act(async () => {
               await call("confirmAuthenticator", { code });
               setQr("");
               setCode("");
               setSecret("");
-            }, "Autenticador vinculado.");
+            }, "Agora você pode usar seu aplicativo autenticador para recuperar a senha.");
           }}
         >
           <p>Escaneie o QR ou digite a chave no seu autenticador. Não compartilhe essa chave.</p>
           <img src={qr} width="210" height="210" alt="QR de configuração" className="qr" />
           <code>{secret}</code>
-          <CodeField code={code} set={setCode} />
+          <CodeField
+            code={code}
+            set={(v) => {
+              setCode(v);
+              setErr("");
+            }}
+          />
           <Button kind="primary" type="submit" disabled={busy}>
             Confirmar código
           </Button>
@@ -880,8 +993,7 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
           </button>
         </form>
       )}
-      <Note error={err} />
-      {result && <p className="success">{result}</p>}
+      <Note error={err} success={result} />
       <Button disabled={busy} onClick={() => setRenew(true)}>
         <KeyRound />
         Novo código de reserva

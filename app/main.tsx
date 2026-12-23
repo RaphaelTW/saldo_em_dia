@@ -5,7 +5,7 @@ import "@fontsource-variable/inter/index.css";
 import "./globals.css";
 import Dashboard from "./dashboard";
 import { request, LockScreen } from "./access";
-import { Button } from "./ui";
+import { Button, Note } from "./ui";
 const params = new URLSearchParams(location.search);
 const code = params.get("code") || "";
 const link =
@@ -17,7 +17,7 @@ if (link) history.replaceState(null, "", "/confirmar");
 function Verification() {
   const [digits, set] = useState(""),
     [failed, fail] = useState(false),
-    [copy, mark] = useState(false);
+    [copy, mark] = useState<"idle" | "done" | "manual">("idle");
   useEffect(() => {
     if (!code) {
       fail(true);
@@ -35,8 +35,8 @@ function Verification() {
           <h1>{failed ? "Link indisponível" : digits ? "Código de verificação" : "Verificando o e-mail…"}</h1>
           {failed ? (
             <p>
-              Abra o link mais recente no navegador usado para fazer o pedido. Se o prazo de 10 minutos
-              passou, solicite outro e-mail.
+              Abra o link mais recente no mesmo navegador em que você pediu o código. Se já usou o link ou
+              passaram 10 minutos, volte ao Saldo em Dia e peça outro e-mail.
             </p>
           ) : digits ? (
             <>
@@ -49,14 +49,18 @@ function Verification() {
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(digits);
-                    mark(true);
+                    mark("done");
                   } catch {
-                    mark(false);
+                    mark("manual");
                   }
                 }}
               >
-                {copy ? "Código copiado" : "Copiar código"}
+                {copy === "done" ? "Código copiado" : "Copiar código"}
               </Button>
+              {copy === "manual" && (
+                <Note error="Não foi possível copiar. Selecione os seis números e copie ou digite o código na outra tela." />
+              )}
+              {copy === "done" && <Note success="Volte à tela que pediu o código e cole os seis números." />}
             </>
           ) : null}
           <button className="textBtn" onClick={back}>

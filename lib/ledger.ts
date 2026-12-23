@@ -59,14 +59,47 @@ export function parseMoney(raw: string) {
   return Number(w) * 100 + Number(f.padEnd(2, "0"));
 }
 export const requirements = [
-  ["12 caracteres ou mais", (p: string) => Array.from(p).length >= 12],
-  ["Letra maiúscula", (p: string) => /\p{Lu}/u.test(p)],
-  ["Letra minúscula", (p: string) => /\p{Ll}/u.test(p)],
-  ["Número", (p: string) => /[0-9]/.test(p)],
-  ["Símbolo especial", (p: string) => /[\p{P}\p{S}]/u.test(p)],
+  ["12 caracteres ou mais", (p: string) => Array.from(p).length >= 12, "12 caracteres"],
+  ["Letra maiúscula", (p: string) => /\p{Lu}/u.test(p), "uma letra maiúscula"],
+  ["Letra minúscula", (p: string) => /\p{Ll}/u.test(p), "uma letra minúscula"],
+  ["Número", (p: string) => /[0-9]/.test(p), "um número"],
+  ["Símbolo especial", (p: string) => /[\p{P}\p{S}]/u.test(p), "um símbolo especial (como ! ou #)"],
 ] as const;
-export const strong = (p: string) =>
-  requirements.every((x) => x[1](p)) && new TextEncoder().encode(p).length <= 72;
+
+export function passwordProblem(password: string) {
+  if (!password) return "Digite uma senha para continuar.";
+  const messages: string[] = [];
+  if (!requirements[0][1](password)) {
+    const left = 12 - Array.from(password).length;
+    messages.push(
+      left === 1 ? "Falta 1 caractere para chegar a 12." : "Faltam " + left + " caracteres para chegar a 12.",
+    );
+  }
+  const missing = requirements
+    .slice(1)
+    .filter(([, test]) => !test(password))
+    .map(([, , description]) => description);
+  if (missing.length === 1) messages.push("Falta " + missing[0] + " na senha.");
+  else if (missing.length)
+    messages.push("Inclua " + new Intl.ListFormat("pt-BR").format(missing) + " na senha.");
+  if (new TextEncoder().encode(password).length > 72)
+    messages.push("A senha ficou longa demais. Encurte-a ou use menos acentos e emojis.");
+  return messages.join(" ");
+}
+export const strong = (p: string) => !passwordProblem(p);
+export const codeProblem = "Digite os seis números do código.";
+export const emailProblem = "Digite um e-mail completo, como nome@exemplo.com.";
+export const changeProblems: Record<string, string> = {
+  month: "Escolha um mês e um ano entre 1900 e 2199.",
+  date: "Escolha uma data válida entre 1900 e 2199.",
+  name: "Use um nome de até 64 caracteres, sem e-mail, documentos ou dados bancários.",
+  cents: "Digite um valor maior que zero, como 25,90.",
+  split: "Informe um número inteiro de 2 a 100 pessoas para dividir a despesa.",
+  category: "Escolha uma categoria para a despesa.",
+  n: "Escolha de 1 a 36 meses para fazer a cópia.",
+  until: "Escolha um dos próximos 36 meses para encerrar a repetição.",
+  entry: "Informe um valor que deixe pelo menos R$ 0,01 para cada pessoa.",
+};
 const fields = z
   .object({
     date: z.string().refine(isDate),
@@ -186,7 +219,12 @@ export function withCurrentMonth(ledger: Ledger, month: string): Ledger {
 }
 export function applyOp(ledger: Ledger, raw: Op): Ledger {
   const parsed = command.safeParse(raw);
-  if (!parsed.success) throw new InputError("Confira a data, o valor e os demais campos.");
+  if (!parsed.success) {
+    const key = String(parsed.error.issues[0].path.at(-1));
+    throw new InputError(
+      changeProblems[key] ?? "Não foi possível salvar. Confira os campos e tente de novo.",
+    );
+  }
   const c = parsed.data,
     periods = new Set(ledger.months),
     newMonths = new Set<string>();
@@ -199,7 +237,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   }
   function find(id: string) {
     const i = entries.findIndex((e) => e.id === id);
-    if (i < 0) throw new InputError("Esta despesa não foi encontrada.");
+    if (i < 0) throw new InputError("Esta despesa não aparece mais na lista. Atualize a página.");
     return i;
   }
   // Os lançamentos pagos ou editados à mão são exceções e não podem ser apagados pela regra.
@@ -233,7 +271,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
       throw new InputError("Já existe uma cópia desta despesa nesse mês.");
     const monthly = c.recurrence?.mode || previous?.monthly;
     if (c.entry.cents === null && monthly !== "variable" && !(previous?.cents === null && !c.recurrence))
-      throw new InputError("Informe o valor ou escolha uma recorrência de valor variável.");
+      throw new InputError("Informe o valor ou escolha “Valor variável” para preencher depois.");
     addMonth(month);
     const saved: Entry = { ...c.entry, id, series, ...(monthly ? { monthly } : {}) };
     if (i < 0) entries.push(saved);
@@ -241,7 +279,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     if (c.recurrence) {
       const { until, mode } = c.recurrence;
       if (until && (until <= month || until > increment(month, 36)))
-        throw new InputError("Escolha um dos próximos 36 meses para encerrar a recorrência.");
+        throw new InputError(changeProblems.until);
       if (old) {
         const kept = new Set(entries.filter((e) => e.series === series).map((e) => e.date.slice(0, 7)));
         for (const m of periods)
@@ -290,7 +328,9 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
       }
     }
     if (entries.length === ledger.entries.length && !newMonths.size)
-      throw new InputError("Não há novas cópias. As recorrências seguem o período configurado.");
+      throw new InputError(
+        "Nenhuma cópia foi criada. As contas já estão nesses meses ou seguem a repetição que você escolheu.",
+      );
   } else {
     const index = find(c.id),
       entry = entries[index];
@@ -314,9 +354,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   }
   const next: Ledger = { months: Array.from(periods).sort(), entries, ...(plans.length ? { plans } : {}) };
   if (!fits(next))
-    throw new InputError(
-      "Limite por conta atingido. Exporte o histórico antes de remover lançamentos antigos.",
-    );
+    throw new InputError("Sua lista está cheia. Exporte uma cópia antes de excluir despesas antigas.");
   return next;
 }
 export type Access = {
@@ -335,6 +373,7 @@ export type Access = {
   uri?: string;
   secret?: string;
   error?: string;
+  feedback?: boolean;
   attempts?: number;
   ends?: number;
   canResume?: boolean;

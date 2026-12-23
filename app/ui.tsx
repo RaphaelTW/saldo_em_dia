@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import {
+  CircleAlert,
+  CircleCheck,
   ChevronDown,
   X,
   House,
@@ -243,12 +245,15 @@ export function Tick({
     </span>
   );
 }
-export function Note({ error }: { error?: string }) {
-  return error ? (
-    <p className="errorBox" role="alert">
-      {error}
+export function Note({ error, success }: { error?: string; success?: string }) {
+  if (!error && !success) return null;
+  const Icon = error ? CircleAlert : CircleCheck;
+  return (
+    <p className={"feedback " + (error ? "errorBox" : "success")} role={error ? "alert" : "status"}>
+      <Icon size={18} aria-hidden="true" />
+      <span>{error || success}</span>
     </p>
-  ) : null;
+  );
 }
 export function HelpText() {
   return (

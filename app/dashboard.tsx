@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
+  CircleAlert,
+  CircleCheck,
   LayoutDashboard,
   ReceiptText,
   ChartPie,
@@ -22,11 +24,20 @@ import {
   EyeOff,
   CalendarPlus,
 } from "lucide-react";
-import { type Ledger, type Access, type Op, type Category, applyOp, money, empty } from "@/lib/ledger";
+import {
+  type Ledger,
+  type Access,
+  type Op,
+  type Category,
+  applyOp,
+  money,
+  empty,
+  InputError,
+} from "@/lib/ledger";
 import { example } from "@/lib/demo";
 import { Brand, Button, Modal, Switch, HelpText } from "./ui";
 import { Manage, MonthPicker, type Popup } from "./forms";
-import { AccessForm, LockScreen, Backup, Security, request, type Call } from "./access";
+import { AccessForm, LockScreen, Backup, Security, request, friendlyError, type Call } from "./access";
 import {
   Donut,
   Summary,
@@ -66,7 +77,7 @@ export default function Dashboard() {
   const [popup, pop] = useState<Popup | null>(null),
     [details, showDetails] = useState(false),
     [hidden, hide] = useState(false);
-  const [msg, setMsg] = useState(""),
+  const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [f, filter] = useState<FilterState>(initialFilter);
@@ -78,10 +89,10 @@ export default function Dashboard() {
   const current = ledger.entries.filter((x) => x.date.startsWith(month)),
     rows = filterRows(current, f);
   const show = (n: number) => (hidden ? "••••••" : money(n));
-  const announce = useCallback((s: string) => {
+  const announce = useCallback((text: string, error = false) => {
     clearTimeout(ref.current);
-    setMsg(s);
-    ref.current = setTimeout(() => setMsg(""), 3500);
+    setMsg({ text, error });
+    ref.current = setTimeout(() => setMsg(null), error ? 7500 : 3700);
   }, []);
   function close() {
     pop(null);
@@ -136,8 +147,13 @@ export default function Dashboard() {
       else localStorage.removeItem("lume.menu");
       if (c.theme || c.menu) localStorage.setItem(key, JSON.stringify(c));
       else localStorage.removeItem(key);
+      announce(
+        c.theme || c.menu
+          ? "Preferências salvas neste aparelho."
+          : "Apenas os cookies essenciais estão ativos.",
+      );
     } catch {
-      announce("O navegador bloqueou as preferências. Elas valem só nesta página.");
+      announce("Suas preferências valem só nesta página. O navegador não permitiu salvá-las.", true);
     }
   }
   const process = useCallback((result: Access) => {
@@ -205,6 +221,7 @@ export default function Dashboard() {
     const end = setTimeout(
       () => {
         process({ state: "locked" });
+        announce("Para continuar, entre novamente na sua conta.", true);
         refresh();
       },
       Math.max(0, account.ends - Date.now() + 300),
@@ -215,8 +232,10 @@ export default function Dashboard() {
       try {
         const res = await request();
         if (k !== authEpoch.current || pause.current) return;
-        if (res.state !== "open") process(res);
-        else if (res.revision !== account.revision && res.ledger && !popup) {
+        if (res.state !== "open") {
+          process(res);
+          if (res.state !== "blocked") announce("Para continuar, entre novamente na sua conta.", true);
+        } else if (res.revision !== account.revision && res.ledger && !popup) {
           save(res.ledger);
           setAccount((a) => ({ ...a, revision: res.revision }));
         }
@@ -227,19 +246,24 @@ export default function Dashboard() {
       clearTimeout(end);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [open, account.ends, account.revision, process, refresh, popup]);
+  }, [open, account.ends, account.revision, process, refresh, popup, announce]);
   const call: Call = async (action, fields) => {
     const k = ++authEpoch.current;
     const res = await request(action, fields);
-    if (k !== authEpoch.current) throw new Error("A sessão foi alterada.");
+    if (k !== authEpoch.current)
+      throw new InputError("Seu acesso mudou em outra tela. Atualize a página para continuar.");
     process(res);
-    if (res.error) throw new Error(res.error);
+    if (res.error) {
+      if (res.state === "new") announce(res.error, true);
+      throw new InputError(res.error);
+    }
+    if (action === "login" && res.state === "open") announce("Você entrou na sua conta.");
     return res;
   };
   async function submit(op: Op, success: string, m?: string) {
     if (pause.current) return false;
     if (!ready || (!open && !demo)) {
-      announce("Aguarde a verificação do acesso.");
+      announce("Estamos verificando seu acesso. Tente de novo em instantes.", true);
       return false;
     }
     pause.current = true;
@@ -256,9 +280,12 @@ export default function Dashboard() {
       if (success) announce(success + (open ? "" : " Apenas na demonstração."));
       return true;
     } catch (err) {
-      const message = (err as Error).message;
+      const message = friendlyError(
+        err,
+        "Não foi possível salvar a alteração. Confira sua conexão e tente de novo.",
+      );
       if (popup) setError(message);
-      else announce(message);
+      else announce(message, true);
       return false;
     } finally {
       setBusy(false);
@@ -268,9 +295,10 @@ export default function Dashboard() {
   async function leave() {
     try {
       await call("logout");
+      announce("Você saiu da sua conta.");
       refresh();
     } catch {
-      announce("Não foi possível encerrar a sessão. Tente novamente.");
+      announce("Você ainda pode estar conectado. Confira sua conexão e tente sair de novo.", true);
     }
   }
   function preview() {
@@ -315,7 +343,12 @@ export default function Dashboard() {
       set={changeFilter}
       display={show}
       open={dialog}
-      toggle={(e) => submit({ op: "pay", id: e.id, paid: !e.paid }, "")}
+      toggle={(e) =>
+        submit(
+          { op: "pay", id: e.id, paid: !e.paid },
+          e.paid ? "Despesa marcada como pendente." : "Despesa marcada como paga.",
+        )
+      }
       busy={busy}
       full={view === 1}
       len={current.length}
@@ -760,10 +793,10 @@ export default function Dashboard() {
             </p>
             <h3>Dados e acesso</h3>
             <p>
-              O login usa seu e-mail confirmado. O aplicativo cifra as despesas e o e-mail de acesso no banco
-              e guarda o hash da senha e os controles de recuperação. O serviço de autenticação do Supabase ou
-              a Brevo recebe seu endereço para enviar as mensagens de confirmação e recuperação. A
-              demonstração usa apenas dados fictícios. Você pode excluir lançamentos e exportar os dados.
+              Para entrar, você precisa confirmar seu e-mail. Suas despesas e seu e-mail ficam protegidos por
+              criptografia. A senha não é guardada em texto legível. Para enviar as mensagens de confirmação e
+              recuperação, compartilhamos seu endereço com o serviço de envio de e-mails (Supabase ou Brevo).
+              A demonstração usa apenas dados fictícios. Você pode excluir lançamentos e exportar os dados.
               Proteja os arquivos baixados.
             </p>
             <h3>Cookies e notificações</h3>
@@ -779,8 +812,16 @@ export default function Dashboard() {
         </Modal>
       )}
       {msg && (
-        <div className="toast" role="status">
-          {msg}
+        <div
+          className={"toast feedback" + (msg.error ? " toastError" : "")}
+          role={msg.error ? "alert" : "status"}
+        >
+          {msg.error ? (
+            <CircleAlert size={18} aria-hidden="true" />
+          ) : (
+            <CircleCheck size={18} aria-hidden="true" />
+          )}
+          <span>{msg.text}</span>
         </div>
       )}
     </div>

@@ -176,3 +176,54 @@ test("E-mail, reserva e autenticador respeitam as finalidades dos códigos", asy
   assert.equal((await api("reset", { email, code: backup, password: next, method: "backup" })).changed, true);
   assert.equal((await api("reset", { email, code: backup, password, method: "backup" })).status, 403);
 });
+
+test("Cadastro e recuperação indicam exatamente qual regra da senha falta", async () => {
+  const { api, mails, signup } = harness();
+  const weak = "semmaiuscula123!";
+  const expected = "Falta uma letra maiúscula na senha.";
+  const result = await api("register", { email, password: weak });
+  assert.equal(result.error, expected);
+  assert.equal(result.feedback, true);
+  assert.equal(mails.length, 0);
+  await signup();
+  await api("requestEmail", { email });
+  const code = mails.at(-1).value;
+  assert.equal((await api("reset", { code, method: "email", password: weak })).error, expected);
+  assert.equal((await api("reset", { code, method: "email", password: next })).changed, true);
+});
+test("Erros do serviço de envio não revelam detalhes internos nem confirmam sucesso", async (t) => {
+  const { delivery } = await import("../lib/delivery.ts");
+  for (const [status, code, hint] of [
+    [403, "email_address_not_authorized", /quem compartilhou/],
+    [422, "email_address_invalid", /Confira o e-mail/],
+    [429, "over_email_send_rate_limit", /Espere um pouco/],
+    [500, "unexpected_failure", /mais tarde/],
+  ]) {
+    const { api, mail } = harness(true);
+    const provider = delivery(origin, "ficticio", origin, "", "");
+    t.mock.method(globalThis, "fetch", async () =>
+      Response.json({ code, message: "Supabase erro interno SMTP" }, { status }),
+    );
+    mail.send = provider.send;
+    const result = await api("register", { email, password });
+    assert.match(result.error, hint);
+    assert.doesNotMatch(result.error, /Supabase|SMTP|equipe|por hora|bytes|interno/);
+    assert.equal(result.feedback, true);
+    assert.equal(result.sent, undefined);
+    t.mock.restoreAll();
+  }
+});
+test("Um reenvio que falha preserva o código anterior e o intervalo entre pedidos", async (t) => {
+  const { api, mail, mails } = harness();
+  const time = Date.now();
+  t.mock.method(Date, "now", () => time);
+  await api("register", { email, password });
+  const code = mails.at(-1).value;
+  Date.now.mock.mockImplementation(() => time + 61000);
+  mail.send = async () => {
+    throw new Error("SMTP");
+  };
+  assert.equal((await api("resendActivation")).status, 503);
+  assert.equal((await api("resendActivation")).status, 429);
+  assert.equal((await api("activate", { code })).activated, true);
+});

@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
 import { emailAddress, sendMail, senderFrom } from "./mail.ts";
+export class DeliveryError extends Error {
+  constructor(readonly reason: "restricted" | "invalid" | "wait" | "unavailable") {
+    super(reason);
+  }
+}
 export interface Mail {
   viaLink: boolean;
   send(to: string, kind: "activate" | "recover", code: string, verifier: string): Promise<void>;
@@ -15,7 +20,14 @@ export function delivery(url: string, key: string, origin: string, from: string,
       signal: AbortSignal.timeout(10000),
       redirect: "error",
     });
-    if (!response.ok) throw new Error("Operação de e-mail indisponível");
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      if (error?.code === "email_address_not_authorized") throw new DeliveryError("restricted");
+      if (error?.code === "email_address_invalid") throw new DeliveryError("invalid");
+      if (response.status === 429 || error?.code === "over_email_send_rate_limit")
+        throw new DeliveryError("wait");
+      throw new DeliveryError("unavailable");
+    }
     return response;
   };
   return {

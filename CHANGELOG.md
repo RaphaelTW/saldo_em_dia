@@ -1,27 +1,45 @@
 # Histórico de versões
 
-## [1.1.0] — 22 de dezembro de 2026
+## [v1.1.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.1.1) — Avisos mais claros
 
-- Migração para Vercel e Supabase com PostgreSQL e função de servidor.
-- Identificação por e-mail e sessão independente de provedores de hospedagem.
-- Confirmação por link no modo pessoal e envio direto de código quando a Brevo está configurada.
+23 de dezembro de 2026
 
-- Telas separadas para entrar e criar conta, com acesso à recuperação de senha pelo login.
-- Desbloqueio antecipado por e-mail após três erros de login. Um código errado durante o bloqueio soma dez minutos ao tempo restante.
-- Ativação obrigatória por e-mail antes do primeiro login e recuperação com código de seis dígitos.
-- E-mail cifrado, códigos de uso único com validade de dez minutos e limite de reenvio.
-- Verificação de identidade e limitação de envios no servidor.
+- Ao criar ou trocar sua senha, você vê o que ainda falta, como uma letra maiúscula ou um número. A lista acompanha o que você digita.
+- Se o e-mail trouxer um link, a tela explica onde encontrar o código. Se o envio falhar, o aviso orienta o próximo passo.
+- Ao registrar uma despesa, marcar um pagamento ou exportar um arquivo, você recebe uma confirmação. Se algo der errado, a mensagem indica o que conferir.
 
-## [1.0.0] — 22 de dezembro de 2026
+## [v1.1.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.1.0) — Novo endereço do Saldo em Dia
 
-Primeira versão pública do Saldo em Dia.
+22 de dezembro de 2026
 
-- Cadastro, edição, exclusão, divisão e pagamento de despesas mensais.
-- Recorrências com valor fixo ou variável e ajuste do vencimento em meses curtos.
-- Edição de uma ocorrência ou das próximas previsões, com preservação de pagamentos e alterações manuais.
-- Resumos por mês e categoria, pesquisa, filtros e exportação em Excel, CSV e JSON.
-- Interface em português com temas claro e escuro e navegação móvel.
-- Acesso pessoal, recuperação de senha e bloqueio temporário por tentativas inválidas.
-- Configuração local com banco separado, chaves de desenvolvimento e testes automatizados.
+- O Saldo em Dia ganhou um novo endereço para você acessar suas despesas pelo celular ou computador.
+- Quando a mensagem de confirmação traz um link, você pode abri-lo no mesmo navegador para ver o código de seis dígitos.
 
-[1.0.0]: https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.0.0
+## [v1.0.2](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.0.2) — Entrar, criar conta e recuperar o acesso
+
+22 de dezembro de 2026
+
+- Agora há telas separadas para entrar e criar uma conta.
+- Após três erros de senha, você pode aguardar dez minutos ou usar “Esqueci minha senha” para recuperar o acesso antes disso.
+- Durante o bloqueio, cada código de recuperação errado acrescenta dez minutos à espera.
+
+## [v1.0.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.0.1) — Confirmação do e-mail
+
+22 de dezembro de 2026
+
+- O primeiro acesso passa a exigir a confirmação do seu e-mail.
+- Se esquecer a senha, você pode escolher outra usando um código de seis dígitos. Ele vale por dez minutos e só pode ser usado uma vez.
+
+## [v1.0.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.0.0) — Suas contas mês a mês
+
+22 de dezembro de 2026
+
+- Cadastre, edite, divida ou exclua despesas. Marque as contas pagas e acompanhe quanto ainda falta pagar por mês e por categoria.
+- Repita contas com valor fixo ou deixe o valor em aberto para preencher quando a fatura chegar.
+- Pesquise e filtre suas despesas, exporte para Excel, CSV ou JSON e escolha entre os temas claro e escuro.
+
+## [v0.1.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v0.1.0) — Início do projeto
+
+21 de dezembro de 2026
+
+- O projeto começou com a licença MIT, que permite usar, estudar e adaptar o código do Saldo em Dia. A tela de despesas chegou na versão seguinte.

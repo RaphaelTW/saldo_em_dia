@@ -1,5 +1,5 @@
 import { emailAddress, maskEmail } from "./mail.ts";
-import type { Mail } from "./delivery.ts";
+import { DeliveryError, type Mail } from "./delivery.ts";
 import type { Storage } from "./storage.ts";
 import { createECDH } from "node:crypto";
 import { compare, hash } from "bcryptjs";
@@ -15,7 +15,17 @@ import { Buffer } from "node:buffer";
 import { TOTP, Secret } from "otpauth";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
 import { z } from "zod";
-import { applyOp, withCurrentMonth, empty, strong, InputError, type Ledger, type Op } from "./ledger.ts";
+import {
+  applyOp,
+  withCurrentMonth,
+  empty,
+  passwordProblem,
+  codeProblem,
+  emailProblem,
+  InputError,
+  type Ledger,
+  type Op,
+} from "./ledger.ts";
 
 const MIN = 60000,
   DURATION = 10 * MIN,
@@ -65,11 +75,14 @@ function json(out: object, status = 200, cookie?: string) {
         "; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=" +
         (cookie ? AGE / 1000 : 0),
     );
-  return Response.json(out, { status, headers });
+  return Response.json("error" in out ? { ...out, feedback: true } : out, { status, headers });
 }
 const problem = (error: string, status = 400) => json({ error }, status);
 const conflict = () =>
-  problem("Houve uma alteração em outra tela. Atualize a página e tente novamente.", 409);
+  problem(
+    "Seus dados mudaram em outra tela. Atualize a página e confira as alterações antes de tentar de novo.",
+    409,
+  );
 const six = () => {
   let v: number;
   do {
@@ -153,9 +166,28 @@ const random = () => randomBytes(32).toString("base64url");
 const expired = () => json({ state: "new", error: "A sessão expirou. Entre novamente." }, 401, "");
 const slow = () => problem("Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.", 429);
 const badLogin = () => problem("E-mail ou senha incorretos. Confira os dados e tente novamente.", 403);
-const invalidCode = () => problem("Código inválido ou expirado. Peça um novo código.", 403);
-const invalidPassword = () =>
-  problem("Use 12 caracteres ou mais, maiúscula, minúscula, número e símbolo. Máximo de 72 bytes.");
+const invalidCode = () =>
+  problem("Este código não está mais disponível. Solicite um novo e use a mensagem mais recente.", 403);
+const wrongCode = () => problem("O código não confere. Confira os seis números e tente de novo.", 403);
+const retryMessage = "Não foi possível concluir. Atualize a página e tente de novo.";
+function deliveryProblem(error: unknown) {
+  const reason = error instanceof DeliveryError ? error.reason : "unavailable";
+  if (reason === "restricted")
+    return problem(
+      "O envio para este e-mail ainda não está disponível. Peça ajuda a quem compartilhou o site.",
+      403,
+    );
+  if (reason === "invalid")
+    return problem(
+      "Não conseguimos enviar para esse endereço. Confira o e-mail ou use outro que você possa acessar.",
+    );
+  if (reason === "wait")
+    return problem("Muitos e-mails foram solicitados. Espere um pouco antes de pedir outro.", 429);
+  return problem(
+    "Não conseguimos enviar o e-mail agora. Confira o endereço e tente novamente mais tarde.",
+    503,
+  );
+}
 const fresh = (email: string): Account => ({
   email,
   active: false,
@@ -182,25 +214,27 @@ function vapid(key: string) {
 export async function handle(req: Request, { db, mail, origin }: Settings): Promise<Response> {
   try {
     const post = req.method === "POST";
-    if (!post && req.method !== "GET") return problem("Método inválido.", 405);
+    if (!post && req.method !== "GET") return problem(retryMessage, 405);
     if (
       post &&
       (req.headers.get("origin") !== origin ||
         req.headers.get("x-lume") !== "1" ||
         !/^application\/json(?:;|$)/i.test(req.headers.get("content-type") || ""))
     )
-      return problem("Origem inválida.", 403);
-    if (Number(req.headers.get("content-length")) > 8192) return problem("Pedido muito grande.", 413);
+      return problem(retryMessage, 403);
+    if (Number(req.headers.get("content-length")) > 8192)
+      return problem("O texto informado é longo demais. Encurte-o e tente de novo.", 413);
     let d: Record<string, unknown> = {};
     if (post) {
       const raw = await req.text();
-      if (raw.length > 8192) return problem("Pedido muito grande.", 413);
+      if (raw.length > 8192)
+        return problem("O texto informado é longo demais. Encurte-o e tente de novo.", 413);
       try {
         d = JSON.parse(raw);
       } catch {
-        return problem("Pedido inválido.");
+        return problem(retryMessage);
       }
-      if (!d || typeof d.action !== "string") return problem("Ação inválida.");
+      if (!d || typeof d.action !== "string") return problem(retryMessage);
     }
     const action = d.action;
     const cookie = req.headers
@@ -230,8 +264,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
       action === "requestEmail" ||
       action === "requestCode" ||
       (action === "reset" && d.method !== "email");
-    if (byAddress && !address && !(ticket?.flow && action === "requestEmail"))
-      return problem("Informe um e-mail válido.");
+    if (byAddress && !address && !(ticket?.flow && action === "requestEmail")) return problem(emailProblem);
     const owner = byAddress && address ? index.pin("owner", address) : ticket?.owner;
     if (!owner) return action === "logout" ? json(guest, 200, "") : expired();
     const same = ticket?.owner === owner ? ticket : undefined;
@@ -317,8 +350,8 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
               : {}),
             error:
               a.reason === "extended"
-                ? "Código incorreto. O bloqueio aumentou em 10 minutos."
-                : "Acesso temporariamente bloqueado.",
+                ? "O código não confere. A espera aumentou em 10 minutos."
+                : "O acesso está bloqueado por alguns minutos. Acompanhe o tempo restante na tela.",
           },
           429,
           flowCookie(a.attempt?.id === same?.flow && same?.flow ? same.flow : random()),
@@ -339,7 +372,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
           delete a.push;
         }
         if (!(await write())) return null;
-        return a.blocked > now ? lock() : kind === "login" ? badLogin() : invalidCode();
+        return a.blocked > now ? lock() : kind === "login" ? badLogin() : wrongCode();
       };
       if (action === "logout") {
         if (session) {
@@ -401,7 +434,10 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
       }
       if (action === "register" || action === "resendActivation" || action === "requestEmail") {
         const signup = action !== "requestEmail";
-        if (action === "register" && !strong(pass)) return invalidPassword();
+        if (action === "register") {
+          const hint = passwordProblem(pass);
+          if (hint) return problem(hint);
+        }
         const pending = a.attempt;
         if (
           action === "resendActivation" &&
@@ -448,14 +484,19 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         if (!(await write())) return conflict();
         try {
           await mail.send(a.email, purpose, value, verifier);
-        } catch {
-          // O código só é validado se houver uma solicitação do navegador original.
-          return problem(
-            mail.viaLink
-              ? "O Supabase só envia para a equipe do projeto, com limite de dois e-mails por hora. Tente mais tarde ou fale com o responsável."
-              : "Não foi possível entregar a mensagem. Tente novamente em um minuto.",
-            503,
-          );
+        } catch (error) {
+          // Um reenvio que falhou não deve cancelar um código ainda válido.
+          // O controle de versão impede desfazer mudanças de outro pedido.
+          if (pending && pending.expires > Date.now()) {
+            a.attempt = pending;
+            await db.put({
+              owner,
+              version: (row?.version || 0) + 1,
+              account: store.seal("account", a),
+              active: a.active,
+            });
+          }
+          return deliveryProblem(error);
         }
         return response();
       }
@@ -480,13 +521,17 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         if (
           !matches ||
           !attempt ||
-          !attempt.digest ||
           attempt.purpose !== (activate ? "activate" : "recover") ||
           activate === a.active
         )
           return invalidCode();
-        if (!/^\d{6}$/.test(code)) return problem("Digite os seis dígitos.");
-        if (!activate && !strong(pass)) return invalidPassword();
+        if (!attempt.digest)
+          return problem("Abra o link recebido por e-mail neste mesmo navegador para ver o código.");
+        if (!/^\d{6}$/.test(code)) return problem(codeProblem);
+        if (!activate) {
+          const hint = passwordProblem(pass);
+          if (hint) return problem(hint);
+        }
         if (!store.check(attempt.digest, attempt.purpose, attempt.id + "|" + code)) {
           const r = await fail("code");
           if (r) return r;
@@ -529,8 +574,10 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         return json({ sent: true });
       }
       if (action === "reset") {
-        if (!strong(pass)) return invalidPassword();
-        if (!a.active || !/^\d{6}$/.test(code)) return invalidCode();
+        const hint = passwordProblem(pass);
+        if (hint) return problem(hint);
+        if (!/^\d{6}$/.test(code)) return problem(codeProblem);
+        if (!a.active) return invalidCode();
         let ok = false;
         if (d.method === "backup") ok = store.check(a.backup, "backup", code);
         if (d.method === "push" && a.push && a.push.expires > now)
@@ -566,7 +613,9 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
       if (action === "push") {
         const parsed = channel.safeParse(d.subscription);
         if (!parsed.success && d.subscription !== null)
-          return problem("Notificações indisponíveis neste dispositivo.");
+          return problem(
+            "Não foi possível ativar as notificações neste aparelho. Você pode recuperar o acesso por e-mail.",
+          );
         a.device = parsed.success ? parsed.data : undefined;
         delete a.push;
         out = { push: !!a.device };
@@ -575,7 +624,8 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         a.pending = { secret, expires: now + DURATION };
         out = { uri: otp(secret).toString(), secret };
       } else if (action === "confirmAuthenticator") {
-        if (!a.pending || a.pending.expires <= now) return invalidCode();
+        if (!a.pending || a.pending.expires <= now)
+          return problem("O tempo acabou. Toque em configurar novamente para obter outro código.");
         const delta = otp(a.pending.secret).validate({ token: code, window: 1, timestamp: now });
         if (delta === null) {
           const r = await fail("code");
@@ -591,14 +641,14 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         const backup = six();
         a.backup = store.pin("backup", backup);
         out = { backup };
-      } else return problem("Ação desconhecida.");
+      } else return problem(retryMessage);
       if (!(await write())) return conflict();
       return json(out);
     }
     return conflict();
   } catch (e) {
     if (e instanceof InputError) return problem(e.message);
-    return problem("Serviço temporariamente indisponível. Tente novamente.", 503);
+    return problem("Não conseguimos concluir agora. Aguarde um pouco e tente de novo.", 503);
   }
 }
 function finishPassword(a: Account, backup: string) {
