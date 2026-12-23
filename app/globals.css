@@ -15,6 +15,42 @@
 body {
   margin: 0;
 }
+/* As cores também alcançam a janela, os diálogos e menus em portais. */
+:root {
+  --scroll-thumb: #7043ec;
+  --scroll-track: #fff;
+}
+:root:has(.app.dark) {
+  --scroll-thumb: #b799ff;
+  --scroll-track: #171128;
+  color-scheme: dark;
+}
+:root, .app, .popover {
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+:root, .app :where(dialog, section, nav), .popover {
+  scrollbar-width: thin;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner {
+  background: var(--scroll-track);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border: 2px solid var(--scroll-track);
+  border-radius: 20px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--scroll-thumb) 85%, black);
+}
+@media (forced-colors: active) {
+  :root, .app, .popover {
+    scrollbar-color: auto;
+  }
+}
 .app,
 .popover {
   --ink: #1d1b2c;
@@ -3266,6 +3302,8 @@ input.p-field.p-field-touch.code {
   }
 }
 .mobileDrawer {
+  position: fixed;
+  inset: 0 auto 0 0;
   margin: 0;
   padding: 0;
   border: none;
@@ -3276,9 +3314,6 @@ input.p-field.p-field-touch.code {
   max-height: none;
   height: 100dvh;
   overflow: clip;
-}
-.mobileDrawer[open] {
-  animation: menuEnter .2s ease-out;
 }
 .mobileDrawer::backdrop {
   backdrop-filter: blur(5px);
@@ -3294,10 +3329,6 @@ body:has(.mobileDrawer[open]) {
   flex-direction: column;
   background: var(--surface);
   border-radius: 0 24px 24px 0;
-}
-@keyframes menuEnter {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
 }
 @media (max-width: 920px) {
   .iconBtn.desktopToggle {
@@ -3576,5 +3607,36 @@ body:has(.mobileDrawer[open]) {
   }
   .lockScreen .siteFooter {
     flex-direction: row;
+  }
+}
+
+/* O menu já nasce no lugar. Somente o conteúdo recebe movimento. */
+@media (prefers-reduced-motion: no-preference) {
+  .mobileDrawer[open] .sideNav button {
+    animation: menuChoice .18s ease-out;
+  }
+  @keyframes menuChoice {
+    from { opacity: .88; translate: -4px 0; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  :is(.sideNav, .mobileNav) button svg,
+  .menuToggle svg, .supportLink svg {
+    transition: transform .18s ease, color .18s ease;
+  }
+  .menuToggle:hover svg {
+    transform: scale(1.1);
+  }
+  .sideNav button:hover svg {
+    transform: translateX(2px);
+  }
+  .mobileNav button[aria-current="page"] svg {
+    transform: translateY(-1px) scale(1.08);
+  }
+  .app, .sidebar, .mobileHead, .panel, .cookieBar {
+    transition-property: background-color, border-color, color, box-shadow;
+    transition-duration: .18s;
+  }
+  .p-sidebar.sidebar {
+    transition: transform .23s ease, visibility .23s, background-color .18s;
   }
 }

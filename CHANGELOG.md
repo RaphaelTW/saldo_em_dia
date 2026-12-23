@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v1.4.2](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.4.2) — Rolagem nos tons do seu tema
+
+23 de dezembro de 2026
+
+- A barra de rolagem agora é roxa sobre fundo branco no tema claro e lilás sobre fundo escuro no tema escuro.
+- O menu do celular abre na posição certa mesmo se a animação pausar. Os efeitos acompanham a preferência de reduzir movimentos do aparelho.
+
 ## [v1.4.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.4.1) — Entrada mais compacta
 
 23 de dezembro de 2026

@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.4.2",
+    "date": "2026-12-23",
+    "title": "Rolagem nos tons do seu tema",
+    "changes": [
+      "A barra de rolagem agora é roxa sobre fundo branco no tema claro e lilás sobre fundo escuro no tema escuro.",
+      "O menu do celular abre na posição certa mesmo se a animação pausar. Os efeitos acompanham a preferência de reduzir movimentos do aparelho."
+    ]
+  },
+  {
     "version": "1.4.1",
     "date": "2026-12-23",
     "title": "Entrada mais compacta",
