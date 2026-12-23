@@ -77,7 +77,8 @@ body {
   color-scheme: dark;
 }
 .app {
-  --side: clamp(213px, 16.3vw, 252px);
+  --menuWidth: clamp(230px, 17vw, 252px);
+  --side: var(--menuWidth);
   --gap: clamp(18px, 1.55vw, 28px);
   --pad: clamp(24px, 3.15vw, 58px);
   min-height: 100dvh;
@@ -274,16 +275,17 @@ strong {
   display: flex;
   flex-direction: column;
   inset: 0 auto 0 0;
-  width: var(--side);
-  padding: 32px 17px 20px;
-  overflow-y: auto;
+  width: var(--menuWidth);
+  padding: 26px 15px 20px;
+  height: 100dvh;
+  overflow: clip;
+  transition: transform .23s ease, visibility .23s;
   color: var(--ink);
   font: inherit;
   letter-spacing: inherit;
   border-right: 1px solid var(--line);
   background: var(--nav);
   backdrop-filter: blur(28px);
-  scrollbar-width: thin;
 }
 .sideBrand,
 .brand,
@@ -315,8 +317,8 @@ strong {
   justify-content: space-between;
 }
 .sideBrand {
-  padding: 0 0 0 5px;
-  margin-bottom: 40px;
+  min-height: 40px;
+  margin-bottom: clamp(16px, 4vh, 40px);
 }
 .brand {
   gap: 10px;
@@ -350,33 +352,6 @@ strong {
   height: 34px;
   border-radius: 11px;
 }
-.sideBrand .collapse {
-  color: var(--muted);
-  width: 32px;
-}
-.mini .sideBrand .collapse {
-  height: 52px;
-  width: 54px;
-  flex-direction: column;
-  gap: 4px;
-  border-radius: 13px;
-  color: var(--accent);
-  background: var(--soft);
-}
-.mini .sideBrand .collapse:hover {
-  background: var(--tint);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.mini .sideBrand .collapse b {
-  font-size: 0.77rem;
-  line-height: 1;
-  font-weight: 610;
-}
-.mini .sideBrand .brand img {
-  width: 39px;
-  height: 39px;
-}
-
 .sideNav,
 .sideBottom {
   display: flex;
@@ -384,7 +359,7 @@ strong {
   gap: 7px;
   align-items: stretch;
 }
-.sidebar .p-sidebar-row,
+:is(.sidebar, .drawerBody) .p-sidebar-row,
 .modeRow > button:first-child {
   display: flex;
   align-items: center;
@@ -398,30 +373,30 @@ strong {
   height: 46px;
   flex-shrink: 0;
 }
-.sidebar .p-sidebar-row svg,
+:is(.sidebar, .drawerBody) .p-sidebar-row svg,
 .account svg {
   width: 20px;
   height: 20px;
 }
-.sidebar .p-sidebar-row:hover {
+:is(.sidebar, .drawerBody) .p-sidebar-row:hover {
   background: var(--hover);
 }
-.sidebar .p-sidebar-row.p-selected {
+:is(.sidebar, .drawerBody) .p-sidebar-row.p-selected {
   background: var(--tint);
   color: var(--accent);
   font-weight: 630;
 }
-.sidebar .p-sidebar-row.p-selected svg {
+:is(.sidebar, .drawerBody) .p-sidebar-row.p-selected svg {
   stroke-width: 2.12;
 }
-.sidebar .p-sidebar-row.p-selected:first-child svg {
+:is(.sidebar, .drawerBody) .p-sidebar-row.p-selected:first-child svg {
   fill: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .sideBottom {
   margin-top: auto;
   padding-top: 40px;
 }
-.sidebar .modeRow {
+:is(.sidebar, .drawerBody) .modeRow {
   justify-content: space-between;
   gap: 5px;
   padding-right: 10px;
@@ -507,39 +482,18 @@ strong {
   color: var(--accent);
 }
 .app.mini {
-  --side: 78px;
+  --side: 0px;
 }
 .mini .sidebar {
-  padding-inline: 14px;
-}
-.mini .sideBrand,
-.mini .p-sidebar-row,
-.mini .account {
-  justify-content: center;
-  padding-inline: 0;
-}
-.mini .sideBrand {
-  flex-direction: column;
-  gap: 14px;
-  margin-bottom: 12px;
-}
-.mini .sidebar span:not(.brand),
-.mini .account > svg,
-.mini .modeRow .switch {
-  display: none;
-}
-.mini .sidebar .brand {
-  font-size: 0;
-  gap: 0;
-}
-.mini .modeRow > button:first-child {
-  justify-content: center;
+  visibility: hidden;
+  transform: translateX(-100%);
 }
 .mobileHead,
 .p-tab-bar.mobileNav {
   display: none;
 }
 .main {
+  transition: margin-left .23s ease;
   margin-left: var(--side);
   padding: clamp(30px, 2.7vw, 50px) var(--pad) 12px;
 }
@@ -2055,14 +2009,11 @@ input.p-field.p-field-touch.code {
 @media (max-width: 1250px) {
   .app {
     --pad: 25px;
-    --side: 204px;
+    --menuWidth: 224px;
     --gap: 18px;
   }
   .p-sidebar.sidebar {
     padding-inline: 13px;
-  }
-  .sideBrand {
-    padding-left: 1px;
   }
   .metric {
     padding: 19px 20px;
@@ -2597,9 +2548,6 @@ input.p-field.p-field-touch.code {
   .app .mobileHead > div {
     gap: 4px;
   }
-  .app .mobileHead .btn.compact {
-    --p-button-padding-x: 10px;
-  }
 
   .groupRow {
     font-size: 0.84rem;
@@ -2705,7 +2653,7 @@ input.p-field.p-field-touch.code {
     font-size: 0.75rem;
     white-space: nowrap;
   }
-  .sidebar .p-sidebar-row,
+  :is(.sidebar, .drawerBody) .p-sidebar-row,
   .modeRow > button:first-child {
     gap: 10px;
   }
@@ -2727,32 +2675,10 @@ input.p-field.p-field-touch.code {
     width: 26px;
     height: 26px;
   }
-  .mobileHead .btn.compact svg {
-    display: none;
-  }
   .lockScreen:has(~ .cookieBar) {
     padding-bottom: calc(201px + env(safe-area-inset-bottom));
   }
 }
-@media (max-height: 720px) {
-  .p-sidebar.sidebar {
-    padding-block: 17px;
-  }
-  .sideBrand {
-    margin-bottom: 18px;
-  }
-  .sideBottom {
-    padding-top: 15px;
-  }
-  .sideNav,
-  .sideBottom {
-    gap: 3px;
-  }
-  .sidebar .p-sidebar-row {
-    height: 42px;
-  }
-}
-
 /* Datas recorrentes e valores ainda não informados */
 .recurringBox {
   display: grid;
@@ -3264,5 +3190,172 @@ input.p-field.p-field-touch.code {
   .pixSupport {
     gap: 12px;
     font-size: 0.92rem;
+  }
+}
+
+/* Menu acessível por teclado e toque */
+.iconBtn.menuToggle,
+.mobileAccount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+  color: var(--accent);
+  border-radius: 13px;
+  box-shadow: var(--shadow);
+}
+.iconBtn.menuToggle svg {
+  width: 22px;
+  height: 22px;
+}
+.iconBtn.menuToggle:hover,
+.mobileAccount:hover {
+  background: var(--tint);
+}
+.desktopToggle {
+  position: fixed;
+  z-index: 17;
+  left: 13px;
+  top: 26px;
+}
+.sidebar .sideBrand {
+  padding-left: 48px;
+}
+.mini .desktopToggle {
+  position: absolute;
+  top: calc(clamp(30px, 2.7vw, 50px) + 2px);
+  left: var(--pad);
+}
+@media (min-width: 921px) {
+  .mini .pageTitle {
+    padding-inline-start: 53px;
+    min-height: 44px;
+  }
+  .pageHead {
+    flex-wrap: wrap;
+  }
+  .headingActions {
+    margin-left: auto;
+  }
+}
+.mobileDrawer {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  width: min(315px, 90vw);
+  max-width: none;
+  max-height: none;
+  height: 100dvh;
+  overflow: clip;
+}
+.mobileDrawer[open] {
+  animation: menuEnter .2s ease-out;
+}
+.mobileDrawer::backdrop {
+  backdrop-filter: blur(5px);
+  background: #0c082653;
+}
+body:has(.mobileDrawer[open]) {
+  overflow: hidden;
+}
+.drawerBody {
+  height: 100%;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: 0 24px 24px 0;
+}
+@keyframes menuEnter {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@media (max-width: 920px) {
+  .iconBtn.desktopToggle {
+    display: none;
+  }
+  .mobileAccount {
+    gap: 6px;
+    padding: 0 12px;
+    font-size: .86rem;
+    font-weight: 620;
+  }
+}
+@media (max-width: 450px) {
+  .mobileAccount {
+    padding: 0;
+  }
+  .mobileAccount span {
+    display: none;
+  }
+  .mobileHead .brand img {
+    display: none;
+  }
+  .app .mobileHead > div:first-child {
+    gap: 9px;
+  }
+}
+@media (max-height: 680px) {
+  .p-sidebar.sidebar, .drawerBody {
+    padding-block: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-bottom));
+  }
+  .app:not(.mini) .desktopToggle {
+    top: 10px;
+  }
+  .sideBrand {
+    margin-bottom: 10px;
+  }
+  .sideBottom {
+    padding-top: 8px;
+  }
+  .sideNav, .sideBottom {
+    gap: 3px;
+  }
+  :is(.sidebar, .drawerBody) .p-sidebar-row, .modeRow > button:first-child {
+    height: clamp(30px, calc((100dvh - 164px) / 7), 44px);
+  }
+  .sideBottom .account {
+    margin: 0;
+    padding-block: 7px 0;
+  }
+}
+@media (max-height: 465px) {
+  .sideBrand {
+    margin-bottom: 4px;
+  }
+  .sideNav {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  :is(.sidebar, .drawerBody) .p-sidebar-row, .modeRow > button:first-child {
+    font-size: .78rem;
+    height: clamp(28px, 11dvh, 40px);
+    gap: 5px;
+    padding-inline: 5px;
+  }
+  :is(.sidebar, .drawerBody) .p-sidebar-row svg {
+    width: 15px;
+  }
+  .sideBottom {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    padding-top: 3px;
+  }
+  .sideBottom .account {
+    grid-column: 1/-1;
+    padding: 4px;
+  }
+  .sideBottom .modeRow .switch,
+  .sideBottom .account small {
+    display: none;
+  }
+  .sideBottom .account i {
+    width: 30px;
+    height: 30px;
   }
 }

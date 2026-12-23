@@ -3,18 +3,10 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import {
   CircleAlert,
   CircleCheck,
-  LayoutDashboard,
-  ReceiptText,
-  ChartPie,
-  ChartNoAxesColumn,
   Settings,
-  PanelLeftOpen,
-  PanelLeftClose,
   Sun,
   Moon,
-  UserRound,
   Plus,
-  ChevronRight,
   LockKeyhole,
   ShieldCheck,
   CircleHelp,
@@ -37,7 +29,8 @@ import {
 import { AppFooter } from "./footer";
 import { VersionLink } from "./versions";
 import { example } from "@/lib/demo";
-import { Brand, Button, Modal, Switch, HelpText } from "./ui";
+import { Navigation, views } from "./navigation";
+import { Button, Modal, Switch, HelpText } from "./ui";
 import { Manage, MonthPicker, type Popup } from "./forms";
 import { AccessForm, LockScreen, Backup, Security, request, friendlyError, type Call } from "./access";
 import {
@@ -50,13 +43,6 @@ import {
   initialFilter,
   type FilterState,
 } from "./panels";
-const views = [
-  ["Visão geral", LayoutDashboard, "Início"],
-  ["Despesas", ReceiptText, "Despesas"],
-  ["Categorias", ChartPie, "Categorias"],
-  ["Relatórios", ChartNoAxesColumn, "Relatórios"],
-  ["Ajustes", Settings, "Ajustes"],
-] as const;
 type Saved = { theme: boolean; menu: boolean };
 const key = "lume.preferencias.v1";
 const none = { theme: false, menu: false };
@@ -363,29 +349,6 @@ export default function Dashboard() {
       : account.state === "pending"
         ? "Ativar conta"
         : "Entrar";
-  function nav(mobile = false) {
-    return (
-      <nav
-        id={mobile ? "menu-mobile" : "menu-lateral"}
-        className={mobile ? "mobileNav p-tab-bar" : "sideNav"}
-        aria-label="Navegação principal"
-      >
-        {views.map(([title, Icon, short], i) => (
-          <button
-            key={title}
-            title={title}
-            aria-label={title}
-            onClick={() => navigate(i)}
-            aria-current={view === i ? "page" : undefined}
-            className={mobile ? "p-tab-bar__tab" : "p-sidebar-row " + (view === i ? "p-selected" : "")}
-          >
-            <Icon />
-            <span>{mobile ? short : title}</span>
-          </button>
-        ))}
-      </nav>
-    );
-  }
   return (
     <div className={"app " + (dark ? "p-dark-mode dark" : "p-light-mode") + (mini ? " mini" : "")}>
       {showAccess ? (
@@ -401,68 +364,19 @@ export default function Dashboard() {
         </LockScreen>
       ) : (
         <>
-          <aside className="p-sidebar sidebar">
-            <div className="sideBrand">
-              <button
-                aria-label={mini ? "Abrir menu pela marca" : "Saldo em Dia, início"}
-                onClick={() => (mini ? setMini() : navigate(0))}
-              >
-                <Brand />
-              </button>
-              <button
-                title={mini ? "Abrir menu" : "Recolher menu"}
-                aria-label={mini ? "Abrir menu" : "Recolher menu"}
-                aria-controls="menu-lateral"
-                aria-expanded={!mini}
-                className="iconBtn collapse"
-                onClick={setMini}
-              >
-                {mini ? (
-                  <>
-                    <PanelLeftOpen />
-                    <b>Abrir</b>
-                  </>
-                ) : (
-                  <PanelLeftClose />
-                )}
-              </button>
-            </div>
-            {nav()}
-            <div className="sideBottom">
-              <button className="p-sidebar-row" onClick={() => dialog({ type: "help" })} title="Ajuda">
-                <CircleHelp />
-                <span>Ajuda</span>
-              </button>
-              <div className="p-sidebar-row modeRow">
-                <button onClick={setTheme} aria-label="Alternar tema" title="Alternar tema">
-                  {dark ? <Sun /> : <Moon />}
-                  <span>Modo escuro</span>
-                </button>
-                <Switch on={dark} change={setTheme} label="Modo escuro" />
-              </div>
-              <button className="account" onClick={access} title={accountTitle} aria-label={accountTitle}>
-                <i>
-                  <UserRound />
-                </i>
-                <span>
-                  <b>{accountTitle}</b>
-                  <small>{open ? "Acesso privado" : "Voltar ao acesso"}</small>
-                </span>
-                <ChevronRight />
-              </button>
-            </div>
-          </aside>
-          <div className="mobileHead">
-            <Brand />
-            <div>
-              {toggleTheme}
-              <Button className="compact" onClick={access}>
-                <UserRound />
-                {open ? "Conta" : accountTitle}
-              </Button>
-            </div>
-          </div>
-          {nav(true)}
+          <Navigation
+            view={view}
+            navigate={navigate}
+            mini={mini}
+            toggle={setMini}
+            dark={dark}
+            setTheme={setTheme}
+            theme={toggleTheme}
+            accountTitle={accountTitle}
+            access={access}
+            open={open}
+            help={() => dialog({ type: "help" })}
+          />
           <main className={"main " + (notice ? "hasNotice" : "")}>
             <div className="workspace">
               <div className="pageHead">

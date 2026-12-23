@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.4.0",
+    "date": "2026-12-23",
+    "title": "Um botão para abrir e fechar o menu",
+    "changes": [
+      "Use o botão de três linhas no alto da tela para esconder ou trazer de volta o menu lateral.",
+      "No celular, o menu abre sobre a página e fecha quando você escolhe uma opção. Os atalhos inferiores continuam disponíveis.",
+      "Em telas mais baixas, os itens se reorganizam para caber sem rolar o menu."
+    ]
+  },
+  {
     "version": "1.3.0",
     "date": "2026-12-23",
     "title": "Apoie o Saldo em Dia",

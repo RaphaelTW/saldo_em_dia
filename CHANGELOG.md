@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.4.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.4.0) — Um botão para abrir e fechar o menu
+
+23 de dezembro de 2026
+
+- Use o botão de três linhas no alto da tela para esconder ou trazer de volta o menu lateral.
+- No celular, o menu abre sobre a página e fecha quando você escolhe uma opção. Os atalhos inferiores continuam disponíveis.
+- Em telas mais baixas, os itens se reorganizam para caber sem rolar o menu.
+
 ## [v1.3.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.3.0) — Apoie o Saldo em Dia
 
 23 de dezembro de 2026
