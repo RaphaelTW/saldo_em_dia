@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.5.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.5.0) — Do resumo direto às despesas
+
+23 de dezembro de 2026
+
+- Toque em Pago ou Pendente para ver só as despesas nessa situação. O cartão do total abre a lista completa do mês.
+- O olho no cartão principal continua mostrando ou escondendo os valores sem abrir a lista.
+- Use Limpar filtros para voltar a ver todas as despesas do mês.
+
 ## [v1.4.2](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.4.2) — Rolagem nos tons do seu tema
 
 23 de dezembro de 2026

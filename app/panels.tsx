@@ -115,13 +115,13 @@ export function Summary({
   show,
   hidden,
   toggle,
-  findMissing,
+  review,
 }: {
   items: Entry[];
   show: Show;
   hidden: boolean;
   toggle: () => void;
-  findMissing: () => void;
+  review: (status: "" | "paid" | "pending" | "missing") => void;
 }) {
   const { total, amount, pending, paid, len, ratio, missing } = stats(items);
   const count = (n: number) => n + (n === 1 ? " despesa" : " despesas");
@@ -145,6 +145,15 @@ export function Summary({
         </div>
         <b>{missing && missing === len ? "A preencher" : show(total)}</b>
         <small>{count(len)}</small>
+        <button
+          type="button"
+          className="metricLink"
+          aria-label="Ver todas as despesas do mês"
+          title="Ver todas as despesas do mês"
+          onClick={() => review("")}
+        >
+          <ChevronRight size={19} aria-hidden="true" />
+        </button>
       </article>
       {(
         [
@@ -167,10 +176,19 @@ export function Summary({
           <div className="track">
             <div style={{ width: (missing ? 0 : pct) + "%" }} />
           </div>
+          <button
+            type="button"
+            className="metricLink"
+            aria-label={key === "paid" ? "Ver despesas pagas" : "Ver despesas pendentes"}
+            title={key === "paid" ? "Ver despesas pagas" : "Ver despesas pendentes"}
+            onClick={() => review(key)}
+          >
+            <ChevronRight size={17} aria-hidden="true" />
+          </button>
         </article>
       ))}
       {!!missing && (
-        <button className="missingTip" onClick={findMissing}>
+        <button className="missingTip" onClick={() => review("missing")}>
           <Pencil size={17} />
           <span>
             <b>{missing === 1 ? "1 valor a preencher" : missing + " valores a preencher"}</b> · Os totais são
@@ -400,7 +418,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
         </div>
       )}
       {filtered && (
-        <div className="filterTag">
+        <div className="filterTag" role="status">
           <span>
             {f.category || "Todas as categorias"}
             {f.status

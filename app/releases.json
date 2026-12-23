@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.5.0",
+    "date": "2026-12-23",
+    "title": "Do resumo direto às despesas",
+    "changes": [
+      "Toque em Pago ou Pendente para ver só as despesas nessa situação. O cartão do total abre a lista completa do mês.",
+      "O olho no cartão principal continua mostrando ou escondendo os valores sem abrir a lista.",
+      "Use Limpar filtros para voltar a ver todas as despesas do mês."
+    ]
+  },
+  {
     "version": "1.4.2",
     "date": "2026-12-23",
     "title": "Rolagem nos tons do seu tema",

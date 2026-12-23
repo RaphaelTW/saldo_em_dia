@@ -381,7 +381,9 @@ export default function Dashboard() {
             <div className="workspace">
               <div className="pageHead">
                 <div className="pageTitle">
-                  <h1>{views[view][0]}</h1>
+                  <h1 key={view} aria-live="polite">
+                    {views[view][0]}
+                  </h1>
                   <VersionLink />
                   {!open && (
                     <button
@@ -432,9 +434,9 @@ export default function Dashboard() {
                     show={show}
                     hidden={hidden}
                     toggle={() => hide(!hidden)}
-                    findMissing={() => {
+                    review={(status) => {
                       navigate(1);
-                      filter({ ...initialFilter, status: "missing" });
+                      filter({ ...initialFilter, status });
                     }}
                   />
                   <div className="columns">
@@ -612,6 +614,7 @@ export default function Dashboard() {
             </p>
             <h3>Consultar e exportar</h3>
             <p>
+              Toque nos cartões do resumo para ver todas as despesas do mês, só as pagas ou só as pendentes.
               Toque no mês para mudar de período ou adicionar outro. Toque em uma categoria para ver suas
               despesas. Em “Exportar”, escolha o período e o formato do arquivo.
             </p>

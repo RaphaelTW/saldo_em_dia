@@ -3640,3 +3640,68 @@ body:has(.mobileDrawer[open]) {
     transition: transform .23s ease, visibility .23s, background-color .18s;
   }
 }
+
+/* Os atalhos ocupam o cartão, mantendo o controle de privacidade independente. */
+.metric .metricLink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  color: var(--sub);
+}
+.metricLink:focus-visible {
+  outline-offset: -4px;
+}
+.metricLink svg {
+  position: absolute;
+  top: 26px;
+  right: 17px;
+  color: var(--status);
+}
+.metric.total .metricLink svg {
+  top: auto;
+  bottom: 20px;
+}
+.metric.total .metricLink:focus-visible {
+  outline-color: white;
+}
+.metric.total .iconBtn {
+  z-index: 1;
+}
+.metric:not(.total) .metricLabel {
+  padding-right: 12px;
+}
+@media (max-width: 760px) {
+  .metricLink svg {
+    top: 20px;
+    right: 10px;
+  }
+}
+@media (max-width: 380px) {
+  .metric:not(.total) .metricLabel {
+    gap: 5px;
+    font-size: .8rem;
+  }
+  .metricLink svg {
+    right: 6px;
+    width: 15px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .metric:has(.metricLink:hover) {
+    border-color: color-mix(in srgb, var(--status) 55%, var(--line));
+    box-shadow: 0 5px 18px #38177918;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .metricLink svg {
+    transition: translate .18s ease;
+  }
+  .metricLink:is(:hover,:focus-visible) svg {
+    translate: 3px 0;
+  }
+  .pageTitle h1, .records .filterTag {
+    animation: menuChoice .17s ease-out;
+  }
+}
