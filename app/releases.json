@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.4.1",
+    "date": "2026-12-23",
+    "title": "Entrada mais compacta",
+    "changes": [
+      "O formulário de entrada se ajusta à altura da tela. Com o celular deitado, os campos podem ficar lado a lado.",
+      "O botão Esqueci minha senha fica junto ao campo da senha. O aviso de cookies ocupa espaço próprio, sem cobrir o formulário."
+    ]
+  },
+  {
     "version": "1.4.0",
     "date": "2026-12-23",
     "title": "Um botão para abrir e fechar o menu",

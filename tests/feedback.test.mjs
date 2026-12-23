@@ -76,3 +76,13 @@ test("Uma despesa inválida indica o campo a corrigir", () => {
     });
   }
 });
+
+test("O login mantém a recuperação junto à senha, o cadastro e a demonstração disponíveis", () => {
+  const html = renderToStaticMarkup(createElement(AccessForm, { account: { state: "new" } }));
+  assert.match(html, /class="stack signInForm"/);
+  assert.match(html, /type="password".*forgotLink.*Esqueci minha senha/);
+  assert.equal(html.split("Esqueci minha senha").length, 2);
+  assert.match(html, /Criar conta/);
+  assert.match(html, /Ver demonstração/);
+  assert.ok(html.includes('autoComplete="current-password"'));
+});

@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useId } from "react";
 import {
   Mail,
   Bell,
@@ -79,18 +79,24 @@ function Password({
   setValue,
   fresh = false,
   confirm = false,
+  forgot,
+  busy,
 }: {
   value: string;
   setValue: (v: string) => void;
   fresh?: boolean;
   confirm?: boolean;
+  forgot?: () => void;
+  busy?: boolean;
 }) {
+  const inputId = useId();
   const [visible, setVisible] = useState(false);
   return (
-    <label className="field">
-      {confirm ? "Confirme a senha" : fresh ? "Nova senha" : "Senha"}
+    <div className="field passwordField">
+      <label htmlFor={inputId}>{confirm ? "Confirme a senha" : fresh ? "Nova senha" : "Senha"}</label>
       <span className="pw">
         <input
+          id={inputId}
           className="p-field p-field-touch"
           name={confirm ? "confirmPassword" : "password"}
           type={visible ? "text" : "password"}
@@ -110,7 +116,12 @@ function Password({
           {visible ? <EyeOff /> : <Eye />}
         </button>
       </span>
-    </label>
+      {forgot && (
+        <button className="textBtn forgotLink" disabled={busy} type="button" onClick={forgot}>
+          Esqueci minha senha
+        </button>
+      )}
+    </div>
   );
 }
 function CodeField({ code, set }: { code: string; set: (v: string) => void }) {
@@ -527,7 +538,12 @@ export function AccessForm({
           </p>
         </>
       )}
-      <form className="stack" noValidate onChange={() => setError("")} onSubmit={submit}>
+      <form
+        className={"stack " + (create ? "registerForm" : reset ? "resetForm" : "signInForm")}
+        noValidate
+        onChange={() => setError("")}
+        onSubmit={submit}
+      >
         {create ? (
           <EmailField value={email} set={setEmail} />
         ) : reset ? (
@@ -577,15 +593,21 @@ export function AccessForm({
         ) : (
           <>
             <h1>Acesse sua conta</h1>
-            <p>
+            <p className={firstVisit || account.emailVerified ? "signInIntro" : undefined}>
               {firstVisit || account.emailVerified
-                ? "Entre com seu e-mail e senha para acompanhar suas despesas."
+                ? "Entre para acompanhar suas despesas."
                 : "Use sua senha atual. Depois, confirme o e-mail em Ajustes."}
             </p>
             {(account.emailVerified || firstVisit) && <EmailField value={email} set={setEmail} />}
           </>
         )}
-        <Password value={pass} setValue={setPass} fresh={fresh} />
+        <Password
+          value={pass}
+          setValue={setPass}
+          fresh={fresh}
+          busy={busy}
+          forgot={fresh ? undefined : () => go("choose")}
+        />
         {fresh && (
           <>
             <div className="requirements" id="password-rules">
@@ -627,18 +649,9 @@ export function AccessForm({
                   : "Salvar nova senha"
                 : "Entrar"}
         </Button>
-        {!create && (
-          <button
-            className="textBtn"
-            disabled={busy}
-            type="button"
-            onClick={() => (reset ? go("login") : go("choose"))}
-          >
-            {reset
-              ? blocked && remaining
-                ? "Voltar ao contador"
-                : "Voltar ao login"
-              : "Esqueci minha senha"}
+        {reset && (
+          <button className="textBtn" disabled={busy} type="button" onClick={() => go("login")}>
+            {blocked && remaining ? "Voltar ao contador" : "Voltar ao login"}
           </button>
         )}
         {firstVisit && !reset && (
@@ -659,7 +672,7 @@ export function AccessForm({
             Usar outro método
           </button>
         )}
-        {!reset &&
+        {!fresh &&
           (account.canResume ? (
             <a className="previewBtn" href="/">
               Continuar na sessão aberta

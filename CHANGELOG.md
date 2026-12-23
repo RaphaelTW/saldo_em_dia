@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v1.4.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.4.1) — Entrada mais compacta
+
+23 de dezembro de 2026
+
+- O formulário de entrada se ajusta à altura da tela. Com o celular deitado, os campos podem ficar lado a lado.
+- O botão Esqueci minha senha fica junto ao campo da senha. O aviso de cookies ocupa espaço próprio, sem cobrir o formulário.
+
 ## [v1.4.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.4.0) — Um botão para abrir e fechar o menu
 
 23 de dezembro de 2026

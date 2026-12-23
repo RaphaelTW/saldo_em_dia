@@ -629,13 +629,25 @@ export default function Dashboard() {
               <Cookie />
             </i>
             <div>
-              <b>Privacidade e cookies</b>
-              <p>
-                Cookies essenciais mantêm o acesso. Tema e menu são opcionais. Não informe dados sensíveis.{" "}
-                <button className="textBtn" onClick={() => showDetails(true)}>
-                  Ver termos
-                </button>
-              </p>
+              {showAccess ? (
+                <p>
+                  Cookies essenciais mantêm seu acesso. Salvar tema e menu é opcional.{" "}
+                  <button className="textBtn" onClick={() => showDetails(true)}>
+                    Ver termos
+                  </button>
+                </p>
+              ) : (
+                <>
+                  <b>Privacidade e cookies</b>
+                  <p>
+                    Cookies essenciais mantêm o acesso. Tema e menu são opcionais. Não informe dados
+                    sensíveis.{" "}
+                    <button className="textBtn" onClick={() => showDetails(true)}>
+                      Ver termos
+                    </button>
+                  </p>
+                </>
+              )}
             </div>
           </div>
           <div className="cookieActions">
