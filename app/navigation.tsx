@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import {
   LayoutDashboard,
   ReceiptText,
@@ -6,7 +6,7 @@ import {
   ChartNoAxesColumn,
   Settings,
   Menu,
-  X,
+  House,
   UserRound,
   ChevronRight,
   CircleHelp,
@@ -50,29 +50,11 @@ export function Navigation({
   help,
   open,
 }: Props) {
-  const [drawer, setDrawer] = useState(false);
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!drawer) return;
-    const panel = ref.current!;
-    const desktop = window.matchMedia("(min-width: 921px)");
-    const close = () => setDrawer(false);
-    panel.showModal();
-    desktop.addEventListener("change", close);
-    return () => {
-      desktop.removeEventListener("change", close);
-      panel.close();
-    };
-  }, [drawer]);
-  function choose(action: () => void) {
-    setDrawer(false);
-    action();
-  }
   function links(tabs = false) {
     return (
       <nav
-        aria-label={tabs ? "Atalhos" : "Navegação principal"}
-        className={tabs ? "mobileNav p-tab-bar" : "sideNav"}
+        aria-label="Navegação principal"
+        className={tabs ? "mobileNav p-tab-bar p-tab-bar-fixed" : "sideNav"}
       >
         {views.map(([name, Icon, short], i) => (
           <button
@@ -81,45 +63,53 @@ export function Navigation({
             title={name}
             aria-label={name}
             className={tabs ? "p-tab-bar__tab" : "p-sidebar-row" + (view === i ? " p-selected" : "")}
-            onClick={() => choose(() => navigate(i))}
+            onClick={() => navigate(i)}
             aria-current={view === i ? "page" : undefined}
           >
-            <Icon aria-hidden="true" />
+            {tabs && i === 0 ? <House aria-hidden="true" /> : <Icon aria-hidden="true" />}
             <span>{tabs ? short : name}</span>
           </button>
         ))}
       </nav>
     );
   }
-  function contents(mobile = false) {
-    return (
-      <>
+  const title = mini ? "Abrir menu" : "Fechar menu";
+  return (
+    <>
+      <button
+        type="button"
+        className="p-button p-button-borderless p-button-icon-only iconBtn menuToggle desktopToggle"
+        title={title}
+        aria-label={title}
+        aria-controls="menu-lateral"
+        aria-expanded={!mini}
+        onClick={toggle}
+      >
+        <Menu />
+      </button>
+      <aside id="menu-lateral" className="p-sidebar sidebar" inert={mini} aria-label="Menu lateral">
         <div className="sideBrand">
-          <button aria-label="Saldo em Dia, início" onClick={() => choose(() => navigate(0))}>
+          <button type="button" aria-label="Saldo em Dia, início" onClick={() => navigate(0)}>
             <Brand />
           </button>
-          {mobile && (
-            <button className="iconBtn menuToggle" aria-label="Fechar menu" onClick={() => setDrawer(false)}>
-              <X />
-            </button>
-          )}
         </div>
         {links()}
         <div className="sideBottom">
-          <button className="p-sidebar-row" onClick={() => choose(help)} title="Ajuda">
+          <button type="button" className="p-sidebar-row" onClick={help} title="Ajuda">
             <CircleHelp />
             <span>Ajuda</span>
           </button>
           <div className="p-sidebar-row modeRow">
-            <button onClick={setTheme} aria-label="Alternar tema" title="Alternar tema">
+            <button type="button" onClick={setTheme} aria-label="Alternar tema" title="Alternar tema">
               {dark ? <Sun /> : <Moon />}
               <span>Modo escuro</span>
             </button>
             <Switch on={dark} change={setTheme} label="Modo escuro" />
           </div>
           <button
+            type="button"
             className="account"
-            onClick={() => choose(access)}
+            onClick={access}
             title={accountTitle}
             aria-label={accountTitle}
           >
@@ -133,63 +123,26 @@ export function Navigation({
             <ChevronRight />
           </button>
         </div>
-      </>
-    );
-  }
-  const title = mini ? "Abrir menu" : "Fechar menu";
-  return (
-    <>
-      <button
-        className="iconBtn menuToggle desktopToggle"
-        title={title}
-        aria-label={title}
-        aria-controls="menu-lateral"
-        aria-expanded={!mini}
-        onClick={toggle}
-      >
-        <Menu />
-      </button>
-      <aside id="menu-lateral" className="p-sidebar sidebar" inert={mini} aria-label="Menu lateral">
-        {contents()}
       </aside>
-      <div className="mobileHead">
-        <div>
-          <button
-            aria-label="Abrir menu"
-            className="iconBtn menuToggle"
-            aria-haspopup="dialog"
-            aria-expanded={drawer}
-            aria-controls="menu-celular"
-            onClick={() => setDrawer(true)}
-          >
-            <Menu />
+      <header className="p-nav-bar mobileHead">
+        <Brand />
+        <div className="p-nav-bar__group">
+          <button type="button" className="p-nav-bar__button" onClick={help} aria-label="Ajuda">
+            <CircleHelp />
           </button>
-          <Brand />
-        </div>
-        <div>
           {theme}
-          <button className="mobileAccount" title={accountTitle} aria-label={accountTitle} onClick={access}>
-            <UserRound size={18} />
-            <span>{open ? "Conta" : "Entrar"}</span>
+          <button
+            type="button"
+            className="p-nav-bar__button mobileAccount"
+            title={accountTitle}
+            aria-label={accountTitle}
+            onClick={access}
+          >
+            <UserRound />
           </button>
         </div>
-      </div>
+      </header>
       {links(true)}
-      <dialog
-        id="menu-celular"
-        className="mobileDrawer"
-        aria-label="Menu lateral"
-        ref={ref}
-        onCancel={(e) => {
-          e.preventDefault();
-          setDrawer(false);
-        }}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) setDrawer(false);
-        }}
-      >
-        {drawer && <div className="drawerBody">{contents(true)}</div>}
-      </dialog>
     </>
   );
 }

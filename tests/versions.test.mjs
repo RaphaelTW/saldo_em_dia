@@ -36,3 +36,8 @@ test("Todas as versões estão no histórico, com uma única versão aberta", ()
 test("O histórico do aplicativo está sincronizado com o pacote e o texto do GitHub", () => {
   execFileSync(process.execPath, ["scripts/versions.mjs", "check"]);
 });
+
+test("A versão da área pessoal fica no rodapé e não no título da página", () => {
+  assert.match(read("app/footer.tsx"), /!login && <VersionLink \/>/);
+  assert.doesNotMatch(read("app/dashboard.tsx"), /<VersionLink/);
+});

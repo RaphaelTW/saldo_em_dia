@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.8.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.8.0) — Navegação que continua de onde você parou
+
+24 de dezembro de 2026
+
+- O menu inferior do celular tem cinco abas; o botão de abrir o menu lateral fica somente no computador.
+- Ao atualizar o navegador, você continua na mesma tela e no mês selecionado.
+- A versão e as novidades ficam no rodapé da área pessoal. Ajuda, tema e conta continuam no alto.
+
 ## [v1.7.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.7.0) — Controles mais fáceis de usar
 
 24 de dezembro de 2026

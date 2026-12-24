@@ -33,7 +33,7 @@ Um vencimento no dia 31 passa para o último dia nos meses mais curtos. No mês 
 
 O calendário inicial vai de dezembro de 2026 a dezembro de 2027. Use o seletor para adicionar meses. A opção **Duplicar mês** evita repetir uma conta que já pertence à mesma série.
 
-Toque em **Total do mês**, **Pago** ou **Pendente** para abrir as despesas correspondentes. O olho no cartão principal permite ocultar os valores. Para fechar e abrir o menu lateral, use o botão de três linhas no alto da página. No celular, você também pode usar os atalhos inferiores.
+Toque em **Total do mês**, **Pago** ou **Pendente** para abrir as despesas correspondentes. O olho no cartão principal permite ocultar os valores. No computador, o botão de três linhas abre e fecha o menu lateral. No celular, use as cinco abas na parte de baixo da tela. A ajuda, o tema e a conta ficam no alto.
 
 Em **Apoiar** no rodapé, a doação voluntária usa o mesmo [QR Code do Cyclop Guardian](https://github.com/RaphaelTW/cyclop-guardian/blob/main/assets/images/donation-pix.svg) e sua chave Pix pública. A cópia só ocorre por clique ou toque. O aplicativo não processa pagamentos nem registra transações. Se adaptar o projeto, troque ou remova tanto a chave quanto o QR Code e confira o destinatário.
 

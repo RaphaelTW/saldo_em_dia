@@ -27,7 +27,7 @@ import {
   InputError,
 } from "@/lib/ledger";
 import { AppFooter } from "./footer";
-import { VersionLink } from "./versions";
+import { readWorkspace, workspaceURL } from "@/lib/navigation";
 import { example } from "@/lib/demo";
 import { Navigation, views } from "./navigation";
 import { Button, Modal, Switch, HelpText } from "./ui";
@@ -46,6 +46,9 @@ import {
 type Saved = { theme: boolean; menu: boolean };
 const key = "lume.preferencias.v1";
 const none = { theme: false, menu: false };
+function address(view: number, month: string, demo = false) {
+  window.history.replaceState(window.history.state, "", workspaceURL(view, month, demo, window.location.hash));
+}
 function monthNow() {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
 }
@@ -96,10 +99,12 @@ export default function Dashboard() {
   }
   function setMonthView(m: string) {
     setMonth(m);
+    address(view, m, demo);
     filter(initialFilter);
   }
   function navigate(v: number) {
     setView(v);
+    address(v, month, demo);
     filter(initialFilter);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -148,23 +153,35 @@ export default function Dashboard() {
     const { ledger: next, backup: code, uri, secret, ...rest } = result;
     if (rest.state) {
       setAccount(rest);
-      setDemo(false);
+      const fromLogin = window.location.pathname === "/login";
+      const route = readWorkspace(fromLogin ? "" : window.location.search);
+      const previewing = route.demo && rest.state !== "blocked" && rest.state !== "open";
+      setDemo(previewing);
       if (rest.state === "open" && next) {
         save(next);
-        if (window.location.pathname === "/login") {
-          window.history.replaceState(window.history.state, "", "/");
-          document.title = "Saldo em Dia • Finanças pessoais";
-        }
-        setMonth(next.months.includes(monthNow()) ? monthNow() : next.months[0]);
+        const selected = next.months.includes(route.month)
+          ? route.month
+          : next.months.includes(monthNow()) ? monthNow() : next.months[0];
+        setMonth(selected);
+        setView(route.view);
+        address(route.view, selected);
+        document.title = "Saldo em Dia • Finanças pessoais";
+      } else if (previewing) {
+        const sample = example();
+        const selected = sample.months.includes(route.month) ? route.month : "2026-12";
+        save(sample);
+        setView(route.view);
+        setMonth(selected);
+        address(route.view, selected, true);
       } else {
         save(empty());
         hide(false);
         backupSet("");
         setMonth("2026-12");
+        setView(0);
       }
       pop(null);
       setError("");
-      setView(0);
       filter(initialFilter);
     } else {
       if (next) save(next);
@@ -262,7 +279,10 @@ export default function Dashboard() {
       else save(applyOp(ledger, op));
       if (m) {
         setMonthView(m);
-        if (view > 1) navigate(0);
+        if (view > 1) {
+          navigate(0);
+          address(0, m, demo);
+        }
       }
       close();
       if (success) announce(success + (open ? "" : " Apenas na demonstração."));
@@ -283,6 +303,7 @@ export default function Dashboard() {
   async function leave() {
     try {
       await call("logout");
+      window.history.replaceState(null, "", "/");
       announce("Você saiu da sua conta.");
       refresh();
     } catch {
@@ -296,6 +317,7 @@ export default function Dashboard() {
     setDemo(true);
     hide(false);
     navigate(0);
+    address(0, "2026-12", true);
   }
   function access() {
     if (open) {
@@ -307,6 +329,7 @@ export default function Dashboard() {
     save(empty());
     setReady(false);
     navigate(0);
+    window.history.replaceState(null, "", "/");
     refresh();
   }
   const toggleTheme = (
@@ -388,7 +411,6 @@ export default function Dashboard() {
                   <h1 key={view} aria-live="polite">
                     {views[view][0]}
                   </h1>
-                  <VersionLink />
                   {!open && (
                     <button
                       className="badge"
@@ -459,6 +481,7 @@ export default function Dashboard() {
                   go={(m) => {
                     navigate(0);
                     setMonthView(m);
+                    address(0, m, demo);
                   }}
                   open={dialog}
                 />

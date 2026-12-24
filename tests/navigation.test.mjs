@@ -16,9 +16,27 @@ test("O botão de abrir continua fora do menu fechado, que deixa de receber foco
 });
 test("Os atalhos do celular e o menu lateral apontam para a mesma página", () => {
   const html = render(false);
-  assert.match(html, /aria-controls="menu-celular"/);
-  assert.match(html, /<dialog id="menu-celular"/);
+  assert.doesNotMatch(html, /menu-celular|mobileDrawer|<dialog/);
+  assert.equal(html.match(/menuToggle/g)?.length, 1);
+  assert.equal(html.match(/p-tab-bar__tab/g)?.length, 5);
+  assert.match(html, /p-tab-bar p-tab-bar-fixed/);
+  const header = html.split("<header")[1].split("</header>")[0];
+  assert.doesNotMatch(header, /menuToggle|Abrir menu/);
+  assert.match(header, /aria-label="Ajuda"/);
+  assert.match(header, /aria-label="Minha conta"/);
   assert.equal(html.match(/aria-current="page"/g).length, 2);
   assert.equal(html.match(/aria-label="Categorias"[^>]*aria-current="page"/g).length, 2);
   for (const [label] of views) assert.equal(html.split('aria-label="' + label + '"').length, 3);
+});
+
+import { readWorkspace, workspaceURL } from "../lib/navigation.ts";
+test("A URL restaura as cinco telas e o mês sem armazenar dados da conta", () => {
+  for (let i = 0; i < views.length; i++) {
+    const url = new URL(workspaceURL(i, "2027-04", false, "#novidades"), "https://example.test");
+    assert.deepEqual(readWorkspace(url.search), { view: i, month: "2027-04", demo: false });
+    assert.equal(url.hash, "#novidades");
+    assert.equal(url.pathname, "/");
+  }
+  assert.deepEqual(readWorkspace("?tela=invalida&mes=2027-19"), { view: 0, month: "", demo: false });
+  assert.equal(readWorkspace("?demonstracao=1").demo, true);
 });

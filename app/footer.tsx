@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Copy, Heart } from "lucide-react";
 import { Modal, Note } from "./ui";
+import { VersionLink } from "./versions";
 
 // Chave pública e QR estático de RaphaelTW/cyclop-guardian. Altere os dois juntos.
 export const donationKey = "c15b0dc5-808e-4b1b-aa90-6ff25ae1c0d9";
@@ -101,6 +102,7 @@ export function AppFooter({
           </a>
         </span>
         <div className="footerLinks">
+          {!login && <VersionLink />}
           <button type="button" onClick={privacy}>
             Privacidade e termos
           </button>

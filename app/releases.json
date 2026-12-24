@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.8.0",
+    "date": "2026-12-24",
+    "title": "Navegação que continua de onde você parou",
+    "changes": [
+      "O menu inferior do celular tem cinco abas; o botão de abrir o menu lateral fica somente no computador.",
+      "Ao atualizar o navegador, você continua na mesma tela e no mês selecionado.",
+      "A versão e as novidades ficam no rodapé da área pessoal. Ajuda, tema e conta continuam no alto."
+    ]
+  },
+  {
     "version": "1.7.0",
     "date": "2026-12-24",
     "title": "Controles mais fáceis de usar",
