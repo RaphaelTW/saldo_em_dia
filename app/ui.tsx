@@ -4,7 +4,6 @@ import { createPortal } from "react-dom";
 import {
   CircleAlert,
   CircleCheck,
-  ChevronDown,
   X,
   House,
   Utensils,
@@ -15,7 +14,6 @@ import {
   GraduationCap,
   ShoppingBag,
   Shapes,
-  Check,
 } from "lucide-react";
 import type { Category } from "@/lib/ledger";
 export const hues: Record<Category, string> = {
@@ -69,7 +67,11 @@ export function Button({
       type={type}
       className={
         "p-button p-button-touch btn " +
-        (kind === "primary" ? "p-button-primary " : "") +
+        (kind === "primary"
+          ? "p-button-primary "
+          : kind === "danger"
+            ? "p-button-destructive "
+            : "p-button-default ") +
         kind +
         " " +
         className
@@ -80,9 +82,8 @@ export function Button({
 }
 export function Select({ children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <span className="sel">
+    <span className="p-select p-select-touch">
       <select {...props}>{children}</select>
-      <ChevronDown size={17} />
     </span>
   );
 }
@@ -113,7 +114,7 @@ export function Modal({
   }, []);
   return (
     <dialog
-      className={"modal" + (wide ? " wide" : "")}
+      className={"p-scrollbar modal" + (wide ? " wide" : "")}
       ref={ref}
       aria-label={title}
       onCancel={(e) => {
@@ -127,7 +128,12 @@ export function Modal({
       <section>
         <header className="modalHead">
           <h2>{title}</h2>
-          <button className="iconBtn close" disabled={busy} aria-label="Fechar" onClick={close}>
+          <button
+            className="p-button p-button-borderless p-button-icon-only iconBtn close"
+            disabled={busy}
+            aria-label="Fechar"
+            onClick={close}
+          >
             <X />
           </button>
         </header>
@@ -140,7 +146,7 @@ export function Pop({
   label,
   content,
   children,
-  className = "iconBtn",
+  className = "p-button p-button-borderless p-button-icon-only iconBtn",
   align = "right",
 }: {
   label: string;
@@ -205,7 +211,14 @@ export function Pop({
       </button>
       {pos &&
         createPortal(
-          <div className="popover" role="group" aria-label={label} ref={box}>
+          <div
+            className={
+              "p-scrollbar popover" + (trigger.current?.closest(".p-dark-mode") ? " p-dark-mode" : "")
+            }
+            role="group"
+            aria-label={label}
+            ref={box}
+          >
             {children(close)}
           </div>,
           document.body,
@@ -213,36 +226,58 @@ export function Pop({
     </>
   );
 }
+declare global {
+  interface Window {
+    PuppertinoLiquidGlass?: { enhance: (root: Element) => void };
+  }
+}
+
 export function Switch({ on, change, label }: { on: boolean; change: () => void; label: string }) {
+  const ref = useRef<HTMLLabelElement>(null);
+  useEffect(() => {
+    const row = ref.current?.parentElement;
+    if (row) window.PuppertinoLiquidGlass?.enhance(row);
+  }, []);
   return (
-    <button
-      type="button"
-      className="switch"
-      aria-label={label}
-      role="switch"
-      aria-checked={on}
-      onClick={change}
-    >
-      <i />
-    </button>
+    <label ref={ref} className="p-switch p-switch-touch" data-p-lens="clear">
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={on}
+        onChange={change}
+        onInput={(e) => {
+          // Ao arrastar, a biblioteca altera o checkbox e emite input sem o clique nativo.
+          if (!e.nativeEvent.isTrusted && e.currentTarget.checked !== on) change();
+        }}
+      />
+      <span />
+    </label>
   );
 }
+
 export function Tick({
   checked,
   change,
   label,
   disabled = false,
+  className = "checkRow",
+  title,
+  children,
 }: {
   checked: boolean;
   change: () => void;
   label: string;
   disabled?: boolean;
+  className?: string;
+  title?: string;
+  children?: ReactNode;
 }) {
   return (
-    <span className="tick">
+    <label className={"p-checkbox " + className} title={title}>
       <input type="checkbox" checked={checked} onChange={change} disabled={disabled} aria-label={label} />
-      <span>{checked && <Check size={13} strokeWidth={3.3} />}</span>
-    </span>
+      <span />
+      {children ?? label}
+    </label>
   );
 }
 export function Note({ error, success }: { error?: string; success?: string }) {

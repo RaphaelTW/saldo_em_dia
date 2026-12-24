@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.7.0",
+    "date": "2026-12-24",
+    "title": "Controles mais fáceis de usar",
+    "changes": [
+      "Toque ou arraste os interruptores para mudar o tema, ocultar valores e ajustar as preferências.",
+      "Os campos e as opções de data, categoria e divisão seguem o mesmo visual em todo o aplicativo.",
+      "Escolha entre valor fixo e variável ao repetir uma conta. Na exportação, escolha Excel, CSV ou JSON."
+    ]
+  },
+  {
     "version": "1.6.0",
     "date": "2026-12-24",
     "title": "Ondas em movimento no login",

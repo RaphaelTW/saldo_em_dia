@@ -25,7 +25,7 @@ body {
   --scroll-track: #171128;
   color-scheme: dark;
 }
-:root, .app, .popover {
+:root, .app, .popover, .app .p-scrollbar {
   scrollbar-color: var(--scroll-thumb) var(--scroll-track);
 }
 :root, .app :where(dialog, section, nav), .popover {
@@ -47,7 +47,7 @@ body {
   background: color-mix(in srgb, var(--scroll-thumb) 85%, black);
 }
 @media (forced-colors: active) {
-  :root, .app, .popover {
+  :root, .app, .popover, .app .p-scrollbar {
     scrollbar-color: auto;
   }
 }
@@ -83,6 +83,12 @@ body {
   font-size: 1rem;
   color-scheme: light;
   --p-control-accent: var(--accent);
+  --p-color-current: var(--accent);
+  --p-field-touch-fill: var(--field);
+  --p-field-touch-text: var(--ink);
+  --p-field-touch-placeholder: var(--muted);
+  --p-field-ring-focus-outer: color-mix(in srgb, var(--accent) 24%, transparent);
+  --p-focus-ring-color: color-mix(in srgb, var(--accent) 52%, transparent);
 }
 .app.dark,
 .app.dark ~ .popover {
@@ -214,7 +220,7 @@ strong {
 }
 .btn.p-button {
   --p-button-icon-size: 18px;
-  --p-button-radius: 12px;
+  --p-button-radius: 999px;
   --p-button-height: 44px;
   --p-button-font-size: 0.923rem;
   --p-button-font-weight: 570;
@@ -232,7 +238,7 @@ strong {
 .btn.p-button:after {
   display: none;
 }
-.btn.p-button svg,
+.p-button svg,
 .app .p-tab-bar__tab svg {
   fill: none;
 }
@@ -266,7 +272,7 @@ strong {
   --p-button-padding-x: 13px;
   --p-button-icon-size: 16.5px;
   --p-button-font-size: 0.875rem;
-  --p-button-radius: 10px;
+  --p-button-radius: 999px;
   gap: 7px;
 }
 .iconBtn {
@@ -291,6 +297,16 @@ strong {
   background: var(--surface);
   border: 1px solid var(--stroke);
   color: var(--ink);
+}
+.p-button.textBtn, .p-button.iconBtn {
+  --p-button-padding-x: 0px;
+  --p-button-icon-size: 19px;
+  font-family: inherit;
+  overflow: visible;
+}
+.p-button.textBtn {
+  height: auto;
+  white-space: normal;
 }
 .textBtn {
   font-size: 0.87rem;
@@ -442,33 +458,29 @@ strong {
   flex: 1;
   white-space: nowrap;
 }
-.switch {
-  padding: 3px;
-  border-radius: 20px;
-  background: #d8d8e4;
-  width: 38px;
-  height: 23px;
+.p-switch.p-switch-touch {
   flex: none;
-  position: relative;
+  touch-action: pan-y;
 }
-.dark .switch {
-  background: #5c5274;
+.sidebar .modeRow {
+  padding-inline: 10px 6px;
+  gap: 3px;
 }
-.switch i {
-  display: block;
-  position: relative;
-  background: #fff;
-  width: 17px;
-  height: 17px;
-  box-shadow: 0 1px 3px #31245c26;
-  border-radius: 100%;
-  transition: transform 0.2s;
+.sidebar .modeRow > button:first-child {
+  gap: 7px;
+  font-size: .87rem;
 }
-.switch[aria-checked="true"] {
-  background: var(--action);
+.preferences.p-list-touch {
+  --p-list-touch-pad: 14px;
+  background: var(--field);
+  color: var(--ink);
+  font-family: inherit;
+  border-radius: 18px;
 }
-.switch[aria-checked="true"] i {
-  transform: translateX(15px);
+.preferences .lineRow .p-list-title {
+  font-size: .94rem;
+  white-space: normal;
+  color: var(--ink);
 }
 .account {
   gap: 11px;
@@ -907,51 +919,22 @@ tbody tr:hover {
 .state:hover {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--bar) 28%, transparent);
 }
-.tick {
-  display: inline-flex;
-  position: relative;
-  flex-shrink: 0;
-  width: 17px;
-  height: 17px;
+.p-checkbox, .p-radio {
+  font-family: inherit;
+  --p-control-accent: var(--action);
 }
-.tick input {
-  cursor: pointer;
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  z-index: 1;
-}
-.tick span {
-  position: absolute;
-  inset: 0;
-  border-radius: 5px;
-  border: 1.5px solid var(--bar, var(--muted));
-  display: grid;
-  place-items: center;
-}
-.tick input:checked + span {
-  background: var(--bar, var(--action));
-  border-color: transparent;
-  color: white;
-}
-.tick input:focus-visible + span {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.state .tick {
-  width: 14px;
-  height: 14px;
-}
-.state .tick span {
+.p-checkbox.state { --p-control-accent: var(--bar); }
+.p-checkbox.state input + span {
+  --p-checkbox-size: 15px;
   border-radius: 50%;
 }
-.state .tick svg {
-  width: 11px;
-  height: 11px;
-  stroke-width: 3;
+.p-checkbox.state input:not(:checked) + span {
+  box-shadow: inset 0 0 0 1.5px var(--bar);
+  background: transparent;
+}
+.p-checkbox:has(input:focus-visible), .p-radio:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .tableFoot {
   padding: 14px 20px;
@@ -968,7 +951,7 @@ tbody tr:hover {
   height: 29px;
   width: 30px;
 }
-.search,
+.search { margin: 0 22px 15px; }
 .filterTag {
   display: flex;
   align-items: center;
@@ -977,17 +960,6 @@ tbody tr:hover {
   background: var(--field);
   margin: 0 22px 15px;
   border-radius: 11px;
-}
-.search input {
-  border: 0;
-  min-width: 0;
-  flex: 1;
-  background: transparent;
-  height: 43px;
-  outline: none;
-}
-.search:focus-within {
-  box-shadow: 0 0 0 2px var(--accent);
 }
 .filterTag {
   padding: 10px 12px;
@@ -1180,7 +1152,10 @@ body:has(.app.dark) > .popover {
   --red: #ff869e;
   color-scheme: dark;
 }
-.menu {
+.menu.p-menu {
+  box-shadow: none;
+  background: var(--surface);
+  color: var(--ink);
   padding: 6px;
   min-width: 175px;
 }
@@ -1194,7 +1169,8 @@ body:has(.app.dark) > .popover {
   border-radius: 11px;
   font-weight: 520;
 }
-.menu svg {
+.menu .p-menu__item svg {
+  fill: none;
   width: 17px;
   height: 17px;
 }
@@ -1223,66 +1199,30 @@ body:has(.app.dark) > .popover {
   letter-spacing: -0.018em;
 }
 input.p-field.p-field-touch,
-.field select {
-  appearance: none;
-  box-shadow: none;
-  text-align: left;
-  padding: 0 13px;
-  margin: 0;
-  border: 1px solid var(--line);
-  background: var(--field);
-  color: var(--ink);
-  height: 46px;
+.field .p-select-touch > select {
   max-width: 100%;
   width: 100%;
   min-width: 0;
-  border-radius: 12px;
   font-family: inherit;
-  font-size: 1rem;
-  font-weight: 420;
-  letter-spacing: -0.018em;
-  line-height: normal;
+  color: var(--ink);
+  caret-color: var(--accent);
 }
-input.p-field::placeholder,
-.search input::placeholder {
-  color: var(--muted);
-}
-input.p-field.p-field-touch:focus,
-.field select:focus {
-  border-color: var(--accent);
-  outline: 3px solid color-mix(in srgb, var(--accent) 14%, transparent);
-  outline-offset: 1px;
-}
-.field select {
-  padding-right: 37px;
-  cursor: pointer;
-}
-.sel,
-.pw {
+.p-field-touch::placeholder { color: var(--muted); }
+.field.p-label { color: var(--ink); line-height: 1.25; font-family: inherit; }
+.field .p-select-touch, .pw {
   position: relative;
   display: block;
   width: 100%;
   min-width: 0;
 }
-.sel > svg,
+.field .p-select-touch > select { text-overflow: ellipsis; cursor: pointer; }
 .pw > button {
   position: absolute;
-  top: 50%;
-  right: 13px;
-  transform: translateY(-50%);
-  color: var(--muted);
+  right: 0;
+  top: 0;
+  color: var(--sub);
 }
-.sel > svg {
-  pointer-events: none;
-}
-.pw > button {
-  right: 6px;
-  top: 5px;
-  transform: none;
-}
-.pw .p-field.p-field-touch {
-  padding-right: 44px;
-}
+.pw .p-field.p-field-touch { padding-right: 46px; }
 .fieldPair,
 .partBox {
   display: grid;
@@ -1311,7 +1251,8 @@ input.p-field.p-field-touch:focus,
   font-size: 0.94rem;
   font-weight: 490;
   gap: 9px;
-  min-height: 30px;
+  min-height: 44px;
+  color: var(--ink);
 }
 .lineRow > span {
   gap: 9px;
@@ -1405,7 +1346,7 @@ input.p-field.p-field-touch:focus,
   gap: 9px;
   grid-template-columns: repeat(3, 1fr);
 }
-.formats button {
+.formats .p-radio {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1416,17 +1357,18 @@ input.p-field.p-field-touch:focus,
   font-weight: 540;
   height: 55px;
 }
-.formats button.selected {
+.formats .p-radio:has(:checked) {
   border-color: var(--accent);
   background: var(--soft);
   color: var(--accent);
 }
-.formats button svg {
+.formats .p-radio svg {
   width: 20px;
   height: 20px;
 }
-.formats button svg:nth-child(2) {
-  display: none;
+@media (max-width: 470px) {
+  .formats .p-radio { gap: 6px; font-size: .83rem; }
+  .formats .p-radio svg { display: none; }
 }
 .cookieBar {
   position: fixed;
@@ -1516,13 +1458,8 @@ input.p-field.p-field-touch:focus,
   font-size: 0.87rem;
   line-height: 1.5;
 }
-.agree input {
-  margin: 2px 0;
-  accent-color: var(--action);
-  width: 17px;
-  height: 17px;
-  flex-shrink: 0;
-}
+.agree.p-checkbox { color: var(--sub); }
+.agree input + span { margin-top: 2px; }
 .requirements {
   display: flex;
   align-items: center;
@@ -1670,7 +1607,7 @@ input.p-field.p-field-touch.code {
   font-weight: 550;
   color: var(--red);
 }
-.emailField input[aria-invalid="true"] { border-color: var(--red); }
+.emailField input[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--red); }
 .lockedCard .p-spinner-touch { --p-spinner-color: currentColor; }
 .dark .lockScreen .silk {
   opacity: 0.5;
@@ -1816,10 +1753,7 @@ input.p-field.p-field-touch.code {
   padding: 3px 0;
   margin-block: -3px;
 }
-.passwordField .pw button {
-  top: 50%;
-  margin-top: -18px;
-}
+.passwordField .pw button { width: 44px; height: 44px; }
 .qr {
   margin: auto;
   border-radius: 13px;
@@ -2052,14 +1986,6 @@ input.p-field.p-field-touch.code {
   .state {
     font-size: 0.755rem;
     padding: 3px 7px;
-  }
-  .state .tick {
-    width: 12px;
-    height: 12px;
-  }
-  .state .tick svg {
-    width: 10px;
-    height: 10px;
   }
   .cell-more {
     grid-area: 1 / 3 / 3 / 4;
@@ -2819,27 +2745,16 @@ input.p-field.p-field-touch.code {
   align-items: center;
   gap: 7px;
 }
-.priceChoice {
-  background: color-mix(in srgb, var(--accent) 8%, var(--field));
-  border-radius: 12px;
-  padding: 4px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.priceChoice.p-segmented {
+  width: 100%;
+  min-width: 0;
+  font-family: inherit;
 }
-.priceChoice button {
-  min-height: 37px;
-  border-radius: 9px;
+.priceChoice .p-segment > span {
+  padding-inline: 4px;
   color: var(--sub);
-  font-size: 0.9rem;
-  font-weight: 550;
 }
-.priceChoice button[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--surface);
-  box-shadow:
-    0 2px 7px #23105a15,
-    0 0 0 1px #23105a08;
-}
+.priceChoice .p-segment > input:checked + span { color: var(--accent); }
 .planEnd.field {
   flex-direction: row;
   align-items: center;
@@ -2884,13 +2799,7 @@ input.p-field.p-field-touch.code {
   font-weight: 580;
   padding: 6px 0;
 }
-.needsAmount,
-.needsAmount .tick input {
-  cursor: default;
-}
-.needsAmount .tick {
-  opacity: 0.55;
-}
+.needsAmount { cursor: default; }
 .needsAmount small {
   margin-left: auto;
   color: var(--muted);
@@ -2941,9 +2850,6 @@ input.p-field.p-field-touch.code {
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
-  }
-  .priceChoice button {
-    font-size: 0.86rem;
   }
   .recurringBox select {
     font-size: 0.875rem;
@@ -3457,7 +3363,7 @@ body:has(.mobileDrawer[open]) {
     grid-column: 1/-1;
     padding: 4px;
   }
-  .sideBottom .modeRow .switch,
+  .sideBottom .modeRow .p-switch,
   .sideBottom .account small {
     display: none;
   }
@@ -3789,5 +3695,21 @@ body:has(.mobileDrawer[open]) {
   .lockedCard.panel, .app .cookieBar {
     background: var(--surface);
     backdrop-filter: none;
+  }
+}
+
+/* Os controles de toque usam o tamanho da biblioteca, inclusive com o teclado do iOS. */
+@media (max-width: 920px), (pointer: coarse) {
+  .field .p-select-touch > select, input.p-field.p-field-touch { font-size: max(16px, 1rem); }
+  .lineRow, .checkRow { min-height: 44px; }
+  .tools .p-button.iconBtn, .tableFoot .p-button.iconBtn,
+  .monthPicker .p-button.iconBtn, .cell-more .p-button.iconBtn {
+    position: relative;
+    overflow: visible;
+  }
+  :is(.tools, .tableFoot, .monthPicker, .cell-more) .p-button.iconBtn::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc(50% - 22px)) 0;
   }
 }

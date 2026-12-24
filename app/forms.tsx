@@ -2,7 +2,6 @@
 import { useState } from "react";
 import {
   UsersRound,
-  Check,
   FileSpreadsheet,
   FileJson,
   FileText,
@@ -183,7 +182,7 @@ export function Manage({
             <small>{dateBR(date)} · Apenas este mês</small>
           </span>
         </div>
-        <label className="field">
+        <label className="p-label field">
           Valor do mês (R$)
           <input
             data-focus="amount"
@@ -205,15 +204,13 @@ export function Manage({
             {cents >= parts ? money(Math.round(cents / parts)) : "aberto"}.
           </p>
         )}
-        <label className={"checkRow" + (cents < parts ? " needsAmount" : "")}>
-          <Tick
-            label="Já está paga"
-            checked={cents >= parts && paid}
-            disabled={cents < parts}
-            change={() => pay(!paid)}
-          />{" "}
-          Já está paga
-        </label>
+        <Tick
+          className={"checkRow" + (cents < parts ? " needsAmount" : "")}
+          label="Já está paga"
+          checked={cents >= parts && paid}
+          disabled={cents < parts}
+          change={() => pay(!paid)}
+        />
         {actions("Salvar valor")}
       </>,
     );
@@ -257,12 +254,12 @@ export function Manage({
         {demo && (
           <p className="demoInfo">
             Demonstração temporária.{" "}
-            <button type="button" className="textBtn" onClick={start}>
+            <button type="button" className="p-button p-button-borderless textBtn" onClick={start}>
               Voltar ao acesso
             </button>
           </p>
         )}
-        <label className="field">
+        <label className="p-label field">
           Objeto da despesa
           <input
             required
@@ -276,7 +273,7 @@ export function Manage({
           />
         </label>
         <div className="fieldPair">
-          <label className="field">
+          <label className="p-label field">
             Data
             <input
               className="p-field p-field-touch"
@@ -293,7 +290,7 @@ export function Manage({
               }}
             />
           </label>
-          <label className="field">
+          <label className="p-label field">
             {variable ? "Valor do mês (R$)" : "Valor total (R$)"}
             <input
               required={!variable}
@@ -309,7 +306,7 @@ export function Manage({
             />
           </label>
         </div>
-        <label className="field">
+        <label className="p-label field">
           Categoria
           <Select value={category} onChange={(e) => setCategory(e.target.value as Category)}>
             {categories.map((c) => (
@@ -319,7 +316,7 @@ export function Manage({
         </label>
         <div className="recurringBox">
           {plan ? (
-            <label className="field">
+            <label className="p-label field">
               <span className="planHeading">
                 <Repeat2 size={17} /> Todo dia {plan.day} · Valor {plan.cents === null ? "variável" : "fixo"}
               </span>
@@ -342,16 +339,22 @@ export function Manage({
           )}
           {schedule && (
             <>
-              <div className="priceChoice" role="group" aria-label="Valor da recorrência">
+              <div
+                className="p-segmented p-segmented-touch p-segmented-touch-xlarge priceChoice"
+                role="group"
+                aria-label="Valor da recorrência"
+              >
                 {(["fixed", "variable"] as const).map((value) => (
-                  <button
-                    type="button"
-                    key={value}
-                    aria-pressed={mode === value}
-                    onClick={() => setMode(value)}
-                  >
-                    {value === "fixed" ? "Valor fixo" : "Valor variável"}
-                  </button>
+                  <label className="p-segment" key={value}>
+                    <input
+                      type="radio"
+                      name="recorrencia"
+                      value={value}
+                      checked={mode === value}
+                      onChange={() => setMode(value)}
+                    />
+                    <span>{value === "fixed" ? "Valor fixo" : "Valor variável"}</span>
+                  </label>
                 ))}
               </div>
               <p className="helper" aria-live="polite">
@@ -361,7 +364,7 @@ export function Manage({
                   : "O mesmo valor se repete nos próximos meses."}
                 {day && day > 28 ? " Em meses mais curtos, vale o último dia." : ""}
               </p>
-              <label className="field planEnd">
+              <label className="p-label field planEnd">
                 Término
                 <Select value={until} onChange={(e) => setUntil(e.target.value)}>
                   <option value="">Sem término</option>
@@ -388,10 +391,11 @@ export function Manage({
         </div>
         {dividing && (
           <div className="partBox">
-            <label className="field">
+            <label className="p-label field">
               Pessoas
               <input
                 type="number"
+                inputMode="numeric"
                 min={2}
                 max={100}
                 value={split}
@@ -405,11 +409,16 @@ export function Manage({
             </span>
           </div>
         )}
-        <label className={"checkRow" + (blank ? " needsAmount" : "")}>
-          <Tick label="Já está paga" checked={!blank && paid} disabled={blank} change={() => pay(!paid)} /> Já
-          está paga
+        <Tick
+          className={"checkRow" + (blank ? " needsAmount" : "")}
+          label="Já está paga"
+          checked={!blank && paid}
+          disabled={blank}
+          change={() => pay(!paid)}
+        >
+          Já está paga
           {blank && <small>Informe o valor para pagar.</small>}
-        </label>
+        </Tick>
         <HelpText />
         {actions(entry ? "Salvar alterações" : "Salvar despesa")}
       </>,
@@ -428,7 +437,7 @@ export function Manage({
           {originalShare === null ? "com valor a preencher" : "no valor de " + money(originalShare)}.
         </p>
         {plan && (
-          <label className="field">
+          <label className="p-label field">
             Excluir
             <Select
               value={following ? "next" : "one"}
@@ -479,11 +488,12 @@ export function Manage({
             )}
           </span>
         </div>
-        <label className="field">
+        <label className="p-label field">
           Quantos meses seguintes?
           <input
             className="p-field p-field-touch"
             type="number"
+            inputMode="numeric"
             min="1"
             max="36"
             required
@@ -517,7 +527,7 @@ export function Manage({
         } else submit({ op: "addMonth", month: m }, period(m, true) + " foi adicionado ao calendário.", m);
       },
       <>
-        <label className="field">
+        <label className="p-label field">
           Mês e ano
           <input
             type="month"
@@ -565,7 +575,7 @@ export function Manage({
         }
       },
       <>
-        <label className="field">
+        <label className="p-label field">
           Período
           <Select value={scope} onChange={(e) => scopeSet(e.target.value)}>
             {!allMonths && <option value="filtered">Tabela atual com filtros</option>}
@@ -573,7 +583,7 @@ export function Manage({
             <option value="all">Todos os meses</option>
           </Select>
         </label>
-        <div className="formats">
+        <div className="formats" role="group" aria-label="Formato do arquivo">
           {(
             [
               ["xlsx", "Excel", FileSpreadsheet],
@@ -581,17 +591,18 @@ export function Manage({
               ["json", "JSON", FileJson],
             ] as const
           ).map(([key, title, Icon]) => (
-            <button
-              type="button"
-              key={key}
-              className={format === key ? "selected" : ""}
-              aria-pressed={format === key}
-              onClick={() => setFormat(key)}
-            >
-              <Icon />
+            <label className="p-radio" key={key}>
+              <input
+                type="radio"
+                name="formato"
+                value={key}
+                checked={format === key}
+                onChange={() => setFormat(key)}
+              />
+              <span />
+              <Icon aria-hidden="true" />
               {title}
-              {format === key && <Check size={16} />}
-            </button>
+            </label>
           ))}
         </div>
         <p>
@@ -624,7 +635,7 @@ export function MonthPicker({
     const next = months[index + dir];
     return (
       <button
-        className="iconBtn"
+        className="p-button p-button-borderless p-button-icon-only iconBtn"
         title={dir === 1 ? "Próximo mês" : "Mês anterior"}
         aria-label={dir === 1 ? "Próximo mês" : "Mês anterior"}
         disabled={!next}
@@ -655,7 +666,7 @@ export function MonthPicker({
           <div className="stack">
             <div className="spread">
               <button
-                className="iconBtn"
+                className="p-button p-button-borderless p-button-icon-only iconBtn"
                 disabled={year === list[0]}
                 onClick={() => setYear(list[list.indexOf(year) - 1])}
                 aria-label="Ano anterior"
@@ -664,7 +675,7 @@ export function MonthPicker({
               </button>
               <strong>{year}</strong>
               <button
-                className="iconBtn"
+                className="p-button p-button-borderless p-button-icon-only iconBtn"
                 disabled={year === list.at(-1)}
                 onClick={() => setYear(list[list.indexOf(year) + 1])}
                 aria-label="Próximo ano"

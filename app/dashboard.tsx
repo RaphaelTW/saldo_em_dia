@@ -310,7 +310,11 @@ export default function Dashboard() {
     refresh();
   }
   const toggleTheme = (
-    <button className="iconBtn" aria-label={dark ? "Usar tema claro" : "Usar tema escuro"} onClick={setTheme}>
+    <button
+      className="p-nav-bar__button iconBtn"
+      aria-label={dark ? "Usar tema claro" : "Usar tema escuro"}
+      onClick={setTheme}
+    >
       {dark ? <Sun /> : <Moon />}
     </button>
   );
@@ -396,7 +400,7 @@ export default function Dashboard() {
                   )}
                   {open && view !== 0 && view !== 4 && (
                     <button
-                      className="iconBtn"
+                      className="p-button p-button-borderless p-button-icon-only iconBtn"
                       aria-label={hidden ? "Mostrar valores" : "Ocultar valores"}
                       onClick={() => hide(!hidden)}
                     >
@@ -422,7 +426,7 @@ export default function Dashboard() {
               {account.state === "offline" && (
                 <p className="offline">
                   Sua sessão não pôde ser verificada. Apenas os exemplos estão disponíveis.{" "}
-                  <button className="textBtn" onClick={refresh}>
+                  <button className="p-button p-button-borderless textBtn" onClick={refresh}>
                     Reconectar
                   </button>
                 </p>
@@ -466,18 +470,20 @@ export default function Dashboard() {
                       <h2>
                         <Settings /> Preferências
                       </h2>
-                      <div className="spread lineRow">
-                        <span>
-                          <Moon /> Modo escuro
-                        </span>
-                        <Switch label="Ativar modo escuro" on={dark} change={setTheme} />
-                      </div>
-                      <div className="spread lineRow">
-                        <span>
-                          <EyeOff /> Ocultar valores
-                        </span>
-                        <Switch label="Ocultar valores" on={hidden} change={() => hide(!hidden)} />
-                      </div>
+                      <ul className="p-list p-list-touch p-list-inset preferences">
+                        <li className="p-list-row spread lineRow">
+                          <span className="p-list-title">
+                            <Moon /> Modo escuro
+                          </span>
+                          <Switch label="Ativar modo escuro" on={dark} change={setTheme} />
+                        </li>
+                        <li className="p-list-row spread lineRow">
+                          <span className="p-list-title">
+                            <EyeOff /> Ocultar valores
+                          </span>
+                          <Switch label="Ocultar valores" on={hidden} change={() => hide(!hidden)} />
+                        </li>
+                      </ul>
                       <Button onClick={() => dialog({ type: "month" })}>
                         <CalendarPlus />
                         Adicionar mês
@@ -619,7 +625,7 @@ export default function Dashboard() {
               despesas. Em “Exportar”, escolha o período e o formato do arquivo.
             </p>
             <HelpText />
-            <button className="textBtn" onClick={() => showDetails(true)}>
+            <button className="p-button p-button-borderless textBtn" onClick={() => showDetails(true)}>
               Privacidade e termos
             </button>
           </div>
@@ -635,7 +641,7 @@ export default function Dashboard() {
               {showAccess ? (
                 <p>
                   Cookies essenciais mantêm seu acesso. Salvar tema e menu é opcional.{" "}
-                  <button className="textBtn" onClick={() => showDetails(true)}>
+                  <button className="p-button p-button-borderless textBtn" onClick={() => showDetails(true)}>
                     Ver termos
                   </button>
                 </p>
@@ -645,7 +651,10 @@ export default function Dashboard() {
                   <p>
                     Cookies essenciais mantêm o acesso. Tema e menu são opcionais. Não informe dados
                     sensíveis.{" "}
-                    <button className="textBtn" onClick={() => showDetails(true)}>
+                    <button
+                      className="p-button p-button-borderless textBtn"
+                      onClick={() => showDetails(true)}
+                    >
                       Ver termos
                     </button>
                   </p>
@@ -654,7 +663,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="cookieActions">
-            <button className="textBtn" onClick={cookies}>
+            <button className="p-button p-button-borderless textBtn" onClick={cookies}>
               Personalizar
             </button>
             <Button className="compact" onClick={() => remember(none)}>
@@ -690,7 +699,7 @@ export default function Dashboard() {
               />
             </div>
             <p className="helper">Sem opcionais, removemos as preferências e o aviso volta ao recarregar.</p>
-            <button className="textBtn" onClick={() => showDetails(true)}>
+            <button className="p-button p-button-borderless textBtn" onClick={() => showDetails(true)}>
               Privacidade e termos
             </button>
             <div className="actions">

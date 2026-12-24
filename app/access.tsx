@@ -123,7 +123,7 @@ function Password({
         />
         <button
           type="button"
-          className="iconBtn"
+          className="p-button p-button-borderless p-button-icon-only iconBtn"
           aria-label={visible ? "Ocultar senha" : "Mostrar senha"}
           onClick={() => setVisible(!visible)}
         >
@@ -131,7 +131,12 @@ function Password({
         </button>
       </span>
       {forgot && (
-        <button className="textBtn forgotLink" disabled={busy} type="button" onClick={forgot}>
+        <button
+          className="p-button p-button-borderless textBtn forgotLink"
+          disabled={busy}
+          type="button"
+          onClick={forgot}
+        >
           Esqueci minha senha
         </button>
       )}
@@ -140,7 +145,7 @@ function Password({
 }
 function CodeField({ code, set }: { code: string; set: (v: string) => void }) {
   return (
-    <label className="field">
+    <label className="p-label field">
       Código de seis dígitos
       <input
         className="p-field p-field-touch code"
@@ -312,14 +317,19 @@ function Activate({ account, call }: { account: Access; call: Call }) {
         {busy ? "Aguarde…" : "Ativar minha conta"}
       </Button>
       <button
-        className="textBtn"
+        className="p-button p-button-borderless textBtn"
         type="button"
         disabled={busy || !!wait}
         onClick={() => act("resendActivation")}
       >
         {wait ? "Reenviar em " + wait + "s" : "Reenviar e-mail"}
       </button>
-      <button className="textBtn" type="button" disabled={busy} onClick={() => act("logout")}>
+      <button
+        className="p-button p-button-borderless textBtn"
+        type="button"
+        disabled={busy}
+        onClick={() => act("logout")}
+      >
         Voltar ao login ou corrigir e-mail
       </button>
     </form>
@@ -516,7 +526,7 @@ export function AccessForm({
         )}
         <button
           type="button"
-          className="textBtn"
+          className="p-button p-button-borderless textBtn"
           onClick={() => call("logout").catch((e) => setError(friendlyError(e)))}
         >
           Entrar com outra conta
@@ -570,7 +580,7 @@ export function AccessForm({
             </Button>
           </div>
         </details>
-        <button type="button" className="textBtn" onClick={() => go("login")}>
+        <button type="button" className="p-button p-button-borderless textBtn" onClick={() => go("login")}>
           Voltar ao login
         </button>
       </form>
@@ -629,13 +639,23 @@ export function AccessForm({
             {mode === "email" && (
               <>
                 {resent && !error && <Note success="Use a mensagem mais recente para redefinir sua senha." />}
-                <button type="button" className="textBtn" onClick={emailCode} disabled={busy || wait > 0}>
+                <button
+                  type="button"
+                  className="p-button p-button-borderless textBtn"
+                  onClick={emailCode}
+                  disabled={busy || wait > 0}
+                >
                   {wait ? "Reenviar código em " + wait + "s" : "Reenviar código"}
                 </button>
               </>
             )}
             {mode === "push" && (
-              <button className="textBtn" type="button" disabled={busy} onClick={send}>
+              <button
+                className="p-button p-button-borderless textBtn"
+                type="button"
+                disabled={busy}
+                onClick={send}
+              >
                 Reenviar código
               </button>
             )}
@@ -676,11 +696,12 @@ export function AccessForm({
           </>
         )}
         {create && (
-          <label className="agree">
+          <label className="p-checkbox agree">
             <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <span />
             <span>
               Li os{" "}
-              <button type="button" onClick={legal} className="textBtn">
+              <button type="button" onClick={legal} className="p-button p-button-borderless textBtn">
                 termos de uso e privacidade
               </button>{" "}
               e concordo em não inserir dados sensíveis ou bancários.
@@ -703,7 +724,12 @@ export function AccessForm({
                 : "Entrar"}
         </Button>
         {reset && (
-          <button className="textBtn" disabled={busy} type="button" onClick={() => go("login")}>
+          <button
+            className="p-button p-button-borderless textBtn"
+            disabled={busy}
+            type="button"
+            onClick={() => go("login")}
+          >
             {blocked && remaining ? "Voltar ao contador" : "Voltar ao login"}
           </button>
         )}
@@ -712,7 +738,7 @@ export function AccessForm({
             <span>{create ? "Já tem uma conta?" : "Não tem uma conta?"}</span>
             <button
               type="button"
-              className="textBtn"
+              className="p-button p-button-borderless textBtn"
               disabled={busy}
               onClick={() => go(create ? "login" : "signup")}
             >
@@ -721,7 +747,12 @@ export function AccessForm({
           </div>
         )}
         {reset && !blocked && (
-          <button type="button" className="textBtn" disabled={busy} onClick={() => go("choose")}>
+          <button
+            type="button"
+            className="p-button p-button-borderless textBtn"
+            disabled={busy}
+            onClick={() => go("choose")}
+          >
             Usar outro método
           </button>
         )}
@@ -892,7 +923,7 @@ export function Backup({
         <div className="backup">
           <strong className="code">{value}</strong>
           <button
-            className="iconBtn"
+            className="p-button p-button-borderless p-button-icon-only iconBtn"
             aria-label="Copiar código"
             onClick={async () => {
               try {
@@ -1004,7 +1035,7 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
       {account.push && (
         <button
           disabled={busy}
-          className="textBtn"
+          className="p-button p-button-borderless textBtn"
           onClick={() =>
             act(() => call("push", { subscription: null }), "Notificações de recuperação desativadas.")
           }
@@ -1066,7 +1097,7 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
           </Button>
           <button
             type="button"
-            className="textBtn"
+            className="p-button p-button-borderless textBtn"
             onClick={() => {
               setQr("");
               setSecret("");

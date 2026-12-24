@@ -135,7 +135,7 @@ export function Summary({
           </span>
           {missing ? "Total informado" : "Total do mês"}
           <button
-            className="iconBtn"
+            className="p-button p-button-borderless p-button-icon-only iconBtn"
             onClick={toggle}
             aria-label={hidden ? "Mostrar valores" : "Ocultar valores"}
             title={hidden ? "Mostrar valores" : "Ocultar valores"}
@@ -317,7 +317,9 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
         </h2>
         <div className="tools">
           <button
-            className={"iconBtn bordered " + (search ? "selected" : "")}
+            className={
+              "p-button p-button-borderless p-button-icon-only iconBtn bordered " + (search ? "selected" : "")
+            }
             onClick={() => {
               if (search) set({ query: "" });
               showSearch(!search);
@@ -329,13 +331,16 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
           </button>
           <Pop
             label="Filtrar e ordenar"
-            className={"iconBtn bordered " + (f.status || f.category ? "selected" : "")}
+            className={
+              "p-button p-button-borderless p-button-icon-only iconBtn bordered " +
+              (f.status || f.category ? "selected" : "")
+            }
             content={<SlidersHorizontal />}
           >
             {(close) => (
               <div className="filters stack">
                 <h3>Filtros</h3>
-                <label className="field">
+                <label className="p-label field">
                   Situação
                   <Select value={f.status} onChange={(e) => set({ status: e.target.value })}>
                     <option value="">Todas</option>
@@ -344,7 +349,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
                     <option value="missing">Valor a preencher</option>
                   </Select>
                 </label>
-                <label className="field">
+                <label className="p-label field">
                   Categoria
                   <Select value={f.category} onChange={(e) => set({ category: e.target.value })}>
                     <option value="">Todas</option>
@@ -353,7 +358,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
                     ))}
                   </Select>
                 </label>
-                <label className="field">
+                <label className="p-label field">
                   Ordenar por
                   <Select value={f.sort} onChange={(e) => set({ sort: e.target.value as SortKey })}>
                     <option value="date">Data</option>
@@ -363,10 +368,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
                     <option value="paid">Situação</option>
                   </Select>
                 </label>
-                <label className="checkRow">
-                  <Tick checked={!f.asc} change={() => set({ asc: !f.asc })} label="Ordem decrescente" />
-                  Ordem decrescente
-                </label>
+                <Tick checked={!f.asc} change={() => set({ asc: !f.asc })} label="Ordem decrescente" />
                 <div className="actions">
                   <Button
                     onClick={() => {
@@ -406,10 +408,11 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
       </header>
       {search && (
         <div className="search">
-          <Search size={18} />
           <input
             autoFocus
             type="search"
+            className="p-field p-field-touch"
+            enterKeyHint="search"
             placeholder="Buscar objeto ou categoria"
             aria-label="Buscar objeto ou categoria"
             value={f.query}
@@ -430,7 +433,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
               : ""}
             {rows.some((e) => e.cents !== null) ? " · " + display(sum(rows)) : ""}
           </span>
-          <button className="textBtn" onClick={() => set(initialFilter)}>
+          <button className="p-button p-button-borderless textBtn" onClick={() => set(initialFilter)}>
             Limpar filtros <X size={14} />
           </button>
         </div>
@@ -500,26 +503,25 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
                     )}
                   </td>
                   <td className="cell-status">
-                    <label
+                    <Tick
                       className={
                         "state " + (e.paid ? "paid" : "pending") + (e.cents === null ? " needsAmount" : "")
                       }
                       title={e.cents === null ? "Informe o valor antes de marcar como paga" : undefined}
+                      label={(e.paid ? "Marcar como pendente, " : "Marcar como paga, ") + e.name}
+                      checked={e.paid}
+                      disabled={busy || e.cents === null}
+                      change={() => toggle(e)}
                     >
-                      <Tick
-                        label={(e.paid ? "Marcar como pendente, " : "Marcar como paga, ") + e.name}
-                        checked={e.paid}
-                        disabled={busy || e.cents === null}
-                        change={() => toggle(e)}
-                      />
                       {e.paid ? "Pago" : "Pendente"}
-                    </label>
+                    </Tick>
                   </td>
                   <td className="cell-more">
                     <Pop label={"Ações de " + e.name} content={<Ellipsis />}>
                       {(close) => (
-                        <div className="menu">
+                        <div className="p-menu p-menu-touch menu">
                           <button
+                            className="p-menu__item"
                             onClick={() => {
                               close();
                               open({ type: "edit", entry: e });
@@ -529,6 +531,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
                             Editar
                           </button>
                           <button
+                            className="p-menu__item"
                             onClick={() => {
                               close();
                               open(
@@ -551,7 +554,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
                             )}
                           </button>
                           <button
-                            className="red"
+                            className="p-menu__item red"
                             onClick={() => {
                               close();
                               open({ type: "remove", entry: e });
@@ -574,7 +577,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
             </span>
             {!full && (
               <button
-                className="textBtn"
+                className="p-button p-button-borderless textBtn"
                 title="Copiar para os próximos meses"
                 onClick={() => open({ type: "copy" })}
               >
@@ -586,14 +589,14 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
               <div>
                 <button
                   aria-label="Página anterior"
-                  className="iconBtn"
+                  className="p-button p-button-borderless p-button-icon-only iconBtn"
                   disabled={!page}
                   onClick={() => set({ page: page - 1 })}
                 >
                   <ChevronLeft />
                 </button>
                 <button
-                  className="iconBtn"
+                  className="p-button p-button-borderless p-button-icon-only iconBtn"
                   aria-label="Próxima página"
                   disabled={(page + 1) * size >= rows.length}
                   onClick={() => set({ page: page + 1 })}
@@ -605,11 +608,13 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
           </footer>
         </>
       ) : (
-        <div className="empty">
-          <span className="seal">
+        <div className="p-empty-state p-empty-state-compact empty">
+          <span className="p-empty-state__glyph seal">
             <Inbox />
           </span>
-          <h3>{filtered ? "Nenhum resultado" : "Nenhuma despesa neste mês"}</h3>
+          <h3 className="p-empty-state__title">
+            {filtered ? "Nenhum resultado" : "Nenhuma despesa neste mês"}
+          </h3>
           {filtered ? (
             <Button onClick={() => set(initialFilter)}>Limpar filtros</Button>
           ) : (

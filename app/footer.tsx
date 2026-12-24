@@ -56,7 +56,7 @@ export function Donation() {
           <Note error="A cópia automática não funcionou. Selecione a chave abaixo e escolha Copiar." />
           <input
             readOnly
-            className="p-field"
+            className="p-field p-field-touch"
             aria-label="Chave Pix para copiar manualmente"
             value={donationKey}
             onFocus={(e) => e.currentTarget.select()}

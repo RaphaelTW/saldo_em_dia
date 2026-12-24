@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.7.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.7.0) — Controles mais fáceis de usar
+
+24 de dezembro de 2026
+
+- Toque ou arraste os interruptores para mudar o tema, ocultar valores e ajustar as preferências.
+- Os campos e as opções de data, categoria e divisão seguem o mesmo visual em todo o aplicativo.
+- Escolha entre valor fixo e variável ao repetir uma conta. Na exportação, escolha Excel, CSV ou JSON.
+
 ## [v1.6.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.6.0) — Ondas em movimento no login
 
 24 de dezembro de 2026

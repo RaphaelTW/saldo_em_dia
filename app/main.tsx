@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@codedgar/puppertino";
+import "@codedgar/puppertino/js/liquid_glass.js";
 import "@fontsource-variable/inter/index.css";
 import "./globals.css";
 import Dashboard from "./dashboard";
@@ -63,7 +64,7 @@ function Verification() {
               {copy === "done" && <Note success="Volte à tela que pediu o código e cole os seis números." />}
             </>
           ) : null}
-          <button className="textBtn" onClick={back}>
+          <button className="p-button p-button-borderless textBtn" onClick={back}>
             Voltar ao Saldo em Dia
           </button>
         </div>
