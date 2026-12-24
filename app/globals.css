@@ -3692,3 +3692,60 @@ input.p-field.p-field-touch.code {
   .legend button b { font-size: .81rem; }
   .chartOptions .p-segment > span { font-size: .76rem; }
 }
+/* Calendário móvel Puppertino — painel com vidro e cápsula de data. */
+.calendarField .dateCapsule {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  padding-inline: 8px;
+  font: inherit;
+  font-size: .94rem;
+  color: var(--accent);
+  background: var(--field);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.dateCapsule svg { flex: none; }
+.modal:has(> section > .calendarContent) {
+  width: min(414px, calc(100vw - 18px));
+}
+.modal:has(> section > .calendarContent) > section {
+  padding: 14px clamp(10px, 3vw, 22px) 18px;
+}
+.modal:has(> section > .calendarContent) .modalHead { margin-bottom: 12px; }
+.calendarContent { align-items: stretch; gap: 14px; }
+.expenseCalendar.p-calendar-touch {
+  width: 100%;
+  font-family: inherit;
+  --p-calendar-touch-accent: var(--action);
+  --p-calendar-touch-today-bg: var(--tint);
+  --p-calendar-touch-day: var(--ink);
+  --p-calendar-touch-weekday: var(--muted);
+  --p-calendar-touch-outside: var(--muted);
+  --p-calendar-touch-surface: color-mix(in srgb, var(--surface) 75%, var(--field));
+  --p-calendar-touch-fallback: var(--surface);
+}
+.expenseCalendar .p-calendar-title { text-align: left; min-height: 44px; }
+.expenseCalendar .p-calendar-title[aria-expanded="true"]::after { transform: rotate(90deg); }
+.expenseCalendar .p-calendar-day { position: relative; font-variant-numeric: tabular-nums; }
+.expenseCalendar .p-calendar-day:not(:disabled)::after {
+  content: ""; position: absolute; inset: -3px 0;
+}
+.expenseCalendar .p-calendar-day:disabled { opacity: .45; }
+.calendarJump { padding: 3px 0 14px; }
+.calendarManual { display: flex; gap: 10px; align-items: end; }
+.calendarManual .field { flex: 1; }
+.calendarManual .btn { white-space: nowrap; min-height: 44px; }
+@media (max-width: 360px) {
+  .expenseCalendar.p-calendar-touch { padding-inline: 7px; }
+  .expenseCalendar .p-calendar-weekdays { font-size: 11px; }
+  .expenseCalendar .p-calendar-title { font-size: .9rem; padding-left: 2px; }
+  .expenseCalendar .p-calendar-nav { width: 42px; }
+  .calendarManual { gap: 6px; }
+  .calendarManual .btn { padding-inline: 10px; font-size: .85rem; }
+  .calendarField .dateCapsule svg { display: none; }
+}

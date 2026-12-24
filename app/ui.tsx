@@ -119,6 +119,7 @@ export function Modal({
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         if (!busy) close();
       }}
       onClick={(e) => {
@@ -129,6 +130,7 @@ export function Modal({
         <header className="modalHead">
           <h2>{title}</h2>
           <button
+            type="button"
             className="p-button p-button-borderless p-button-icon-only iconBtn close"
             disabled={busy}
             aria-label="Fechar"

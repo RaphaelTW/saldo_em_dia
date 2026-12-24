@@ -30,7 +30,7 @@ test("O interruptor usa a caixa nativa, com nome, estado e trilho do Puppertino"
 
 test("O editor usa o teclado adequado e oferece escolhas exclusivas por recorrência", () => {
   const edit = form({ type: "edit", editPlan: true });
-  assert.match(edit, /p-field p-field-touch" type="date"/);
+  assert.match(edit, /p-button p-button-touch p-button-default dateCapsule/);
   assert.match(edit, /p-field p-field-touch" inputMode="decimal"/);
   assert.match(edit, /p-segmented p-segmented-touch/);
   assert.equal(edit.match(/type="radio" name="recorrencia"/g).length, 2);

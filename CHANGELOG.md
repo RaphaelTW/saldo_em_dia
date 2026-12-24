@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.10.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.10.0) — Calendário interativo para suas despesas
+
+24 de dezembro de 2026
+
+- Ao cadastrar ou editar uma despesa, toque na data para abrir o calendário com visual do Puppertino.
+- Navegue pelos meses, escolha mês e ano e toque no dia desejado. Também é possível digitar a data.
+- O calendário acompanha o tema do sistema e respeita os limites das despesas recorrentes.
+
 ## [v1.9.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.9.1) — Ondas visíveis através do vidro
 
 24 de dezembro de 2026

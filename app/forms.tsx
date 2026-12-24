@@ -13,6 +13,7 @@ import {
   Repeat2,
 } from "lucide-react";
 import { Select, Button, Modal, HelpText, Note, Switch, Tick } from "./ui";
+import { DateField } from "./calendar";
 import {
   changeProblems,
   type Entry,
@@ -273,23 +274,17 @@ export function Manage({
           />
         </label>
         <div className="fieldPair">
-          <label className="p-label field">
-            Data
-            <input
-              className="p-field p-field-touch"
-              type="date"
-              min={plan ? source + "-01" : "1900-01-01"}
-              max={plan ? dueDate(source, 31) : "2199-12-31"}
-              value={date}
-              required
-              onChange={(e) => {
-                const next = e.target.value;
-                setDate(next);
-                if (isDate(next) && until && (until <= next.slice(0, 7) || until > increment(next, 36)))
-                  setUntil("");
-              }}
-            />
-          </label>
+          <DateField
+            min={plan ? source + "-01" : "1900-01-01"}
+            max={plan ? dueDate(source, 31) : "2199-12-31"}
+            value={date}
+            change={(next) => {
+              setDate(next);
+              setLocal("");
+              if (isDate(next) && until && (until <= next.slice(0, 7) || until > increment(next, 36)))
+                setUntil("");
+            }}
+          />
           <label className="p-label field">
             {variable ? "Valor do mês (R$)" : "Valor total (R$)"}
             <input
