@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.10.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.10.1) — Entrada e cadastro mais estáveis
+
+24 de dezembro de 2026
+
+- As ondas do login ficaram mais suaves e usam um fundo com vidro sem desfoque pesado em tempo real.
+- No cadastro e na recuperação, o movimento é pausado para ajudar a evitar piscadas durante o preenchimento.
+- Os avisos dos requisitos da senha mantêm a mesma posição enquanto você digita.
+
 ## [v1.10.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.10.0) — Calendário interativo para suas despesas
 
 24 de dezembro de 2026

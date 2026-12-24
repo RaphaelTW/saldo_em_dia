@@ -91,10 +91,25 @@ test("A entrada oferece pausa nas ondas e mantém os campos acessíveis", async 
   const { LockScreen } = await import("../app/access.tsx");
   const form = createElement(AccessForm, { account: { state: "new" } });
   const view = renderToStaticMarkup(createElement(LockScreen, {}, form));
-  assert.equal(view.match(/class="wave /g)?.length, 5);
+  assert.equal(view.match(/class="waveArtwork"/g)?.length, 2);
+  assert.match(view, /src="\/login-waves.svg"/);
+  assert.match(view, /src="\/login-waves-frost.svg"/);
   assert.match(view, /aria-label="Pausar ondas"/);
   assert.match(view, /type="button" class="p-field-touch-clear" aria-label="Limpar e-mail"/);
   assert.match(view, /class="capsHint" role="status"/);
   assert.match(view, /type="email".*autoComplete="username"/);
   assert.match(view, /aria-busy="false"/);
+});
+
+test("O fundo de acesso usa vidro pré-desfocado e não anima antes de carregar", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const access = readFileSync(new URL("../app/access.tsx", import.meta.url), "utf8");
+  const frost = readFileSync(new URL("../public/login-waves-frost.svg", import.meta.url), "utf8");
+  assert.match(css, /\.lockScreen:not\(\[data-frost-ready="true"\]\) \.waveArtwork,/);
+  assert.match(css, /\.lockScreen:has\(\.registerForm, \.resetForm\) \.waveArtwork\s*\{\s*animation-play-state: paused/);
+  assert.match(css, /\.lockedCard\.panel\s*\{[^}]*backdrop-filter:\s*none/);
+  assert.match(access, /Promise\.all\(images\.map\(decode\)\)\.then/);
+  assert.match(frost, /feGaussianBlur/);
+  assert.doesNotMatch(frost, /<animate/);
 });

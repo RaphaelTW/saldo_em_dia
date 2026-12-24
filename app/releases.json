@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.10.1",
+    "date": "2026-12-24",
+    "title": "Entrada e cadastro mais estáveis",
+    "changes": [
+      "As ondas do login ficaram mais suaves e usam um fundo com vidro sem desfoque pesado em tempo real.",
+      "No cadastro e na recuperação, o movimento é pausado para ajudar a evitar piscadas durante o preenchimento.",
+      "Os avisos dos requisitos da senha mantêm a mesma posição enquanto você digita."
+    ]
+  },
+  {
     "version": "1.10.0",
     "date": "2026-12-24",
     "title": "Calendário interativo para suas despesas",

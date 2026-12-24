@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useMemo, useId, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useId, useRef } from "react";
 import {
   Mail,
   Bell,
@@ -686,7 +686,7 @@ export function AccessForm({
                   {test(pass) ? (
                     <Check size={14} aria-label="Atendido" />
                   ) : (
-                    <Circle size={11} aria-label="Falta" />
+                    <Circle size={14} aria-label="Falta" />
                   )}
                   {label}
                 </span>
@@ -780,59 +780,63 @@ export function LockScreen({
   theme: React.ReactNode;
 }) {
   const [paused, setPaused] = useState(false);
+  const screenRef = useRef<HTMLElement>(null);
+  const glassRef = useRef<HTMLDivElement>(null);
+  // As duas imagens são estáticas. Calculamos apenas o recorte do vidro quando
+  // o formulário muda de tamanho; não há leitura de layout a cada quadro.
+  useLayoutEffect(() => {
+    const screen = screenRef.current, card = glassRef.current;
+    if (!screen || !card) return;
+    let mounted = true;
+    const sync = () => {
+      const body = screen.getBoundingClientRect(), box = card.getBoundingClientRect();
+      if (!body.width || !body.height) return;
+      screen.style.setProperty("--frost-left", Math.max(0, box.left - body.left) + "px");
+      screen.style.setProperty("--frost-right", Math.max(0, body.right - box.right) + "px");
+      screen.style.setProperty("--frost-top", Math.max(0, box.top - body.top) + "px");
+      screen.style.setProperty("--frost-bottom", Math.max(0, body.bottom - box.bottom) + "px");
+    };
+    sync();
+    // Só troque o recorte depois de ambas as imagens estarem prontas.
+    // Isso evita um quadro vazio no vidro durante o primeiro carregamento.
+    const images = [...screen.querySelectorAll<HTMLImageElement>(".waveArtwork")];
+    const decode = (img: HTMLImageElement) =>
+      typeof img.decode === "function" ? img.decode() : new Promise<void>((resolve, reject) => {
+        if (img.complete) {
+          if (img.naturalWidth) resolve();
+          else reject();
+        } else {
+          img.addEventListener("load", () => resolve(), { once: true });
+          img.addEventListener("error", () => reject(), { once: true });
+        }
+      });
+    Promise.all(images.map(decode)).then(() => {
+      if (!mounted) return;
+      sync();
+      screen.dataset.frostReady = "true";
+    }).catch(() => { /* Mantém o fundo estático sem recorte se uma imagem falhar. */ });
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    observer?.observe(screen);
+    observer?.observe(card);
+    screen.querySelectorAll(":scope > header, :scope > footer").forEach((el) => observer?.observe(el));
+    window.addEventListener("resize", sync);
+    return () => {
+      mounted = false;
+      observer?.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, []);
   const motionLabel = paused ? "Animar ondas" : "Pausar ondas";
   return (
-    <main className="lockScreen" data-paused={paused}>
-      <svg className="silk" viewBox="0 115 1440 495" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="violet" x1="0" y1="0.4" x2="0.9" y2="0.75">
-            <stop stopColor="#9265ff" />
-            <stop offset=".38" stopColor="#c4a5ff" />
-            <stop offset=".68" stopColor="#9473ff" />
-            <stop offset="1" stopColor="#ac91ff" />
-          </linearGradient>
-          <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
-            <stop stopColor="white" stopOpacity=".85" />
-            <stop offset=".8" stopColor="#a382f4" stopOpacity=".05" />
-          </linearGradient>
-        </defs>
-        <path
-          className="wave waveBack"
-          d="M-40 160C205 35 562 586 905 329S1200 25 1520 35V640H-40Z"
-          fill="url(#violet)"
-          opacity=".28"
-        />
-        <path
-          className="wave waveLight"
-          d="M-100 110 C362 143 362 550 857 380S1260 140 1540 175 V700H-100Z"
-          fill="url(#shine)"
-          opacity=".66"
-        />
-        <path
-          className="wave waveMiddle"
-          d="M-100 258 C240 55 395 503 801 385S1090 95 1580 226V700H-100Z"
-          fill="url(#violet)"
-          opacity=".32"
-        />
-        <g className="wave waveThreads">
-          {Array.from({ length: 31 }, (_, i) => (
-            <path
-              key={i}
-              d={`M-110 ${144 + i * 6} C260 ${52 + i * 4} 412 ${560 + i} 790 ${410 - i * 2} S1170 ${68 - i * 3} 1550 ${99 + i * 8}`}
-              fill="none"
-              stroke="#fff"
-              strokeOpacity={0.37 - i * 0.008}
-              strokeWidth="1.2"
-            />
-          ))}
-        </g>
-        <path
-          className="wave waveFront"
-          d="M-30 283C280 205 493 640 943 417S1193 226 1510 245 V700H-30Z"
-          fill="url(#shine)"
-          opacity=".52"
-        />
-      </svg>
+    <main className="lockScreen" ref={screenRef} data-paused={paused}>
+      <div className="silk" aria-hidden="true">
+        <div className="silkLayer silkClear">
+          <img className="waveArtwork" src="/login-waves.svg" alt="" draggable={false} />
+        </div>
+        <div className="silkLayer silkFrost">
+          <img className="waveArtwork" src="/login-waves-frost.svg" alt="" draggable={false} />
+        </div>
+      </div>
       <header>
         <div className="brandVersion">
           <Brand />
@@ -851,7 +855,7 @@ export function LockScreen({
           {theme}
         </div>
       </header>
-      <div className="lockedCard panel">
+      <div className="lockedCard panel" ref={glassRef}>
         <span className="seal" aria-hidden="true">
           <LockKeyhole />
           <Mail />
