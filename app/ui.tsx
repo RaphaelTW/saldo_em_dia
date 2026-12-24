@@ -239,7 +239,7 @@ export function Switch({ on, change, label }: { on: boolean; change: () => void;
     if (row) window.PuppertinoLiquidGlass?.enhance(row);
   }, []);
   return (
-    <label ref={ref} className="p-switch p-switch-touch" data-p-lens="clear">
+    <label ref={ref} className="p-switch p-switch-touch p-sys-purple" data-p-lens="clear">
       <input
         type="checkbox"
         aria-label={label}

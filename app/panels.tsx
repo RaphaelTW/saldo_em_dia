@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   ArrowDownUp,
   ArrowDown,
@@ -173,9 +173,16 @@ export function Summary({
             <small>{count(num)}</small>
             <strong>{missing ? "—" : pct + "%"}</strong>
           </div>
-          <div className="track">
-            <div style={{ width: (missing ? 0 : pct) + "%" }} />
-          </div>
+          {missing ? (
+            <div className="track" aria-hidden="true" />
+          ) : (
+            <progress
+              className="p-progress p-progress-touch"
+              aria-label={label + " em relação ao total do mês"}
+              max={100}
+              value={pct}
+            />
+          )}
           <button
             type="button"
             className="metricLink"
@@ -200,13 +207,39 @@ export function Summary({
     </section>
   );
 }
-export function Donut({ items, show, go }: { items: Entry[]; show: Show; go: (c: Category) => void }) {
-  const groups = breakdown(items),
-    total = sum(items),
+const chartViews = [
+  ["", "Todas"],
+  ["paid", "Pagas"],
+  ["pending", "Pendentes"],
+] as const;
+type ChartStatus = (typeof chartViews)[number][0];
+
+export function categorySummary(items: Entry[], status: ChartStatus) {
+  const visible = status ? items.filter((item) => item.paid === (status === "paid")) : items;
+  return { groups: breakdown(visible), ...stats(visible) };
+}
+
+export function Donut({
+  items,
+  show,
+  go,
+}: {
+  items: Entry[];
+  show: Show;
+  go: (c: Category, status: ChartStatus) => void;
+}) {
+  const groupName = useId();
+  const [status, setStatus] = useState<ChartStatus>(""),
+    [hover, focus] = useState<Category | null>(null);
+  const { groups, total, missing, len } = categorySummary(items, status),
     priced = groups.filter((g) => g.total > 0),
-    partial = items.some((e) => e.cents === null);
-  const [hover, focus] = useState<Category | null>(null),
+    partial = missing > 0,
     sel = groups.find((x) => x.category === hover);
+  const count = sel ? sel.len : len;
+  const subtitle =
+    sel && total && !partial
+      ? Math.round((100 * sel.total) / total) + "% do total"
+      : count + (count === 1 ? " despesa" : " despesas");
   let offset = 0;
   return (
     <article className="panel donut">
@@ -214,8 +247,29 @@ export function Donut({ items, show, go }: { items: Entry[]; show: Show; go: (c:
         <h2>Por categoria</h2>
         <ChartPie size={20} />
       </header>
+      <div
+        className="p-segmented p-segmented-touch p-segmented-touch-large chartOptions"
+        role="group"
+        aria-label="Despesas no gráfico"
+      >
+        {chartViews.map(([value, title]) => (
+          <label key={value} className="p-segment">
+            <input
+              type="radio"
+              name={groupName}
+              checked={status === value}
+              value={value}
+              onChange={() => {
+                focus(null);
+                setStatus(value);
+              }}
+            />
+            <span>{title}</span>
+          </label>
+        ))}
+      </div>
       <div className="chart">
-        <svg viewBox="0 0 200 200" aria-label="Distribuição por categoria" role="img">
+        <svg key={status} viewBox="0 0 200 200" aria-label="Distribuição por categoria" role="img">
           {total === 0 && (
             <circle cx={100} cy={100} r={84} fill="none" stroke="var(--line)" strokeWidth={23} />
           )}
@@ -234,7 +288,7 @@ export function Donut({ items, show, go }: { items: Entry[]; show: Show; go: (c:
                 key={g.category}
                 onMouseEnter={() => focus(g.category)}
                 onMouseLeave={() => focus(null)}
-                onClick={() => go(g.category)}
+                onClick={() => go(g.category, status)}
                 stroke={hues[g.category]}
                 strokeWidth={sel?.category === g.category ? 26 : 22}
                 strokeOpacity={sel && sel.category !== g.category ? 0.52 : 1}
@@ -245,13 +299,24 @@ export function Donut({ items, show, go }: { items: Entry[]; show: Show; go: (c:
             );
           })}
         </svg>
-        <div>
-          <span>{sel ? sel.category : partial ? "Informado" : "Total"}</span>
+        <div role="status" aria-atomic="true">
+          <span>
+            {sel
+              ? sel.category
+              : partial
+                ? "Informado"
+                : status === "paid"
+                  ? "Pago"
+                  : status === "pending"
+                    ? "Pendente"
+                    : "Total"}
+          </span>
           <strong>
             {(sel ? sel.missing === sel.len : partial && !total)
               ? "A preencher"
               : show(sel ? sel.total : total)}
           </strong>
+          <small>{subtitle}</small>
         </div>
       </div>
       <div className="legend">
@@ -259,21 +324,28 @@ export function Donut({ items, show, go }: { items: Entry[]; show: Show; go: (c:
           <p>
             {partial
               ? "Informe os valores para ver a distribuição do mês."
-              : "Adicione uma despesa para ver a distribuição do mês."}
+              : !items.length
+                ? "Adicione uma despesa para ver a distribuição do mês."
+                : status === "paid"
+                  ? "Nenhuma despesa paga neste mês."
+                  : "Tudo em dia! Não há despesas pendentes neste mês."}
           </p>
         )}
         {groups.map((g) => (
           <button
+            type="button"
             key={g.category}
+            data-highlighted={sel?.category === g.category}
             onFocus={() => focus(g.category)}
             onBlur={() => focus(null)}
             onMouseEnter={() => focus(g.category)}
             onMouseLeave={() => focus(null)}
-            onClick={() => go(g.category)}
+            onClick={() => go(g.category, status)}
           >
             <i style={{ background: hues[g.category] }} />
             <span>{g.category}</span>
             <b>{g.missing === g.len ? "A preencher" : show(g.total)}</b>
+            <ChevronRight size={15} aria-hidden="true" />
           </button>
         ))}
       </div>

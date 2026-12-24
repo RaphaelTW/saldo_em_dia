@@ -458,9 +458,14 @@ strong {
   flex: 1;
   white-space: nowrap;
 }
-.p-switch.p-switch-touch {
+/* A cor da marca é aplicada ao trilho e à lente nativa do Puppertino. */
+.app .p-switch.p-switch-touch {
   flex: none;
-  touch-action: pan-y;
+  --p-color-current: var(--action);
+  --p-control-accent: var(--action);
+  --p-switch-touch-off: color-mix(in srgb, var(--muted) 30%, transparent);
+  background: transparent;
+  touch-action: none;
 }
 .sidebar .modeRow {
   padding-inline: 10px 6px;
@@ -476,7 +481,10 @@ strong {
   color: var(--ink);
   font-family: inherit;
   border-radius: 18px;
+  /* Permite que a lente de 60 × 40 px ultrapasse o trilho enquanto é arrastada. */
+  overflow: visible;
 }
+.preferences .p-list-row:has(.p-switch[data-p-lift]) { z-index: 1; }
 .preferences .lineRow .p-list-title {
   font-size: .94rem;
   white-space: normal;
@@ -984,6 +992,30 @@ tbody tr:hover {
 .donut > header {
   padding: 21px 0 17px;
 }
+.donut .chartOptions {
+  grid-column: 1/-1;
+  width: min(100%, 360px);
+  justify-self: center;
+  margin: 0 auto 16px;
+  display: grid;
+  font-family: inherit;
+  --p-seg-touch-h: 44px;
+}
+.chartOptions .p-segment > span {
+  padding-inline: 2px;
+  color: var(--sub);
+  font-size: .81rem;
+}
+.chartOptions .p-segment > input:checked + span { color: var(--accent); }
+.metric .p-progress-touch {
+  display: block;
+  --p-progress-touch-track: var(--field);
+  --p-progress-touch-fill: var(--bar);
+}
+.metric .p-progress-touch::-webkit-progress-value { transition: width .38s ease; }
+.chart small { color: var(--sub); font-size: .76rem; }
+.chart > div { max-width: 69%; }
+.legend svg { color: var(--muted); flex: none; }
 .donut > header svg {
   color: var(--muted);
 }
@@ -1005,6 +1037,8 @@ tbody tr:hover {
 .chart circle {
   cursor: pointer;
   transition:
+    stroke-dasharray .38s,
+    stroke-dashoffset .38s,
     stroke-width 0.15s,
     stroke-opacity 0.2s;
 }
@@ -1038,10 +1072,11 @@ tbody tr:hover {
 .legend button:first-child {
   border: 0;
 }
-.legend button:hover span {
+.legend button[data-highlighted="true"] :is(span, svg) {
   color: var(--accent);
 }
 .legend button i {
+  flex: none;
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -1658,11 +1693,18 @@ input.p-field.p-field-touch.code {
   box-shadow:
     0 20px 65px #412c7917,
     0 5px 12px #42217608;
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  backdrop-filter: blur(26px) saturate(140%);
+  /* Fundo sólido se o navegador não oferecer desfoque de fundo. */
+  background: var(--surface);
+  --login-glass: color-mix(in srgb, var(--surface) 60%, transparent);
+  -webkit-backdrop-filter: blur(17px) saturate(115%);
+  backdrop-filter: blur(17px) saturate(115%);
 }
 .dark .lockedCard.panel {
+  --login-glass: color-mix(in srgb, var(--surface) 66%, transparent);
   border-color: var(--stroke);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lockedCard.panel { background: var(--login-glass); }
 }
 .lockedCard > .seal {
   display: grid;
@@ -3608,6 +3650,7 @@ input.p-field.p-field-touch.code {
 @media (prefers-reduced-transparency: reduce) {
   .lockedCard.panel, .app .cookieBar {
     background: var(--surface);
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 }
@@ -3626,4 +3669,26 @@ input.p-field.p-field-touch.code {
     position: absolute;
     inset: min(0px, calc(50% - 22px)) 0;
   }
+}
+
+/* As mudanças de período e de situação preservam os valores reais durante a transição. */
+@media (prefers-reduced-motion: no-preference) {
+  .metric.total .waves { transform-origin: 50% 100%; transition: transform .58s ease; }
+  .metric.total:is(:hover, :focus-within) .waves { transform: scale(1.1, 1.18); }
+  .metric > b, .chart > svg { animation: showTotals .35s ease-out; }
+  .legend button :is(i, svg) { transition: transform .18s ease; }
+  .legend button[data-highlighted="true"] svg { transform: translateX(2px); }
+  .legend button[data-highlighted="true"] i { transform: scale(1.3); }
+  @keyframes showTotals {
+    from { opacity: .55; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+@media (max-width: 960px) {
+  .legend button { min-height: 44px; }
+}
+@media (max-width: 360px) {
+  .legend button { gap: 5px; font-size: .81rem; }
+  .legend button b { font-size: .81rem; }
+  .chartOptions .p-segment > span { font-size: .76rem; }
 }

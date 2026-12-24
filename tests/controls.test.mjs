@@ -15,9 +15,10 @@ test("O interruptor usa a caixa nativa, com nome, estado e trilho do Puppertino"
     const markup = html(Switch, { label: "Modo escuro", on, change() {} });
     assert.match(
       markup,
-      /^<label class="p-switch p-switch-touch"[^>]*><input type="checkbox" aria-label="Modo escuro"[^>]*\/><span><\/span><\/label>$/,
+      /^<label class="p-switch p-switch-touch p-sys-purple"[^>]*><input type="checkbox" aria-label="Modo escuro"[^>]*\/><span><\/span><\/label>$/,
     );
     assert.equal(markup.includes("checked="), on);
+    assert.ok(markup.includes('data-p-lens="clear"'));
   }
   const disabled = html(Tick, { label: "Já está paga", disabled: true, checked: false });
   assert.match(

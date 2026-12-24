@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.9.0",
+    "date": "2026-12-24",
+    "title": "Vidro fosco e interações mais fluidas",
+    "changes": [
+      "O cartão da tela de entrada ficou mais translúcido: as ondas passam atrás dele em movimento.",
+      "Nos Ajustes, os interruptores têm uma lente de vidro que cresce durante o toque ou o arraste, nos tons roxo e lilás do sistema.",
+      "No Início, alterne entre Todas, Pagas e Pendentes no gráfico. Toque em uma categoria para abrir as despesas com o mesmo filtro."
+    ]
+  },
+  {
     "version": "1.8.0",
     "date": "2026-12-24",
     "title": "Navegação que continua de onde você parou",

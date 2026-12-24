@@ -108,9 +108,9 @@ export default function Dashboard() {
     filter(initialFilter);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
-  function go(c: Category) {
+  function go(c: Category, status = "") {
     navigate(1);
-    filter({ ...initialFilter, category: c });
+    filter({ ...initialFilter, category: c, status });
   }
   function changeFilter(p: Partial<FilterState>) {
     filter((old) => ({ ...old, page: 0, ...p }));
@@ -456,6 +456,7 @@ export default function Dashboard() {
               {view === 0 && (
                 <>
                   <Summary
+                    key={month}
                     items={current}
                     show={show}
                     hidden={hidden}
@@ -467,7 +468,7 @@ export default function Dashboard() {
                   />
                   <div className="columns">
                     {table}
-                    <Donut items={current} show={show} go={go} />
+                    <Donut key={month} items={current} show={show} go={go} />
                   </div>
                 </>
               )}
@@ -644,8 +645,9 @@ export default function Dashboard() {
             <h3>Consultar e exportar</h3>
             <p>
               Toque nos cartões do resumo para ver todas as despesas do mês, só as pagas ou só as pendentes.
-              Toque no mês para mudar de período ou adicionar outro. Toque em uma categoria para ver suas
-              despesas. Em “Exportar”, escolha o período e o formato do arquivo.
+              Toque no mês para mudar de período ou adicionar outro. No gráfico, escolha Todas, Pagas ou
+              Pendentes. Toque em uma categoria para abrir as despesas com esse filtro. Em “Exportar”, escolha
+              o período e o formato do arquivo.
             </p>
             <HelpText />
             <button className="p-button p-button-borderless textBtn" onClick={() => showDetails(true)}>

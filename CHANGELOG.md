@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.9.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.9.0) — Vidro fosco e interações mais fluidas
+
+24 de dezembro de 2026
+
+- O cartão da tela de entrada ficou mais translúcido: as ondas passam atrás dele em movimento.
+- Nos Ajustes, os interruptores têm uma lente de vidro que cresce durante o toque ou o arraste, nos tons roxo e lilás do sistema.
+- No Início, alterne entre Todas, Pagas e Pendentes no gráfico. Toque em uma categoria para abrir as despesas com o mesmo filtro.
+
 ## [v1.8.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.8.0) — Navegação que continua de onde você parou
 
 24 de dezembro de 2026
