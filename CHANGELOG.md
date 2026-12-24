@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v1.9.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.9.1) — Ondas visíveis através do vidro
+
+24 de dezembro de 2026
+
+- O fundo animado ocupa mais espaço atrás do formulário de entrada.
+- O cartão ficou mais transparente, com desfoque suave nos temas claro e escuro.
+
 ## [v1.9.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.9.0) — Vidro fosco e interações mais fluidas
 
 24 de dezembro de 2026

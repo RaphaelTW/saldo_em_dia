@@ -783,7 +783,7 @@ export function LockScreen({
   const motionLabel = paused ? "Animar ondas" : "Pausar ondas";
   return (
     <main className="lockScreen" data-paused={paused}>
-      <svg className="silk" viewBox="0 0 1440 610" preserveAspectRatio="none" aria-hidden="true">
+      <svg className="silk" viewBox="0 115 1440 495" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="violet" x1="0" y1="0.4" x2="0.9" y2="0.75">
             <stop stopColor="#9265ff" />

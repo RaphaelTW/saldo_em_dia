@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.9.1",
+    "date": "2026-12-24",
+    "title": "Ondas visíveis através do vidro",
+    "changes": [
+      "O fundo animado ocupa mais espaço atrás do formulário de entrada.",
+      "O cartão ficou mais transparente, com desfoque suave nos temas claro e escuro."
+    ]
+  },
+  {
     "version": "1.9.0",
     "date": "2026-12-24",
     "title": "Vidro fosco e interações mais fluidas",

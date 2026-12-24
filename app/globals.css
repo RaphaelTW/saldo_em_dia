@@ -1590,7 +1590,7 @@ input.p-field.p-field-touch.code {
   z-index: -1;
   inset: auto 0 0;
   width: 100%;
-  height: min(100%, clamp(460px, 76vh, 875px));
+  height: 100%;
 }
 /* Cada faixa tem seu próprio ritmo. Pausar mantém o desenho no lugar. */
 @media (prefers-reduced-motion: no-preference) {
@@ -1645,7 +1645,7 @@ input.p-field.p-field-touch.code {
 .emailField input[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--red); }
 .lockedCard .p-spinner-touch { --p-spinner-color: currentColor; }
 .dark .lockScreen .silk {
-  opacity: 0.5;
+  opacity: 0.72;
 }
 .lockScreen > header,
 .lockScreen > footer {
@@ -1689,19 +1689,19 @@ input.p-field.p-field-touch.code {
   min-width: 0;
   place-self: center;
   border-radius: 29px;
-  border: 1px solid color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid color-mix(in srgb, white 58%, transparent);
   box-shadow:
     0 20px 65px #412c7917,
     0 5px 12px #42217608;
   /* Fundo sólido se o navegador não oferecer desfoque de fundo. */
   background: var(--surface);
-  --login-glass: color-mix(in srgb, var(--surface) 60%, transparent);
-  -webkit-backdrop-filter: blur(17px) saturate(115%);
-  backdrop-filter: blur(17px) saturate(115%);
+  --login-glass: color-mix(in srgb, var(--surface) 30%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(125%);
+  backdrop-filter: blur(8px) saturate(125%);
 }
 .dark .lockedCard.panel {
-  --login-glass: color-mix(in srgb, var(--surface) 66%, transparent);
-  border-color: var(--stroke);
+  --login-glass: color-mix(in srgb, var(--surface) 40%, transparent);
+  border-color: color-mix(in srgb, #c4a5ff 27%, transparent);
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .lockedCard.panel { background: var(--login-glass); }
