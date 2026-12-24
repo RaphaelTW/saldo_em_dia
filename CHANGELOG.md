@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.6.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.6.0) — Ondas em movimento no login
+
+24 de dezembro de 2026
+
+- O fundo da tela de entrada ganhou ondas suaves. Use o botão ao lado do tema para pausar ou retomar o movimento.
+- Ao preencher o e-mail, você pode limpar o campo com um toque. A tela também avisa se o endereço parece incompleto ou se o Caps Lock está ativo.
+- O formulário aproveita melhor o espaço em telas baixas e respeita a opção de reduzir movimentos do aparelho.
+
 ## [v1.5.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.5.0) — Do resumo direto às despesas
 
 23 de dezembro de 2026

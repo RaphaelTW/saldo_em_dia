@@ -1,10 +1,12 @@
 "use client";
-import { useState, useEffect, useMemo, useId } from "react";
+import { useState, useEffect, useMemo, useId, useRef } from "react";
 import {
   Mail,
   Bell,
   LockKeyhole,
   PlayCircle,
+  Play,
+  Pause,
   Eye,
   EyeOff,
   ShieldCheck,
@@ -91,13 +93,25 @@ function Password({
 }) {
   const inputId = useId();
   const [visible, setVisible] = useState(false);
+  const [caps, setCaps] = useState(false);
+  function checkCaps(event: React.KeyboardEvent<HTMLInputElement>) {
+    setCaps(event.getModifierState("CapsLock"));
+  }
   return (
     <div className="field passwordField">
-      <label htmlFor={inputId}>{confirm ? "Confirme a senha" : fresh ? "Nova senha" : "Senha"}</label>
+      <label className="p-label" htmlFor={inputId}>
+        {confirm ? "Confirme a senha" : fresh ? "Nova senha" : "Senha"}
+        <small className="capsHint" role="status">
+          {caps && "Caps Lock ativo"}
+        </small>
+      </label>
       <span className="pw">
         <input
           id={inputId}
           className="p-field p-field-touch"
+          onKeyDown={checkCaps}
+          onKeyUp={checkCaps}
+          onBlur={() => setCaps(false)}
           name={confirm ? "confirmPassword" : "password"}
           type={visible ? "text" : "password"}
           placeholder={confirm ? "Repita a senha" : fresh ? "Pelo menos 12 caracteres" : "Digite sua senha"}
@@ -150,25 +164,56 @@ function CodeField({ code, set }: { code: string; set: (v: string) => void }) {
   );
 }
 function EmailField({ value, set }: { value: string; set: (s: string) => void }) {
+  const field = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const [touched, setTouched] = useState(false);
+  const valid = !!emailAddress(value);
+  const incomplete = touched && !!value && !valid;
   return (
-    <label className="field">
-      E-mail
-      <input
-        type="email"
-        required
-        className="p-field p-field-touch"
-        name="email"
-        maxLength={254}
-        autoComplete="username"
-        inputMode="email"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        placeholder="voce@exemplo.com"
-        value={value}
-        onChange={(e) => set(e.target.value)}
-      />
-    </label>
+    <div className="field emailField">
+      <label className="p-label" htmlFor={id}>
+        E-mail
+        <span className="emailHint" role="status" id={id + "-hint"}>
+          {incomplete ? "Confira o endereço" : valid ? <Check size={16} aria-label="Formato válido" /> : null}
+        </span>
+      </label>
+      <span className="p-field-touch-row">
+        <input
+          id={id}
+          ref={field}
+          type="email"
+          required
+          className="p-field p-field-touch"
+          name="email"
+          maxLength={254}
+          autoComplete="username"
+          inputMode="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="voce@exemplo.com"
+          value={value}
+          aria-invalid={incomplete || undefined}
+          aria-describedby={incomplete ? id + "-hint" : undefined}
+          onBlur={() => setTouched(true)}
+          onChange={(e) => {
+            setTouched(false);
+            set(e.target.value);
+          }}
+        />
+        <button
+          type="button"
+          className="p-field-touch-clear"
+          aria-label="Limpar e-mail"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            set("");
+            setTouched(false);
+            field.current?.focus();
+          }}
+        />
+      </span>
+    </div>
   );
 }
 function useCountdown(until = 0) {
@@ -334,6 +379,10 @@ export function AccessForm({
     setCheckPassword(false);
     modeSet(m);
   }
+  function changeEmail(value: string) {
+    setEmail(value);
+    setError("");
+  }
   function hasEmail() {
     if (emailAddress(email)) return true;
     setError(emailProblem);
@@ -498,7 +547,7 @@ export function AccessForm({
       >
         <h1>Recuperar senha</h1>
         <p>Digite o e-mail que você usou para criar a conta.</p>
-        <EmailField value={email} set={setEmail} />
+        <EmailField value={email} set={changeEmail} />
         <Note error={error} />
         <Button kind="primary" type="submit" disabled={busy}>
           <Mail />
@@ -543,9 +592,10 @@ export function AccessForm({
         noValidate
         onChange={() => setError("")}
         onSubmit={submit}
+        aria-busy={busy}
       >
         {create ? (
-          <EmailField value={email} set={setEmail} />
+          <EmailField value={email} set={changeEmail} />
         ) : reset ? (
           <>
             <h2>Redefinir senha</h2>
@@ -598,7 +648,7 @@ export function AccessForm({
                 ? "Entre para acompanhar suas despesas."
                 : "Use sua senha atual. Depois, confirme o e-mail em Ajustes."}
             </p>
-            {(account.emailVerified || firstVisit) && <EmailField value={email} set={setEmail} />}
+            {(account.emailVerified || firstVisit) && <EmailField value={email} set={changeEmail} />}
           </>
         )}
         <Password
@@ -639,8 +689,11 @@ export function AccessForm({
         )}
         <Note error={error || (checkPassword && fresh ? passwordProblem(pass) : "")} />
         <Button type="submit" disabled={busy} kind="primary">
+          {busy && <span className="p-spinner p-spinner-touch p-spinner-touch-small" aria-hidden="true" />}
           {busy
-            ? "Aguarde…"
+            ? fresh
+              ? "Aguarde…"
+              : "Entrando…"
             : create
               ? "Criar conta"
               : reset
@@ -695,8 +748,10 @@ export function LockScreen({
   privacy: () => void;
   theme: React.ReactNode;
 }) {
+  const [paused, setPaused] = useState(false);
+  const motionLabel = paused ? "Animar ondas" : "Pausar ondas";
   return (
-    <main className="lockScreen">
+    <main className="lockScreen" data-paused={paused}>
       <svg className="silk" viewBox="0 0 1440 610" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="violet" x1="0" y1="0.4" x2="0.9" y2="0.75">
@@ -711,31 +766,37 @@ export function LockScreen({
           </linearGradient>
         </defs>
         <path
+          className="wave waveBack"
           d="M-40 160C205 35 562 586 905 329S1200 25 1520 35V640H-40Z"
           fill="url(#violet)"
           opacity=".28"
         />
         <path
+          className="wave waveLight"
           d="M-100 110 C362 143 362 550 857 380S1260 140 1540 175 V700H-100Z"
           fill="url(#shine)"
           opacity=".66"
         />
         <path
+          className="wave waveMiddle"
           d="M-100 258 C240 55 395 503 801 385S1090 95 1580 226V700H-100Z"
           fill="url(#violet)"
           opacity=".32"
         />
-        {Array.from({ length: 31 }, (_, i) => (
-          <path
-            key={i}
-            d={`M-110 ${144 + i * 6} C260 ${52 + i * 4} 412 ${560 + i} 790 ${410 - i * 2} S1170 ${68 - i * 3} 1550 ${99 + i * 8}`}
-            fill="none"
-            stroke="#fff"
-            strokeOpacity={0.37 - i * 0.008}
-            strokeWidth="1.2"
-          />
-        ))}
+        <g className="wave waveThreads">
+          {Array.from({ length: 31 }, (_, i) => (
+            <path
+              key={i}
+              d={`M-110 ${144 + i * 6} C260 ${52 + i * 4} 412 ${560 + i} 790 ${410 - i * 2} S1170 ${68 - i * 3} 1550 ${99 + i * 8}`}
+              fill="none"
+              stroke="#fff"
+              strokeOpacity={0.37 - i * 0.008}
+              strokeWidth="1.2"
+            />
+          ))}
+        </g>
         <path
+          className="wave waveFront"
           d="M-30 283C280 205 493 640 943 417S1193 226 1510 245 V700H-30Z"
           fill="url(#shine)"
           opacity=".52"
@@ -746,11 +807,23 @@ export function LockScreen({
           <Brand />
           <VersionLink />
         </div>
-        {theme}
+        <div className="p-nav-bar__group accessTools">
+          <button
+            type="button"
+            className="p-nav-bar__button iconBtn motionControl"
+            title={motionLabel}
+            aria-label={motionLabel}
+            onClick={() => setPaused(!paused)}
+          >
+            {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+          </button>
+          {theme}
+        </div>
       </header>
       <div className="lockedCard panel">
-        <span className="seal">
+        <span className="seal" aria-hidden="true">
           <LockKeyhole />
+          <Mail />
         </span>
         {children}
       </div>

@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-24",
+    "title": "Ondas em movimento no login",
+    "changes": [
+      "O fundo da tela de entrada ganhou ondas suaves. Use o botão ao lado do tema para pausar ou retomar o movimento.",
+      "Ao preencher o e-mail, você pode limpar o campo com um toque. A tela também avisa se o endereço parece incompleto ou se o Caps Lock está ativo.",
+      "O formulário aproveita melhor o espaço em telas baixas e respeita a opção de reduzir movimentos do aparelho."
+    ]
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12-23",
     "title": "Do resumo direto às despesas",

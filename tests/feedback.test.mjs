@@ -86,3 +86,15 @@ test("O login mantém a recuperação junto à senha, o cadastro e a demonstraç
   assert.match(html, /Ver demonstração/);
   assert.ok(html.includes('autoComplete="current-password"'));
 });
+
+test("A entrada oferece pausa nas ondas e mantém os campos acessíveis", async () => {
+  const { LockScreen } = await import("../app/access.tsx");
+  const form = createElement(AccessForm, { account: { state: "new" } });
+  const view = renderToStaticMarkup(createElement(LockScreen, {}, form));
+  assert.equal(view.match(/class="wave /g)?.length, 5);
+  assert.match(view, /aria-label="Pausar ondas"/);
+  assert.match(view, /type="button" class="p-field-touch-clear" aria-label="Limpar e-mail"/);
+  assert.match(view, /class="capsHint" role="status"/);
+  assert.match(view, /type="email".*autoComplete="username"/);
+  assert.match(view, /aria-busy="false"/);
+});
