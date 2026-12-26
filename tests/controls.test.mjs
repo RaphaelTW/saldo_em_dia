@@ -39,9 +39,9 @@ test("O editor usa o teclado adequado e oferece escolhas exclusivas por recorrê
   assert.match(form({ type: "copy" }), /type="number" inputMode="numeric"/);
 });
 
-test("A exportação apresenta três formatos e começa com Excel selecionado", () => {
+test("A exportação apresenta quatro formatos e começa com Excel selecionado", () => {
   const view = form({ type: "export" });
-  assert.equal(view.match(/class="p-radio"/g).length, 3);
+  assert.equal(view.match(/class="p-radio"/g).length, 4);
   assert.equal(view.match(/name="formato"[^>]*checked=""/g).length, 1);
   assert.match(view, /name="formato"[^>]*value="xlsx"/);
 });

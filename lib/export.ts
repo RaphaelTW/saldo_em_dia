@@ -135,16 +135,16 @@ export function jsonData(items: Entry[], months: string[]) {
     2,
   );
 }
-export function download(items: Entry[], kind: string, suffix: string, months: string[]) {
+export async function download(items: Entry[], kind: string, suffix: string, months: string[]) {
   const data =
-    kind === "xlsx" ? new Uint8Array(xlsx(items)) : kind === "csv" ? csv(items) : jsonData(items, months);
+    kind === "xlsx" ? new Uint8Array(xlsx(items)) : kind === "csv" ? csv(items) : kind === "pdf" ? new Uint8Array(await (await import("./pdf-export")).editablePDF(items)) : jsonData(items, months);
   const blob = new Blob([data], {
     type:
       kind === "xlsx"
         ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         : kind === "csv"
           ? "text/csv;charset=utf-8"
-          : "application/json",
+          : kind === "pdf" ? "application/pdf" : "application/json",
   });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

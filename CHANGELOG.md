@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.14.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.14.0) — Exportação de despesas em PDF editável
+
+26 de dezembro de 2026
+
+- Agora é possível baixar despesas em PDF com campos preenchíveis.
+- O relatório mantém o cabeçalho roxo, texto branco e linhas alternadas em cinza e branco, com páginas numeradas.
+- Edite e salve a cópia em um leitor de PDF compatível; as alterações não modificam os dados do sistema.
+
 ## [v1.13.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.13.0) — Planilha de despesas mais organizada
 
 26 de dezembro de 2026

@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.14.0",
+    "date": "2026-12-26",
+    "title": "Exportação de despesas em PDF editável",
+    "changes": [
+      "Agora é possível baixar despesas em PDF com campos preenchíveis.",
+      "O relatório mantém o cabeçalho roxo, texto branco e linhas alternadas em cinza e branco, com páginas numeradas.",
+      "Edite e salve a cópia em um leitor de PDF compatível; as alterações não modificam os dados do sistema."
+    ]
+  },
+  {
     "version": "1.13.0",
     "date": "2026-12-26",
     "title": "Planilha de despesas mais organizada",

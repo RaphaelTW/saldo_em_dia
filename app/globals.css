@@ -1381,6 +1381,7 @@ input.p-field.p-field-touch,
   gap: 9px;
   grid-template-columns: repeat(3, 1fr);
 }
+.formats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .formats .p-radio {
   display: flex;
   align-items: center;

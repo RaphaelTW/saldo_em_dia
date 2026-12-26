@@ -126,6 +126,8 @@ export function Manage({
     ),
     [format, setFormat] = useState("xlsx"),
     [local, setLocal] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const working = busy || exporting;
   const cents = parseMoney(amount),
     parts = dividing ? +split : 1,
     source = entry?.date.slice(0, 7) || month;
@@ -134,11 +136,11 @@ export function Manage({
       <>
         <Note error={local || error} />
         <div className="actions">
-          <Button disabled={busy} onClick={close}>
+          <Button disabled={working} onClick={close}>
             Cancelar
           </Button>
-          <Button type="submit" kind={danger ? "danger" : "primary"} disabled={busy}>
-            {busy ? "Aguarde…" : title}
+          <Button type="submit" kind={danger ? "danger" : "primary"} disabled={working}>
+            {exporting ? "Preparando…" : busy ? "Aguarde…" : title}
           </Button>
         </div>
       </>
@@ -146,14 +148,14 @@ export function Manage({
   }
   function form(title: string, action: () => void, children: React.ReactNode) {
     return (
-      <Modal title={title} close={close} busy={busy}>
+      <Modal title={title} close={close} busy={working}>
         <form
           noValidate
           onChange={() => setLocal("")}
           className={"stack" + (popup.type === "edit" ? " entryForm" : "")}
           onSubmit={(e) => {
             e.preventDefault();
-            if (!busy) {
+            if (!working) {
               setLocal("");
               action();
             }
@@ -554,9 +556,10 @@ export function Manage({
           setLocal("Não há despesas para exportar. Escolha outro período ou ajuste os filtros.");
           return;
         }
+        setExporting(true);
         try {
           const mod = await import("@/lib/export");
-          mod.download(
+          await mod.download(
             list,
             format,
             (demo ? "exemplo-" : "") + (scope === "all" ? "todos-os-meses" : month),
@@ -570,12 +573,14 @@ export function Manage({
           );
         } catch {
           setLocal("Não conseguimos criar o arquivo. Tente de novo ou escolha outro formato.");
+        } finally {
+          setExporting(false);
         }
       },
       <>
         <label className="p-label field">
           Período
-          <Select value={scope} onChange={(e) => scopeSet(e.target.value)}>
+          <Select value={scope} disabled={exporting} onChange={(e) => scopeSet(e.target.value)}>
             {!allMonths && <option value="filtered">Tabela atual com filtros</option>}
             <option value="month">{period(month, true)} completo</option>
             <option value="all">Todos os meses</option>
@@ -586,6 +591,7 @@ export function Manage({
             [
               ["xlsx", "Excel", FileSpreadsheet],
               ["csv", "CSV", FileText],
+              ["pdf", "PDF editável", FileText],
               ["json", "JSON", FileJson],
             ] as const
           ).map(([key, title, Icon]) => (
@@ -595,6 +601,7 @@ export function Manage({
                 name="formato"
                 value={key}
                 checked={format === key}
+                disabled={exporting}
                 onChange={() => setFormat(key)}
               />
               <span />
@@ -604,7 +611,7 @@ export function Manage({
           ))}
         </div>
         <p className="p-sublabel">
-          {format === "xlsx" ? "Tabela editável com filtros, cabeçalho roxo e linhas alternadas." : format === "csv" ? "Arquivo de texto separado por ponto e vírgula; não mantém cores nem estilos." : "Dados estruturados para integração."}
+          {format === "xlsx" ? "Tabela editável com filtros, cabeçalho roxo e linhas alternadas." : format === "csv" ? "Arquivo de texto separado por ponto e vírgula; não mantém cores nem estilos." : format === "pdf" ? "Relatório com campos preenchíveis. Use um leitor de PDF compatível e salve a cópia. Alterações não voltam ao sistema nem recalculam os valores. Alguns símbolos especiais podem ser substituídos." : "Dados estruturados para integração."}
         </p>
         <p>
           {list.length} {list.length === 1 ? "despesa selecionada" : "despesas selecionadas"}
