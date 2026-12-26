@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Navigation, views } from "../app/navigation.tsx";
 
 const render = (mini) =>
-  renderToStaticMarkup(createElement(Navigation, { view: 2, mini, accountTitle: "Minha conta", open: true }));
+  renderToStaticMarkup(createElement(Navigation, { view: 2, mini, appearance: "light", accountTitle: "Minha conta", open: true }));
 test("O botão de abrir continua fora do menu fechado, que deixa de receber foco", () => {
   assert.match(
     render(true),

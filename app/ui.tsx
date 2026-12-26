@@ -227,7 +227,7 @@ export function Pop({
         createPortal(
           <div
             className={
-              "p-scrollbar popover" + (trigger.current?.closest(".p-dark-mode") ? " p-dark-mode" : "")
+              "p-scrollbar popover" + (trigger.current?.closest(".p-dark-mode") ? " p-dark-mode" : "") + (trigger.current?.closest(".contrast") ? " contrast" : "")
             }
             role="group"
             aria-label={label}

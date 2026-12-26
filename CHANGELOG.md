@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.12.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.12.0) — Tema de alto contraste
+
+26 de dezembro de 2026
+
+- Alterne entre Claro, Escuro e Alto contraste pelo botão de tema, inclusive na tela de login.
+- Escolha diretamente o tema em Ajustes. Com sua autorização, a preferência fica salva no aparelho.
+- O alto contraste usa texto e bordas mais visíveis, reduz transparências e apresenta as categorias com ícones e valores, sem depender das cores do gráfico.
+
 ## [v1.11.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.11.0) — Categorias para contas do dia a dia
 
 26 de dezembro de 2026

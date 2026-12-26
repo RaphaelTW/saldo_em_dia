@@ -12,8 +12,10 @@ import {
   CircleHelp,
   Sun,
   Moon,
+  Contrast,
 } from "lucide-react";
-import { Brand, Switch } from "./ui";
+import { Brand } from "./ui";
+import { nextTheme, themeLabels, type Theme } from "@/lib/theme";
 
 export const views = [
   ["Visão geral", LayoutDashboard, "Início"],
@@ -28,7 +30,7 @@ type Props = {
   navigate: (view: number) => void;
   mini: boolean;
   toggle: () => void;
-  dark: boolean;
+  appearance: Theme;
   setTheme: () => void;
   theme: ReactNode;
   accountTitle: string;
@@ -42,7 +44,7 @@ export function Navigation({
   navigate,
   mini,
   toggle,
-  dark,
+  appearance,
   setTheme,
   theme,
   accountTitle,
@@ -99,13 +101,11 @@ export function Navigation({
             <CircleHelp />
             <span>Ajuda</span>
           </button>
-          <div className="p-sidebar-row modeRow">
-            <button type="button" onClick={setTheme} aria-label="Alternar tema" title="Alternar tema">
-              {dark ? <Sun /> : <Moon />}
-              <span>Modo escuro</span>
-            </button>
-            <Switch on={dark} change={setTheme} label="Modo escuro" />
-          </div>
+          <button type="button" className="p-sidebar-row themeCycle" onClick={setTheme}
+            aria-label={`Tema atual: ${themeLabels[appearance]}. Usar tema ${themeLabels[nextTheme(appearance)].toLowerCase()}`} title="Alternar tema">
+            {appearance === "light" ? <Sun /> : appearance === "dark" ? <Moon /> : <Contrast />}
+            <span>{themeLabels[appearance]}</span>
+          </button>
           <button
             type="button"
             className="account"

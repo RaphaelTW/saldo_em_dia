@@ -342,8 +342,9 @@ export function Donut({
             onMouseLeave={() => focus(null)}
             onClick={() => go(g.category, status)}
           >
-            <i style={{ background: hues[g.category] }} />
+            <i style={{ background: hues[g.category] }} aria-hidden="true" />
             <span>{g.category}</span>
+            <span className="contrastCategoryIcon" aria-hidden="true"><CategoryIcon category={g.category} /></span>
             <b>{g.missing === g.len ? "A preencher" : show(g.total)}</b>
             <ChevronRight size={15} aria-hidden="true" />
           </button>

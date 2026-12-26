@@ -6,6 +6,7 @@ import {
   Settings,
   Sun,
   Moon,
+  Contrast,
   Plus,
   LockKeyhole,
   ShieldCheck,
@@ -26,6 +27,7 @@ import {
   empty,
   InputError,
 } from "@/lib/ledger";
+import { initialTheme, nextTheme, themeClasses, themes, themeLabels, type Theme } from "@/lib/theme";
 import { AppFooter } from "./footer";
 import { readWorkspace, workspaceURL } from "@/lib/navigation";
 import { example } from "@/lib/demo";
@@ -53,7 +55,7 @@ function monthNow() {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
 }
 export default function Dashboard() {
-  const [dark, theme] = useState(false),
+  const [appearance, theme] = useState<Theme>(initialTheme),
     [mini, collapse] = useState(false),
     [consent, consentSet] = useState<Saved>(none),
     [draft, draftSet] = useState<Saved>(none),
@@ -115,11 +117,11 @@ export default function Dashboard() {
   function changeFilter(p: Partial<FilterState>) {
     filter((old) => ({ ...old, page: 0, ...p }));
   }
-  function setTheme() {
-    theme(!dark);
+  function setTheme(next: Theme) {
+    theme(next);
     if (consent.theme)
       try {
-        localStorage.setItem("lume.theme", !dark ? "dark" : "light");
+        localStorage.setItem("lume.theme", next);
       } catch {}
   }
   function setMini() {
@@ -134,7 +136,7 @@ export default function Dashboard() {
     noticeSet(false);
     close();
     try {
-      if (c.theme) localStorage.setItem("lume.theme", dark ? "dark" : "light");
+      if (c.theme) localStorage.setItem("lume.theme", appearance);
       else localStorage.removeItem("lume.theme");
       if (c.menu) localStorage.setItem("lume.menu", mini ? "small" : "large");
       else localStorage.removeItem("lume.menu");
@@ -207,7 +209,7 @@ export default function Dashboard() {
         c = raw ? JSON.parse(raw) : none;
       consentSet(c);
       noticeSet(!(c.menu || c.theme));
-      if (c.theme) theme(localStorage.getItem("lume.theme") === "dark");
+
       if (c.menu) collapse(localStorage.getItem("lume.menu") === "small");
     } catch {
       noticeSet(true);
@@ -335,10 +337,12 @@ export default function Dashboard() {
   const toggleTheme = (
     <button
       className="p-nav-bar__button iconBtn"
-      aria-label={dark ? "Usar tema claro" : "Usar tema escuro"}
-      onClick={setTheme}
+      aria-label={`Tema atual: ${themeLabels[appearance]}. Usar tema ${themeLabels[nextTheme(appearance)].toLowerCase()}`}
+      title={`Tema: ${themeLabels[appearance]}. Toque para alternar`}
+      type="button"
+      onClick={() => setTheme(nextTheme(appearance))}
     >
-      {dark ? <Sun /> : <Moon />}
+      {appearance === "light" ? <Sun /> : appearance === "dark" ? <Moon /> : <Contrast />}
     </button>
   );
   const auth = (
@@ -377,7 +381,7 @@ export default function Dashboard() {
         ? "Ativar conta"
         : "Entrar";
   return (
-    <div className={"app " + (dark ? "p-dark-mode dark" : "p-light-mode") + (mini ? " mini" : "")}>
+    <div className={"app " + themeClasses(appearance) + (mini ? " mini" : "")}>
       {showAccess ? (
         <LockScreen privacy={() => showDetails(true)} cookies={cookies} theme={toggleTheme}>
           {ready ? (
@@ -396,8 +400,8 @@ export default function Dashboard() {
             navigate={navigate}
             mini={mini}
             toggle={setMini}
-            dark={dark}
-            setTheme={setTheme}
+            appearance={appearance}
+            setTheme={() => setTheme(nextTheme(appearance))}
             theme={toggleTheme}
             accountTitle={accountTitle}
             access={access}
@@ -495,11 +499,17 @@ export default function Dashboard() {
                         <Settings /> Preferências
                       </h2>
                       <ul className="p-list p-list-touch p-list-inset preferences">
-                        <li className="p-list-row spread lineRow">
-                          <span className="p-list-title">
-                            <Moon /> Modo escuro
-                          </span>
-                          <Switch label="Ativar modo escuro" on={dark} change={setTheme} />
+                        <li className="p-list-row themePreference">
+                          <span className="p-list-title"><Contrast /> Aparência</span>
+                          <div className="p-segmented p-segmented-touch themeChoices" role="group" aria-label="Tema do sistema">
+                            {themes.map((value) => (
+                              <label className="p-segment" key={value}>
+                                <input type="radio" name="appearance" value={value} checked={appearance === value} onChange={() => setTheme(value)} />
+                                <span>{themeLabels[value]}</span>
+                              </label>
+                            ))}
+                          </div>
+                          <small className="p-sublabel">Alto contraste reforça textos, bordas e indicadores sem depender só das cores.</small>
                         </li>
                         <li className="p-list-row spread lineRow">
                           <span className="p-list-title">

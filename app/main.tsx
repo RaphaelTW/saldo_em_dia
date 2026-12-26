@@ -5,6 +5,7 @@ import "@codedgar/puppertino/js/liquid_glass.js";
 import "@fontsource-variable/inter/index.css";
 import "./globals.css";
 import Dashboard from "./dashboard";
+import { initialTheme, themeClasses } from "@/lib/theme";
 import { request, LockScreen } from "./access";
 import { Button, Note } from "./ui";
 const params = new URLSearchParams(location.search);
@@ -30,7 +31,7 @@ function Verification() {
   }, []);
   const back = () => location.replace("/");
   return (
-    <div className="app p-light-mode">
+    <div className={"app " + themeClasses(initialTheme())}>
       <LockScreen theme={null} privacy={back} cookies={back}>
         <div className="stack centered">
           <h1>{failed ? "Link indisponível" : digits ? "Código de verificação" : "Verificando o e-mail…"}</h1>
