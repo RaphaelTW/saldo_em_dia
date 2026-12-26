@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.11.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.11.0) — Categorias para contas do dia a dia
+
+26 de dezembro de 2026
+
+- As contas de água, energia, internet e telefonia ganharam categorias próprias, assim como a fatura do cartão.
+- As novas categorias aparecem nas despesas, filtros, gráficos e relatórios.
+- Os lançamentos antigos continuam na categoria escolhida. Ao registrar a fatura, você recebe um lembrete para evitar contar a mesma compra duas vezes.
+
 ## [v1.10.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.10.1) — Entrada e cadastro mais estáveis
 
 24 de dezembro de 2026

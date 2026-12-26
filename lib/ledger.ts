@@ -2,6 +2,10 @@ import { z } from "zod";
 
 export const categories = [
   "Moradia",
+  "Água e esgoto",
+  "Energia elétrica",
+  "Internet e telefonia",
+  "Cartão de crédito",
   "Alimentação",
   "Transporte",
   "Serviços",

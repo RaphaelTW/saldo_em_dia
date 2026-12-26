@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.11.0",
+    "date": "2026-12-26",
+    "title": "Categorias para contas do dia a dia",
+    "changes": [
+      "As contas de água, energia, internet e telefonia ganharam categorias próprias, assim como a fatura do cartão.",
+      "As novas categorias aparecem nas despesas, filtros, gráficos e relatórios.",
+      "Os lançamentos antigos continuam na categoria escolhida. Ao registrar a fatura, você recebe um lembrete para evitar contar a mesma compra duas vezes."
+    ]
+  },
+  {
     "version": "1.10.1",
     "date": "2026-12-24",
     "title": "Entrada e cadastro mais estáveis",

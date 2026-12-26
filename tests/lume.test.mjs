@@ -190,3 +190,14 @@ test("Conversão de uma conta avulsa e limites de término", () => {
   l = applyOp(l, { op: "addMonth", month: "2028-03" });
   assert.equal(item(l, "2028-03"), undefined);
 });
+
+test("Contas essenciais e faturas têm categorias próprias, sem alterar as antigas", async () => {
+  const { categories, applyOp, empty } = await import("../lib/ledger.ts");
+  for (const category of ["Água e esgoto", "Energia elétrica", "Internet e telefonia", "Cartão de crédito", "Moradia", "Serviços"]) {
+    assert.ok(categories.includes(category));
+    const book = applyOp(empty(), { op: "save", entry: {
+      name: "Conta de exemplo", category, date: "2026-12-10", cents: 1234, split: 1, paid: false
+    } });
+    assert.equal(book.entries[0].category, category);
+  }
+});

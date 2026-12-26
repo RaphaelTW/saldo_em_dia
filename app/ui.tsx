@@ -6,6 +6,10 @@ import {
   CircleCheck,
   X,
   House,
+  Droplets,
+  Zap,
+  Smartphone,
+  CreditCard,
   Utensils,
   CarFront,
   Wifi,
@@ -18,6 +22,10 @@ import {
 import type { Category } from "@/lib/ledger";
 export const hues: Record<Category, string> = {
   Moradia: "#784bf3",
+  "Água e esgoto": "#1684c5",
+  "Energia elétrica": "#d8a528",
+  "Internet e telefonia": "#6475d4",
+  "Cartão de crédito": "#c15b80",
   Alimentação: "#4797ff",
   Transporte: "#26bfa5",
   Serviços: "#ffa53d",
@@ -29,6 +37,10 @@ export const hues: Record<Category, string> = {
 };
 const icons = {
   Moradia: House,
+  "Água e esgoto": Droplets,
+  "Energia elétrica": Zap,
+  "Internet e telefonia": Smartphone,
+  "Cartão de crédito": CreditCard,
   Alimentação: Utensils,
   Transporte: CarFront,
   Serviços: Wifi,

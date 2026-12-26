@@ -308,6 +308,9 @@ export function Manage({
               <option key={c}>{c}</option>
             ))}
           </Select>
+          {category === "Cartão de crédito" && (
+            <small className="p-sublabel">Se registrar a fatura inteira, não registre as mesmas compras separadamente.</small>
+          )}
         </label>
         <div className="recurringBox">
           {plan ? (
