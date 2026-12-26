@@ -603,6 +603,9 @@ export function Manage({
             </label>
           ))}
         </div>
+        <p className="p-sublabel">
+          {format === "xlsx" ? "Tabela editável com filtros, cabeçalho roxo e linhas alternadas." : format === "csv" ? "Arquivo de texto separado por ponto e vírgula; não mantém cores nem estilos." : "Dados estruturados para integração."}
+        </p>
         <p>
           {list.length} {list.length === 1 ? "despesa selecionada" : "despesas selecionadas"}
           {demo ? " na demonstração" : ""}. O arquivo inclui os valores completos e a sua parte, sem proteção

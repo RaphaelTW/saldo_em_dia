@@ -126,7 +126,7 @@ test("Valor preenchido na origem não passa para as outras faturas ou para a pla
   assert.ok(!row.paid);
   assert.match(csv([row]), /;"";"2";"";"A preencher";/);
   const xml = strFromU8(unzipSync(xlsx([row]))["xl/worksheets/sheet1.xml"]);
-  assert.ok(xml.includes('<c r="D2"/>') && xml.includes('<c r="F2"/>'));
+  assert.ok(/<c r="D2" s="\d+"\/>/.test(xml) && /<c r="F2" s="\d+"\/>/.test(xml));
   assert.match(xml, /A preencher/);
   const exported = JSON.parse(jsonData(l.entries, l.months)).despesas;
   assert.equal(exported[0].minhaParte, 63);
@@ -200,4 +200,22 @@ test("Contas essenciais e faturas têm categorias próprias, sem alterar as anti
     } });
     assert.equal(book.entries[0].category, category);
   }
+});
+
+test("Excel usa tabela real, linhas listradas, filtros e tipos de célula editáveis", () => {
+  const entries = [{ ...entry, id: "a", name: "Conta de exemplo" }, { ...entry, id: "b", name: "Outra conta" }];
+  const files = unzipSync(xlsx(entries));
+  const styles = strFromU8(files["xl/styles.xml"]);
+  const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
+  const table = strFromU8(files["xl/tables/table1.xml"]);
+  assert.match(styles, /FF7045DA/);
+  assert.match(styles, /FFF1F1F1/);
+  assert.match(styles, /FFFFFFFF/);
+  assert.match(styles, /FF000000/);
+  assert.match(sheet, /<pane ySplit="1"/);
+  assert.match(sheet, /<conditionalFormatting sqref="A2:H3"/);
+  assert.match(sheet, /<c r="D2" s="6"><v>103.21<\/v>/);
+  assert.match(sheet, /<c r="D3" s="3"><v>103.21<\/v>/);
+  assert.match(table, /<autoFilter ref="A1:H3"/);
+  assert.match(table, /showRowStripes="1"/);
 });

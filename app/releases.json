@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.13.0",
+    "date": "2026-12-26",
+    "title": "Planilha de despesas mais organizada",
+    "changes": [
+      "O Excel agora apresenta cabeçalho roxo com texto branco e negrito, e linhas alternadas em cinza e branco.",
+      "A planilha tem tabela editável com filtros, ordenação, cabeçalho fixo e larguras adaptadas ao conteúdo.",
+      "O CSV continua em texto simples, para importar os dados sem depender da formatação."
+    ]
+  },
+  {
     "version": "1.12.1",
     "date": "2026-12-26",
     "title": "Seletores mais legíveis no alto contraste",

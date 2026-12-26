@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.13.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.13.0) — Planilha de despesas mais organizada
+
+26 de dezembro de 2026
+
+- O Excel agora apresenta cabeçalho roxo com texto branco e negrito, e linhas alternadas em cinza e branco.
+- A planilha tem tabela editável com filtros, ordenação, cabeçalho fixo e larguras adaptadas ao conteúdo.
+- O CSV continua em texto simples, para importar os dados sem depender da formatação.
+
 ## [v1.12.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.12.1) — Seletores mais legíveis no alto contraste
 
 26 de dezembro de 2026
