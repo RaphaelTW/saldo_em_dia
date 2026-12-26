@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v1.12.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.12.1) — Seletores mais legíveis no alto contraste
+
+26 de dezembro de 2026
+
+- A opção selecionada nos filtros e na escolha de tema agora fica amarela com texto preto.
+- A escolha de tema tem uma área de toque maior e os textos de orientação ficam mais visíveis.
+
 ## [v1.12.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.12.0) — Tema de alto contraste
 
 26 de dezembro de 2026

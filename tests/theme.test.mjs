@@ -7,3 +7,10 @@ test("A aparência alterna entre três temas e inclui o modo escuro do Puppertin
   assert.equal(themeLabels.contrast, "Alto contraste");
   assert.equal(initialTheme(), "light");
 });
+
+test("A cápsula animada do Puppertino mantém fundo amarelo e texto preto no alto contraste", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.contrast \.p-segmented\s*\{[^}]*--p-segmented-touch-pill: #ffe600/);
+  assert.match(css, /\.contrast \.p-segment input:checked \+ span \{[^}]*color: #000/);
+});

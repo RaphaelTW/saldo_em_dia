@@ -3805,7 +3805,7 @@ input.p-field.p-field-touch.code {
    e rótulos distinguíveis substituem a dependência de cor e transparência. */
 .themePreference { display: grid; gap: 9px; padding-block: 12px; }
 .themePreference .p-list-title { display: flex; align-items: center; gap: 8px; }
-.themeChoices.p-segmented { width: 100%; }
+.themeChoices.p-segmented { width: 100%; --p-seg-touch-h: 44px; }
 .themeChoices .p-segment { flex: 1; min-width: 0; }
 .themeChoices .p-segment span { font-size: .79rem; white-space: normal; text-align: center; }
 .contrastCategoryIcon { display: none; }
@@ -3843,7 +3843,13 @@ input.p-field.p-field-touch.code {
 .contrast :is(.p-field, select, input:not([type="radio"]):not([type="checkbox"])) { color: #fff; background-color: #151515; }
 .contrast input::placeholder { color: #e6e6e6; opacity: 1; }
 .contrast .p-switch.p-switch-touch { --p-switch-touch-off: #555; }
-.contrast .p-segmented { background: #151515; border: 1px solid #fff; }
+.contrast .p-segmented {
+  --p-segmented-touch-pill: #ffe600;
+  --p-segmented-touch-track: #151515;
+  background: #151515; border: 1px solid #fff;
+}
+.contrast .themePreference .p-sublabel { color: #fff; }
+.contrast .p-segmented-touch::before { box-shadow: none; }
 .contrast .p-segment input:checked + span { background: #ffe600; color: #000; font-weight: 700; }
 .contrast .chartOptions .p-segment > input:checked + span { color: #000; }
 .contrast :is(.p-sidebar-row.p-selected, .p-tab-bar__tab[aria-current="page"]) { background: #282500; color: #ffe600; outline: 1px solid #ffe600; }

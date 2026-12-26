@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.12.1",
+    "date": "2026-12-26",
+    "title": "Seletores mais legíveis no alto contraste",
+    "changes": [
+      "A opção selecionada nos filtros e na escolha de tema agora fica amarela com texto preto.",
+      "A escolha de tema tem uma área de toque maior e os textos de orientação ficam mais visíveis."
+    ]
+  },
+  {
     "version": "1.12.0",
     "date": "2026-12-26",
     "title": "Tema de alto contraste",
