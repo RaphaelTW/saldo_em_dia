@@ -51,6 +51,7 @@ export type Popup = {
     | "exit";
   entry?: Entry;
   editPlan?: boolean;
+  subscription?: boolean;
 };
 type Submit = (op: Op, success: string, month?: string) => Promise<boolean>;
 type Props = {
@@ -90,14 +91,14 @@ export function Manage({
   const entry = popup.entry;
   const [name, setName] = useState(entry?.name || ""),
     [date, setDate] = useState(entry?.date || dateDefault(month)),
-    [category, setCategory] = useState<Category>(entry?.category || "Moradia"),
+    [category, setCategory] = useState<Category>(entry?.category || (popup.subscription?"Outras assinaturas":"Moradia")),
     [paid, pay] = useState(!!entry?.paid),
     [amount, setAmount] = useState(
       entry?.cents != null ? (entry.cents / 100).toFixed(2).replace(".", ",") : "",
     );
   const plan = entry && planFor(ledger, entry);
   const [installments,setInstallments]=useState("1");
-  const [schedule, setSchedule] = useState(!!popup.editPlan),
+  const [schedule, setSchedule] = useState(!!popup.editPlan || !!popup.subscription),
     [mode, setMode] = useState<Mode>(entry?.monthly || "fixed"),
     [until, setUntil] = useState(
       plan?.until && entry && plan.until > entry.date.slice(0, 7) ? plan.until : "",

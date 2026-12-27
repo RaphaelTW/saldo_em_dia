@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.4.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.4.0) — Assinaturas e categorias mais claras
+
+27 de dezembro de 2026
+
+- Separe internet residencial, telefonia móvel e assinaturas de vídeo, música, jogos e outros serviços.
+- Gerencie assinaturas mensais em Relatórios, sem duplicar despesas.
+
 ## [v2.3.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.3.1) — Guia atualizado do Saldo em Dia
 
 27 de dezembro de 2026

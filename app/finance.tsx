@@ -10,10 +10,10 @@ import {
   Trash2,
   Wallet,
   Tag,
-  PiggyBank,
+  PiggyBank, Repeat2,
 } from "lucide-react";
 import {
-  allCategories,
+  allCategories, subscriptionCategories,
   categoryIcons,
   dateBR,
   dueDate,
@@ -49,7 +49,8 @@ export type FinanceTab =
   | "income"
   | "goals"
   | "projection"
-  | "calendar";
+  | "calendar"
+  | "subscriptions";
 export type Submit = (
   op: Op,
   success: string,
@@ -68,6 +69,7 @@ const tabs: [FinanceTab, string][] = [
   ["goals", "Metas"],
   ["projection", "Projeção"],
   ["calendar", "Calendário"],
+  ["subscriptions","Assinaturas"],
 ];
 const iconsPT = {
   tag: "Etiqueta",
@@ -586,6 +588,7 @@ export function FinanceWorkspace({
   setTab,
   children,
   openExpense,
+  openSubscription,
   searchIncome, clearSearchIncome,
   ...props
 }: Props & {
@@ -593,6 +596,7 @@ export function FinanceWorkspace({
   setTab: (v: FinanceTab) => void;
   children: ReactNode;
   openExpense: (e: Entry) => void;
+  openSubscription?:()=>void;
   searchIncome?: Income|null;
   clearSearchIncome?: ()=>void;
 }) {
@@ -777,6 +781,15 @@ export function FinanceWorkspace({
               </div>
             </div>
           ))}
+        </section>
+      )}
+      {tab === "subscriptions" && (
+        <section className="panel stack financePanel">
+          <header className="spread"><h2><Repeat2/> Assinaturas · {period(month)}</h2><Button kind="primary" onClick={openSubscription}><Plus/> Nova assinatura</Button></header>
+          <p className="helper">Acompanhe streaming de filmes e séries, música, jogos e outras mensalidades. Cadastre como despesa recorrente, sem duplicar valores.</p>
+          <div className="balanceGrid"><div><small>Total conhecido do mês</small><strong>{show(sum(expenses.filter(e=>subscriptionCategories.some(c=>c===e.category))))}</strong></div><div><small>Assinaturas pendentes</small><strong>{show(sum(expenses.filter(e=>!e.paid&&subscriptionCategories.some(c=>c===e.category))))}</strong></div></div>
+          {!expenses.some(e=>subscriptionCategories.some(c=>c===e.category))&&<p>Nenhuma assinatura neste mês. Para uma mensalidade existente, edite a categoria da despesa.</p>}
+          {expenses.filter(e=>subscriptionCategories.some(c=>c===e.category)).map(e=><button key={e.id} className="p-button p-button-touch financeRow" onClick={()=>openExpense(e)}><CategoryIcon category={e.category}/><span className="financeDescription"><strong>{e.name}</strong><small>{dateBR(e.date)} · {e.monthly?"Mensal":"Avulsa"} · {e.paid?"Paga":"Pendente"}</small></span><b>{share(e)===null?"A preencher":show(share(e)!)}</b><Pencil size={16}/></button>)}
         </section>
       )}
       {tab === "goals" && (

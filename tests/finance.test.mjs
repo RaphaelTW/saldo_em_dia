@@ -181,3 +181,9 @@ test("As telas de finanças mostram recursos e aceitam categorias, metas e calen
   assert.equal(financeSection("?secao=calendar"), "calendar");
   assert.equal(financeSection("?secao=privado"), "reports");
 });
+test("Categorias de assinaturas e internet preservam os registros e os ícones antigos",()=>{
+  let l=applyOp(empty(),{op:"save",entry:{...expense,category:"Assinaturas de música"},recurrence:{mode:"fixed"}});
+  assert.equal(l.entries.filter(e=>e.date.startsWith("2027-02"))[0].category,"Assinaturas de música");
+  assert.equal(parseBackup(backupArchive(l)).ledger.entries.length,l.entries.length);
+  assert.equal(financeSection("?secao=subscriptions"),"subscriptions");
+});

@@ -6,6 +6,12 @@ export const categories = [
   "Água e esgoto",
   "Energia elétrica",
   "Internet e telefonia",
+  "Internet residencial",
+  "Telefonia móvel",
+  "Assinaturas de vídeo",
+  "Assinaturas de música",
+  "Assinaturas de jogos",
+  "Outras assinaturas",
   "Cartão de crédito",
   "Alimentação",
   "Transporte",
@@ -23,7 +29,8 @@ const positiveCents = z.number().int().positive().max(999999999999);
 const categoryName = safeName.refine(x=>x.length<=40);
 const customCategory = z.object({name:categoryName,color:z.string().regex(/^#[0-9a-fA-F]{6}$/),icon:z.enum(categoryIcons)}).strict();
 export type CustomCategory = z.infer<typeof customCategory>;
-export function allCategories(ledger:Ledger) { return [...categories,...(ledger.customCategories||[]).map(c=>c.name)]; }
+export const subscriptionCategories = ["Assinaturas de vídeo","Assinaturas de música","Assinaturas de jogos","Outras assinaturas"] as const;
+export function allCategories(ledger:Ledger) { return [...new Set([...categories,...(ledger.customCategories||[]).map(c=>c.name)])]; }
 export const monthsPT = [
   "Janeiro",
   "Fevereiro",
@@ -264,7 +271,7 @@ export function parseBackup(raw:unknown): BackupArchive {
     ends.set(p.series,p.until || "2199-12");
   }
   const names=allCategories(l), normalized=names.map(x=>x.toLocaleLowerCase("pt-BR"));
-  if(new Set(normalized).size!==names.length || l.entries.some(e=>!names.includes(e.category)) || l.plans?.some(p=>!names.includes(p.category))) throw invalid();
+  if(new Set((l.customCategories||[]).map(c=>c.name.toLocaleLowerCase("pt-BR"))).size!==(l.customCategories||[]).length || l.entries.some(e=>!names.includes(e.category)) || l.plans?.some(p=>!names.includes(p.category))) throw invalid();
   if(l.incomes?.some(e=>!months.has(e.date.slice(0,7))) || l.budgets?.some(b=>!months.has(b.month)||!names.includes(b.category))) throw invalid();
   const unique=(values:string[])=>new Set(values).size===values.length;
   if(!unique((l.incomes||[]).map(x=>x.id))||!unique((l.goals||[]).map(x=>x.id))||!unique((l.budgets||[]).map(x=>x.month+"@"+x.category)))throw invalid();
@@ -359,7 +366,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   } else if(c.op==="saveCategory") {
     const i=c.previous?customCategories.findIndex(e=>e.name===c.previous):-1;
     if(c.previous&&i<0)throw new InputError("Categoria não encontrada.");
-    if([...categories,...customCategories.filter((_,j)=>j!==i).map(x=>x.name)].some(x=>x.toLocaleLowerCase("pt-BR")===c.category.name.toLocaleLowerCase("pt-BR")))throw new InputError("Já existe uma categoria com esse nome.");
+    if(c.category.name!==c.previous && [...categories,...customCategories.filter((_,j)=>j!==i).map(x=>x.name)].some(x=>x.toLocaleLowerCase("pt-BR")===c.category.name.toLocaleLowerCase("pt-BR")))throw new InputError("Já existe uma categoria com esse nome.");
     if(i<0){if(customCategories.length>=50)throw new InputError("Limite de 50 categorias personalizadas.");customCategories.push(c.category);}
     else {
       customCategories[i]=c.category;

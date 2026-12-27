@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.4.0",
+    "date": "2026-12-27",
+    "title": "Assinaturas e categorias mais claras",
+    "changes": [
+      "Separe internet residencial, telefonia móvel e assinaturas de vídeo, música, jogos e outros serviços.",
+      "Gerencie assinaturas mensais em Relatórios, sem duplicar despesas."
+    ]
+  },
+  {
     "version": "2.3.1",
     "date": "2026-12-27",
     "title": "Guia atualizado do Saldo em Dia",
