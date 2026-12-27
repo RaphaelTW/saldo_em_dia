@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.15.0",
+    "date": "2026-12-27",
+    "title": "Instale o Saldo em Dia como aplicativo",
+    "changes": [
+      "Instale o Saldo em Dia no celular ou computador pelo botão Instalar aplicativo, disponível no acesso e nos ajustes.",
+      "O aplicativo abre em uma janela própria e apresenta instruções quando o navegador exige instalação manual.",
+      "Se estiver sem internet, uma mensagem explica como voltar. As despesas e os dados de acesso não ficam no cache offline."
+    ]
+  },
+  {
     "version": "1.14.0",
     "date": "2026-12-26",
     "title": "Exportação de despesas em PDF editável",

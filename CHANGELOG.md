@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.15.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.15.0) — Instale o Saldo em Dia como aplicativo
+
+27 de dezembro de 2026
+
+- Instale o Saldo em Dia no celular ou computador pelo botão Instalar aplicativo, disponível no acesso e nos ajustes.
+- O aplicativo abre em uma janela própria e apresenta instruções quando o navegador exige instalação manual.
+- Se estiver sem internet, uma mensagem explica como voltar. As despesas e os dados de acesso não ficam no cache offline.
+
 ## [v1.14.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.14.0) — Exportação de despesas em PDF editável
 
 26 de dezembro de 2026

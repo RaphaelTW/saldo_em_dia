@@ -73,4 +73,10 @@ function Verification() {
     </div>
   );
 }
+// Registro único, sem solicitação de notificações nem cache de dados pessoais.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }, { once: true });
+}
 createRoot(document.getElementById("root")!).render(link ? <Verification /> : <Dashboard />);

@@ -28,6 +28,7 @@ import {
   InputError,
 } from "@/lib/ledger";
 import { initialTheme, nextTheme, themeClasses, themes, themeLabels, type Theme } from "@/lib/theme";
+import { InstallButton, InstallHelp, useInstall } from "./install";
 import { AppFooter } from "./footer";
 import { readWorkspace, workspaceURL } from "@/lib/navigation";
 import { example } from "@/lib/demo";
@@ -55,6 +56,7 @@ function monthNow() {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
 }
 export default function Dashboard() {
+  const pwa = useInstall();
   const [appearance, theme] = useState<Theme>(initialTheme),
     [mini, collapse] = useState(false),
     [consent, consentSet] = useState<Saved>(none),
@@ -383,7 +385,7 @@ export default function Dashboard() {
   return (
     <div className={"app " + themeClasses(appearance) + (mini ? " mini" : "")}>
       {showAccess ? (
-        <LockScreen privacy={() => showDetails(true)} cookies={cookies} theme={toggleTheme}>
+        <LockScreen privacy={() => showDetails(true)} cookies={cookies} theme={<>{!pwa.installed && <InstallButton compact install={pwa.install} />}{toggleTheme}</>}>
           {ready ? (
             auth
           ) : (
@@ -522,6 +524,8 @@ export default function Dashboard() {
                         <CalendarPlus />
                         Adicionar mês
                       </Button>
+                      {!pwa.installed && <InstallButton install={pwa.install} />}
+                      {pwa.installed && <p className="helper">Aplicativo instalado neste aparelho.</p>}
                       <Button onClick={cookies}>
                         <Cookie />
                         Preferências de cookies
@@ -561,6 +565,7 @@ export default function Dashboard() {
           </main>
         </>
       )}
+      {pwa.help && <InstallHelp close={pwa.close} />}
       {popup && (
         <Manage
           allMonths={view === 3}
