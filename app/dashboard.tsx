@@ -27,6 +27,7 @@ import {
   empty,
   InputError,
 } from "@/lib/ledger";
+import { prepareDeletion, remainingSeconds, undoSeconds, type PendingDeletion } from "@/lib/undo";
 import { initialTheme, nextTheme, themeClasses, themes, themeLabels, type Theme } from "@/lib/theme";
 import { InstallButton, InstallHelp, useInstall } from "./install";
 import { AppFooter } from "./footer";
@@ -64,7 +65,13 @@ export default function Dashboard() {
     [notice, noticeSet] = useState(false);
   const [view, setView] = useState(0),
     [month, setMonth] = useState("2026-12"),
-    [ledger, save] = useState<Ledger>(empty);
+    [savedLedger, save] = useState<Ledger>(empty);
+  const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion | null>(null);
+  const [seconds, setSeconds] = useState(undoSeconds);
+  const deletionRef = useRef<PendingDeletion | null>(null);
+  const deletionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const ledger = pendingDeletion?.projected ?? savedLedger;
   const [demo, setDemo] = useState(false);
   const [account, setAccount] = useState<Access>({ state: "anonymous" }),
     [ready, setReady] = useState(false),
@@ -89,11 +96,33 @@ export default function Dashboard() {
     setMsg({ text, error });
     ref.current = setTimeout(() => setMsg(null), error ? 7500 : 3700);
   }, []);
+  const clearDeletion = useCallback(() => {
+    clearTimeout(deletionTimer.current);
+    deletionRef.current = null;
+    setPendingDeletion(null);
+  }, []);
+  function undoDeletion() {
+    if (!deletionRef.current) return;
+    clearDeletion();
+    announce("Exclusão desfeita. A despesa foi mantida.");
+  }
+  useEffect(() => {
+    if (!pendingDeletion) return;
+    const tick = () => setSeconds(remainingSeconds(pendingDeletion.expires));
+    tick();
+    undoButton.current?.focus({ preventScroll: true });
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [pendingDeletion]);
   function close() {
     pop(null);
     setError("");
   }
   function dialog(p: Popup) {
+    if (deletionRef.current && ["edit", "amount", "remove", "duplicate", "copy", "month", "export"].includes(p.type)) {
+      announce("Desfaça ou aguarde a exclusão antes de alterar ou exportar despesas.", true);
+      return;
+    }
     setError("");
     pop(p);
   }
@@ -156,6 +185,7 @@ export default function Dashboard() {
   const process = useCallback((result: Access) => {
     const { ledger: next, backup: code, uri, secret, ...rest } = result;
     if (rest.state) {
+      clearDeletion();
       setAccount(rest);
       const fromLogin = window.location.pathname === "/login";
       const route = readWorkspace(fromLogin ? "" : window.location.search);
@@ -192,7 +222,7 @@ export default function Dashboard() {
       setAccount((a) => ({ ...a, ...rest }));
     }
     if (code) backupSet(code);
-  }, []);
+  }, [clearDeletion]);
   const refresh = useCallback(async () => {
     const k = ++authEpoch.current;
     try {
@@ -222,6 +252,8 @@ export default function Dashboard() {
     window.addEventListener("pageshow", pageShow);
     return () => {
       clearTimeout(ref.current);
+      clearTimeout(deletionTimer.current);
+      deletionRef.current = null;
       window.removeEventListener("pageshow", pageShow);
     };
   }, [refresh]);
@@ -245,6 +277,10 @@ export default function Dashboard() {
           process(res);
           if (res.state !== "blocked") announce("Para continuar, entre novamente na sua conta.", true);
         } else if (res.revision !== account.revision && res.ledger && !popup) {
+          if (deletionRef.current) {
+            clearDeletion();
+            announce("A lista mudou em outra tela. A exclusão foi cancelada.", true);
+          }
           save(res.ledger);
           setAccount((a) => ({ ...a, revision: res.revision }));
         }
@@ -255,8 +291,9 @@ export default function Dashboard() {
       clearTimeout(end);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [open, account.ends, account.revision, process, refresh, popup, announce]);
+  }, [open, account.ends, account.revision, process, refresh, popup, announce, clearDeletion]);
   const call: Call = async (action, fields) => {
+    if (deletionRef.current) clearDeletion();
     const k = ++authEpoch.current;
     const res = await request(action, fields);
     if (k !== authEpoch.current)
@@ -269,11 +306,58 @@ export default function Dashboard() {
     if (action === "login" && res.state === "open") announce("Você entrou na sua conta.");
     return res;
   };
+  async function finishDeletion(pending: PendingDeletion) {
+    if (deletionRef.current !== pending) return;
+    clearTimeout(deletionTimer.current);
+    deletionRef.current = null;
+    // Mantém a prévia até a resposta, mas bloqueia novas alterações durante o envio.
+    if (pending.epoch !== authEpoch.current || pause.current) {
+      clearDeletion();
+      announce("A exclusão foi cancelada porque sua sessão mudou.", true);
+      return;
+    }
+    pause.current = true;
+    setBusy(true);
+    try {
+      if (pending.demo) save(pending.projected);
+      else await call("change", { change: pending.op, revision: pending.revision });
+      announce(pending.success + (pending.demo ? " Apenas na demonstração." : ""));
+    } catch (err) {
+      announce(friendlyError(err, "Não foi possível confirmar a exclusão. Atualize a lista e tente de novo."), true);
+      if (!pending.demo) await refresh();
+    } finally {
+      clearDeletion();
+      setBusy(false);
+      pause.current = false;
+    }
+  }
   async function submit(op: Op, success: string, m?: string) {
     if (pause.current) return false;
+    if (deletionRef.current) {
+      announce("Desfaça ou aguarde a exclusão antes de fazer outra alteração.", true);
+      return false;
+    }
     if (!ready || (!open && !demo)) {
       announce("Estamos verificando seu acesso. Tente de novo em instantes.", true);
       return false;
+    }
+    if (op.op === "delete") {
+      try {
+        const pending = prepareDeletion(savedLedger, op, {
+          epoch: authEpoch.current, revision: account.revision, demo: !open, success,
+        });
+        clearTimeout(ref.current);
+        setMsg(null);
+        deletionRef.current = pending;
+        setPendingDeletion(pending);
+        setSeconds(undoSeconds);
+        close();
+        deletionTimer.current = setTimeout(() => { void finishDeletion(pending); }, undoSeconds * 1000);
+        return true;
+      } catch (err) {
+        setError(friendlyError(err, "Não foi possível preparar a exclusão."));
+        return false;
+      }
     }
     pause.current = true;
     setBusy(true);
@@ -305,6 +389,8 @@ export default function Dashboard() {
     }
   }
   async function leave() {
+    if (pause.current) return;
+    clearDeletion();
     try {
       await call("logout");
       window.history.replaceState(null, "", "/");
@@ -324,10 +410,12 @@ export default function Dashboard() {
     address(0, "2026-12", true);
   }
   function access() {
+    if (pause.current) return;
     if (open) {
       dialog({ type: "exit" });
       return;
     }
+    clearDeletion();
     close();
     setDemo(false);
     save(empty());
@@ -655,7 +743,7 @@ export default function Dashboard() {
               Toque no status para marcar uma conta como paga ou pendente. Use os três pontos para editar,
               duplicar ou excluir. “Duplicar mês” mantém as regras das contas recorrentes. Em “Editar
               recorrência”, altere este mês e os próximos. Para parar, use “Excluir” e selecione “Este e as
-              próximas previsões” a partir do primeiro mês que quer remover.
+              próximas previsões” a partir do primeiro mês que quer remover. Depois de excluir, você tem 15 segundos para tocar em “Desfazer”.
             </p>
             <h3>Consultar e exportar</h3>
             <p>
@@ -786,7 +874,16 @@ export default function Dashboard() {
           </div>
         </Modal>
       )}
-      {msg && (
+      {pendingDeletion && !showAccess && (
+        <div className="toast feedback undoToast" role="group" aria-label="Exclusão recente">
+          <div className="undoMessage">
+            <span role="status">{msg?.error ? msg.text : busy ? "Confirmando exclusão…" : "Despesa removida da tela. Desfaça se precisar."}</span>
+            {!busy && <small aria-hidden="true">Confirma em {seconds}s</small>}
+          </div>
+          {!busy && <button type="button" className="p-button p-button-touch undoAction" ref={undoButton} onClick={undoDeletion}>Desfazer</button>}
+        </div>
+      )}
+      {msg && !pendingDeletion && (
         <div
           className={"toast feedback" + (msg.error ? " toastError" : "")}
           role={msg.error ? "alert" : "status"}

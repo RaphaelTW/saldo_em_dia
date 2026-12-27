@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.16.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.16.0) — Desfaça exclusões acidentais
+
+27 de dezembro de 2026
+
+- Ao excluir uma despesa, você tem 15 segundos para tocar em Desfazer.
+- A recuperação mantém todos os detalhes da despesa e das contas recorrentes, sem duplicar registros.
+- Se recarregar ou fechar a página antes da confirmação, a exclusão é cancelada.
+
 ## [v1.15.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.15.0) — Instale o Saldo em Dia como aplicativo
 
 27 de dezembro de 2026

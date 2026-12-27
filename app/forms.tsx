@@ -453,6 +453,7 @@ export function Manage({
             ? "A recorrência será encerrada. Os próximos lançamentos já pagos ou editados serão mantidos."
             : "Os outros meses serão mantidos."}
         </p>
+        <p className="helper">Você terá 15 segundos para desfazer antes de confirmar a exclusão. Se fechar ou recarregar a página nesse prazo, ela será cancelada.</p>
         {actions(following ? "Excluir e encerrar" : "Excluir despesa", true)}
       </>,
     );
