@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.19.0",
+    "date": "2026-12-27",
+    "title": "Acesso em dois fatores e controle de sessões",
+    "changes": [
+      "A autenticação em dois fatores agora protege a entrada com senha e código do autenticador, com opção de código de reserva.",
+      "Veja os aparelhos e sessões ativas nos Ajustes, encerre acessos em outros dispositivos e consulte os últimos 45 eventos de segurança.",
+      "Foram reforçados os limites de tentativas automatizadas e a confirmação de identidade ao trocar o autenticador ou código de reserva."
+    ]
+  },
+  {
     "version": "1.18.0",
     "date": "2026-12-27",
     "title": "Animações mais suaves na interface",

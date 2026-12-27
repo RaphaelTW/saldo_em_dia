@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SessionInfo, AccessEvent, FinancialEvent } from "./security.ts";
 
 export const categories = [
   "Moradia",
@@ -362,7 +363,12 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   return next;
 }
 export type Access = {
-  state: "anonymous" | "new" | "pending" | "locked" | "open" | "blocked" | "offline";
+  state: "anonymous" | "new" | "pending" | "locked" | "open" | "blocked" | "offline" | "mfa";
+  mfaEnabled?: boolean;
+  mfaExpires?: number;
+  sessions?: SessionInfo[];
+  accessHistory?: AccessEvent[];
+  financialHistory?: FinancialEvent[];
   blocked?: number;
   serverTime?: number;
   lockReason?: "login" | "code" | "extended" | null;

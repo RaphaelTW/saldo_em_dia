@@ -15,6 +15,7 @@ import { Buffer } from "node:buffer";
 import { TOTP, Secret } from "otpauth";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
 import { z } from "zod";
+import { deviceLabel, MAX_ACCESS_EVENTS, type AccessEvent, type SessionInfo } from "./security.ts";
 import {
   applyOp,
   withCurrentMonth,
@@ -149,12 +150,15 @@ type Account = {
   codeFailures: number;
   blocked: number;
   reason: "login" | "code" | "extended" | null;
-  sessions: { token: string; ends: number }[];
+  sessions: { token: string; ends: number; id?: string; started?: number; device?: string }[];
+  accessHistory?: AccessEvent[];
+  mfaEnabled?: boolean;
+  loginChallenge?: { id: string; expires: number };
   attempt?: Attempt;
   lastSent: number;
   backup: string;
   authenticator?: string;
-  pending?: { secret: string; expires: number };
+  pending?: { secret: string; expires: number; session?: string };
   lastStep: number;
   device?: z.infer<typeof channel>;
   push?: { digest: string; expires: number };
@@ -275,8 +279,11 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
       req.headers.get("x-real-ip") ||
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       "local";
-    const auth = post && action !== "change" && action !== "logout";
+    const auth = post && !["change", "logout", "securityOverview"].includes(String(action));
+    if (auth && !(await db.limit(index.pin("auth:global", "all"), 60, 900))) return slow();
     if (auth && !(await db.limit(index.pin("client", ip), 300, 45))) return slow();
+    if (auth && !(await db.limit(index.pin("owner:auth", owner), 300, 30))) return slow();
+    const device = deviceLabel(req.headers.get("user-agent") || "");
     const needsBook =
       (!post && !!same?.token && new URL(req.url).searchParams.get("view") !== "login") ||
       action === "change";
@@ -299,11 +306,15 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
       const session = same?.token
         ? a.sessions.find((s) => s.ends > now && s.token === tokenHash(same.token!))
         : undefined;
+      const event = (kind: AccessEvent["event"]) => {
+        a.accessHistory = [...(a.accessHistory || []), { at: now, event: kind, device }].slice(-MAX_ACCESS_EVENTS);
+      };
       const access = () => ({
         emailVerified: a.active,
         maskedEmail: maskEmail(a.email),
         push: !!a.device,
         totp: !!a.authenticator,
+        mfaEnabled: !!a.mfaEnabled,
         resendAt: a.lastSent + MIN,
         serverTime: Date.now(),
         viaLink: mail.viaLink,
@@ -313,7 +324,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
           store.open<Ledger>("entries", cipher),
           new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7),
         );
-      const opened = (book: string, ends: number, token?: string) =>
+      const opened = (book: string, ends: number, token?: string, backup?: string) =>
         json(
           {
             ...access(),
@@ -322,6 +333,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
             publicKey: vapid(key).publicKey,
             ledger: readBook(book),
             ends,
+            ...(backup ? { backup } : {}),
           },
           200,
           token ? index.seal("session", { owner, token, exp: ends }) : undefined,
@@ -369,7 +381,9 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
           a.codeFailures = 0;
           a.sessions = [];
           delete a.attempt;
+          delete a.loginChallenge;
           delete a.push;
+          event("blocked");
         }
         if (!(await write())) return null;
         return a.blocked > now ? lock() : kind === "login" ? badLogin() : wrongCode();
@@ -377,7 +391,12 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
       if (action === "logout") {
         if (session) {
           a.sessions = a.sessions.filter((s) => s !== session);
+          event("logout");
           if (!(await write())) continue;
+        }
+        if (same?.flow && a.loginChallenge?.id === same.flow) {
+          delete a.loginChallenge;
+          if (!(await write())) return conflict();
         }
         return json(guest, 200, "");
       }
@@ -398,6 +417,8 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         if (!row) return json(guest, 200, "");
         if (session && a.active)
           return needsBook ? opened(row.book!, session.ends) : json({ ...guest, canResume: true });
+        if (a.active && a.mfaEnabled && same?.flow && a.loginChallenge?.id === same.flow && a.loginChallenge.expires > now)
+          return json({ state: "mfa", maskedEmail: maskEmail(a.email), serverTime: now, mfaExpires: a.loginChallenge.expires });
         if (same?.flow && a.attempt?.id === same.flow && a.attempt.expires > now) {
           if (!a.active) return json({ ...access(), state: "pending", codeAvailable: true });
           return json({
@@ -421,16 +442,54 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
           if (r) return r;
           continue;
         }
+        if (a.mfaEnabled && a.authenticator) {
+          const id = random();
+          a.loginChallenge = { id, expires: now + 5 * MIN };
+          a.failures = 0;
+          if (!(await write())) continue;
+          return json({ state: "mfa", maskedEmail: maskEmail(a.email), serverTime: now, mfaExpires: a.loginChallenge.expires }, 200, flowCookie(id));
+        }
         const full = await db.load(owner, true);
         if (!full?.book || full.version !== row?.version) continue;
         const raw = random(),
           ends = Date.now() + AGE;
         a.sessions = a.sessions.filter((s) => s.ends > Date.now() && s !== session).slice(-5);
-        a.sessions.push({ token: tokenHash(raw), ends });
+        a.sessions.push({ token: tokenHash(raw), id: random(), ends, started: now, device });
+        event("login");
         a.failures = 0;
         a.codeFailures = 0;
         if (!(await write())) continue;
         return opened(full.book, ends, raw);
+      }
+      if (action === "verifyMfa") {
+        if (!row || !a.active || !a.mfaEnabled || !a.authenticator || !same?.flow ||
+            a.loginChallenge?.id !== same.flow || a.loginChallenge.expires <= now) return expired();
+        if (!/^\d{6}$/.test(code)) return problem(codeProblem);
+        let valid = false, backup: string | undefined;
+        if (d.method === "backup") {
+          valid = store.check(a.backup, "backup", code);
+          if (valid) {
+            backup = six();
+            a.backup = store.pin("backup", backup);
+          }
+        } else {
+          const delta = otp(a.authenticator).validate({ token: code, timestamp: now, window: 1 });
+          const step = delta === null ? -1 : Math.floor(now / 30000) + delta;
+          if (step > a.lastStep) { a.lastStep = step; valid = true; }
+        }
+        if (!valid) {
+          const r = await fail("code"); if (r) return r; continue;
+        }
+        const full = await db.load(owner, true);
+        if (!full?.book || full.version !== row.version) continue;
+        delete a.loginChallenge;
+        const raw = random(), ends = Date.now() + AGE;
+        a.sessions = a.sessions.filter(s => s.ends > now).slice(-5);
+        a.sessions.push({ token: tokenHash(raw), id: random(), ends, started: now, device });
+        a.failures = 0; a.codeFailures = 0;
+        event("login");
+        if (!(await write())) continue;
+        return opened(full.book, ends, raw, backup);
       }
       if (action === "register" || action === "resendActivation" || action === "requestEmail") {
         const signup = action !== "requestEmail";
@@ -546,10 +605,11 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
           a.password = await hash(pass, COST);
         }
         if (attempt.expires <= Date.now()) return invalidCode();
-        const backup = six();
-        finishPassword(a, store.pin("backup", backup));
+        const backup = activate || !a.mfaEnabled ? six() : undefined;
+        finishPassword(a, backup ? store.pin("backup", backup) : a.backup);
+        if (!activate) event("password");
         if (!(await write())) return conflict();
-        return json({ ...guest, activated: activate, unlocked: locked, changed: !activate, backup }, 200, "");
+        return json({ ...guest, activated: activate, unlocked: locked, changed: !activate, ...(backup ? {backup} : {}) }, 200, "");
       }
       if (action === "requestCode") {
         if (!a.device || a.lastPush + MIN > now) return json({ sent: true });
@@ -596,10 +656,11 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         }
         if (await compare(pass, a.password)) return problem("Escolha uma senha diferente da atual.");
         a.password = await hash(pass, COST);
-        const backup = six();
-        finishPassword(a, store.pin("backup", backup));
+        const backup = !a.mfaEnabled || d.method === "totp" || d.method === "backup" ? six() : undefined;
+        finishPassword(a, backup ? store.pin("backup", backup) : a.backup);
+        event("password");
         if (!(await write())) return conflict();
-        return json({ ...guest, changed: true, backup }, 200, "");
+        return json({ ...guest, changed: true, ...(backup ? {backup} : {}) }, 200, "");
       }
       if (!session || !a.active || !row) return expired();
       if (action === "change") {
@@ -609,6 +670,30 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         if (!(await write(ledger))) return conflict();
         return json({ ledger, revision: a.revision });
       }
+      const publicSessions = (): SessionInfo[] => a.sessions.filter(s => s.ends > now).map(s => ({
+        id: s.id || store.pin("session-id", s.token), device: s.device || "Aparelho anterior",
+        started: s.started, ends: s.ends, current: s === session,
+      }));
+      if (action === "securityOverview") return json({ sessions: publicSessions(), accessHistory: [...(a.accessHistory || [])].reverse() });
+      if (action === "revokeSession" || action === "revokeOthers") {
+        if (action === "revokeSession" && !publicSessions().some(s => !s.current && s.id === d.id)) return problem("Esta sessão não está mais ativa.");
+        a.sessions = a.sessions.filter(s => s === session || (action === "revokeSession" && (s.id || store.pin("session-id", s.token)) !== d.id && s.ends > now));
+        event("revoked");
+        if (!(await write())) continue;
+        return json({ sessions: publicSessions(), accessHistory: [...(a.accessHistory || [])].reverse() });
+      }
+      // As alterações que trocam o autenticador ou código de reserva exigem a senha atual
+      // e, se o 2FA já estiver ativo, um código inédito.
+      const reauth = async () => {
+        if (!pass || Buffer.byteLength(pass) > 72 || !(await compare(pass, a.password))) return false;
+        if (!a.mfaEnabled) return true;
+        if (!a.authenticator || !/^\d{6}$/.test(code)) return false;
+        const delta = otp(a.authenticator).validate({token: code, timestamp: now, window: 1});
+        const step = delta === null ? -1 : Math.floor(now / 30000) + delta;
+        if (step <= a.lastStep) return false;
+        a.lastStep = step;
+        return true;
+      };
       let out: object;
       if (action === "push") {
         const parsed = channel.safeParse(d.subscription);
@@ -620,11 +705,14 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         delete a.push;
         out = { push: !!a.device };
       } else if (action === "startAuthenticator") {
+        if (!(await reauth())) {
+          const r = await fail("code"); if (r) return r; continue;
+        }
         const secret = new Secret({ size: 20 }).base32;
-        a.pending = { secret, expires: now + DURATION };
+        a.pending = { secret, expires: now + DURATION, session: session.token };
         out = { uri: otp(secret).toString(), secret };
       } else if (action === "confirmAuthenticator") {
-        if (!a.pending || a.pending.expires <= now)
+        if (!a.pending || a.pending.expires <= now || a.pending.session !== session.token)
           return problem("O tempo acabou. Toque em configurar novamente para obter outro código.");
         const delta = otp(a.pending.secret).validate({ token: code, window: 1, timestamp: now });
         if (delta === null) {
@@ -633,11 +721,18 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
           continue;
         }
         a.authenticator = a.pending.secret;
+        a.mfaEnabled = true;
+        a.sessions = [session];
+        delete a.loginChallenge;
+        event("mfa");
         a.lastStep = Math.floor(now / 30000) + delta;
         delete a.pending;
         a.codeFailures = 0;
-        out = { totp: true };
+        out = { totp: true, mfaEnabled: true };
       } else if (action === "renewBackup") {
+        if (!(await reauth())) {
+          const r = await fail("code"); if (r) return r; continue;
+        }
         const backup = six();
         a.backup = store.pin("backup", backup);
         out = { backup };
@@ -660,6 +755,7 @@ function finishPassword(a: Account, backup: string) {
   a.codeFailures = 0;
   a.lastSent = 0;
   delete a.pending;
+  delete a.loginChallenge;
   delete a.attempt;
   delete a.push;
 }

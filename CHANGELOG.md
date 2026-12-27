@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.19.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.19.0) — Acesso em dois fatores e controle de sessões
+
+27 de dezembro de 2026
+
+- A autenticação em dois fatores agora protege a entrada com senha e código do autenticador, com opção de código de reserva.
+- Veja os aparelhos e sessões ativas nos Ajustes, encerre acessos em outros dispositivos e consulte os últimos 45 eventos de segurança.
+- Foram reforçados os limites de tentativas automatizadas e a confirmação de identidade ao trocar o autenticador ou código de reserva.
+
 ## [v1.18.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.18.0) — Animações mais suaves na interface
 
 27 de dezembro de 2026

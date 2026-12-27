@@ -3981,3 +3981,10 @@ input.p-field.p-field-touch.code {
 @media (prefers-reduced-motion: reduce) {
   .viewContent, .feedback.toast, .modal[open] { animation: none; transition: none; }
 }
+
+/* Histórico e dispositivos mantêm os controles de toque e o tema do sistema. */
+.securityEvents .p-list-row { align-items: flex-start; }
+.securityEvents .p-list-title { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.securityEvents small { color: var(--muted); font-size: .78rem; }
+.sessionInfo > div { flex: 1; min-width: 0; }
+.sessionInfo button { margin-top: 10px; }

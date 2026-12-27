@@ -190,7 +190,7 @@ export default function Dashboard() {
       setAccount(rest);
       const fromLogin = window.location.pathname === "/login";
       const route = readWorkspace(fromLogin ? "" : window.location.search);
-      const previewing = route.demo && rest.state !== "blocked" && rest.state !== "open";
+      const previewing = route.demo && rest.state !== "blocked" && rest.state !== "open" && rest.state !== "mfa";
       setDemo(previewing);
       if (rest.state === "open" && next) {
         save(next);
@@ -288,8 +288,10 @@ export default function Dashboard() {
       } catch {}
     };
     document.addEventListener("visibilitychange", check);
+    const sessionCheck = setInterval(check, 60000);
     return () => {
       clearTimeout(end);
+      clearInterval(sessionCheck);
       document.removeEventListener("visibilitychange", check);
     };
   }, [open, account.ends, account.revision, process, refresh, popup, announce, clearDeletion]);

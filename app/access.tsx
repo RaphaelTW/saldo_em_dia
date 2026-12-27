@@ -544,6 +544,7 @@ export function AccessForm({
       </div>
     );
   if (account.state === "pending") return <Activate account={account} call={call} />;
+  if (account.state === "mfa") return <MfaForm account={account} call={call} />;
   if (mode === "choose")
     return (
       <form
@@ -978,6 +979,34 @@ export function Backup({
     </Modal>
   );
 }
+function MfaForm({ account, call }: { account: Access; call: Call }) {
+  const [code, setCode] = useState(""), [backup, useBackup] = useState(false),
+    [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const offset = useMemo(() => account.serverTime ? Date.now() - account.serverTime : 0, [account.serverTime]);
+  const remaining = useCountdown((account.mfaExpires || 0) + offset);
+  return (
+    <form className="stack" noValidate aria-busy={busy} onSubmit={async e => {
+      e.preventDefault();
+      if (busy || !remaining) return;
+      if (code.length !== 6) return setError(codeProblem);
+      setBusy(true); setError("");
+      try { await call("verifyMfa", { code, method: backup ? "backup" : "totp" }); }
+      catch (e) { setError(friendlyError(e)); setCode(""); }
+      finally { setBusy(false); }
+    }}>
+      <h1>Confirme seu acesso</h1>
+      <p>{backup ? "Digite o código de reserva que você guardou." : "Abra seu aplicativo autenticador e informe o código atual."}</p>
+      <p className="helper">{account.maskedEmail} · {remaining ? "Código de acesso disponível por mais " + Math.ceil(remaining / 60) + " min." : "O prazo acabou. Volte ao login."}</p>
+      <CodeField code={code} set={v => { setCode(v); setError(""); }} />
+      <Note error={error} />
+      <Button kind="primary" type="submit" disabled={busy || !remaining}>{busy ? "Verificando…" : "Confirmar acesso"}</Button>
+      <Button disabled={busy || !remaining} onClick={() => { useBackup(!backup); setCode(""); setError(""); }}>{backup ? "Usar autenticador" : "Usar código de reserva"}</Button>
+      <button className="p-button p-button-borderless textBtn" type="button" disabled={busy} onClick={() => call("logout").catch(e => setError(friendlyError(e)))}>Voltar ao login</button>
+    </form>
+  );
+}
+const timeLabel = (time?: number) => time ? new Date(time).toLocaleString("pt-BR", {day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}) : "Não registrado";
+const accessLabels = {login:"Entrada confirmada",logout:"Sessão encerrada",revoked:"Outras sessões encerradas",blocked:"Acesso bloqueado",password:"Senha redefinida",mfa:"Autenticação em dois fatores configurada"};
 export function Security({ account, call, logout }: { account: Access; call: Call; logout: () => void }) {
   const [qr, setQr] = useState(""),
     [secret, setSecret] = useState(""),
@@ -985,7 +1014,10 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
     [result, setResult] = useState(""),
     [err, setErr] = useState(""),
     [busy, setBusy] = useState(false),
-    [renew, setRenew] = useState(false);
+    [reauth, setReauth] = useState<"authenticator" | "backup" | null>(null),
+    [currentPassword, setCurrentPassword] = useState(""),
+    [currentCode, setCurrentCode] = useState(""),
+    [revoke, setRevoke] = useState<string | null>(null);
   async function act(fn: () => Promise<unknown>, success = "") {
     setErr("");
     setResult("");
@@ -1003,6 +1035,28 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
     } finally {
       setBusy(false);
     }
+  }
+  useEffect(() => {
+    let active = true;
+    call("securityOverview").catch(e => { if (active) setErr(friendlyError(e)); });
+    return () => { active = false; };
+  }, []);
+  function verifyAction(mode: "authenticator" | "backup") {
+    setCurrentPassword(""); setCurrentCode(""); setReauth(mode); setErr("");
+  }
+  async function confirmReauth(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy || !currentPassword || (account.mfaEnabled && currentCode.length !== 6)) return;
+    const mode = reauth;
+    await act(async () => {
+      if (mode === "authenticator") {
+        const res = await call("startAuthenticator", {password: currentPassword, code: currentCode});
+        const QR = await import("qrcode");
+        setQr(await QR.toDataURL(res.uri!, {width:210,margin:2}));
+        setSecret(res.secret!);
+      } else await call("renewBackup", {password: currentPassword, code: currentCode});
+      setReauth(null); setCurrentPassword(""); setCurrentCode("");
+    });
   }
   return (
     <article className="panel setting stack">
@@ -1049,24 +1103,17 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
       )}
       <h3>Aplicativo autenticador</h3>
       <p>
-        {account.totp
-          ? "Autenticador vinculado. Uma nova configuração substitui a anterior depois da confirmação."
-          : "Use códigos temporários mesmo sem receber notificações."}
+        {account.mfaEnabled
+          ? "Autenticação em dois fatores ativa. Nas próximas entradas, você precisará da senha e do código temporário."
+          : account.totp ? "Seu autenticador anterior serve para recuperação. Configure para proteger também o login." : "Ative a autenticação em dois fatores para exigir senha e código ao entrar."}
       </p>
       {!qr ? (
         <Button
           disabled={busy}
-          onClick={() =>
-            act(async () => {
-              const res = await call("startAuthenticator");
-              const QR = await import("qrcode");
-              setQr(await QR.toDataURL(res.uri!, { width: 210, margin: 2 }));
-              setSecret(res.secret!);
-            })
-          }
+          onClick={() => verifyAction("authenticator")}
         >
           <QrCode />
-          {account.totp ? "Trocar autenticador" : "Configurar autenticador"}
+          {account.mfaEnabled ? "Trocar autenticador" : "Ativar autenticação em dois fatores"}
         </Button>
       ) : (
         <form
@@ -1083,7 +1130,7 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
               setQr("");
               setCode("");
               setSecret("");
-            }, "Agora você pode usar seu aplicativo autenticador para recuperar a senha.");
+            }, "Autenticação em dois fatores ativada. As outras sessões foram encerradas.");
           }}
         >
           <p>Escaneie o QR ou digite a chave no seu autenticador. Não compartilhe essa chave.</p>
@@ -1113,7 +1160,7 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
         </form>
       )}
       <Note error={err} success={result} />
-      <Button disabled={busy} onClick={() => setRenew(true)}>
+      <Button disabled={busy} onClick={() => verifyAction("backup")}>
         <KeyRound />
         Novo código de reserva
       </Button>
@@ -1121,20 +1168,44 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
         <LogOut />
         Sair do Saldo em Dia
       </Button>
-      {renew && (
-        <Modal title="Gerar novo código?" close={() => setRenew(false)}>
-          <div className="stack">
-            <p>O código de reserva anterior deixará de funcionar.</p>
-            <Button
-              kind="primary"
-              onClick={() => {
-                setRenew(false);
-                act(() => call("renewBackup"));
-              }}
-            >
-              Gerar código
-            </Button>
-          </div>
+      <h3>Dispositivos e sessões</h3>
+      <p>Veja as sessões ativas. O aparelho é identificado pelas informações do navegador; isso não comprova sua identidade.</p>
+      <Button disabled={busy} onClick={() => act(() => call("securityOverview"))}><Smartphone /> Atualizar sessões e histórico</Button>
+      {account.sessions && (
+        <div className="stack">
+          {account.sessions.map(session => (
+            <div className="boxText sessionInfo" key={session.id}>
+              <Smartphone size={20} />
+              <div>
+                <b>{session.device}{session.current ? " · Este acesso" : ""}</b>
+                <small>Entrada: {timeLabel(session.started)}</small>
+                <small>Expira: {timeLabel(session.ends)}</small>
+                {!session.current && <Button className="compact" disabled={busy} onClick={() => setRevoke(session.id)}>Encerrar sessão</Button>}
+              </div>
+            </div>
+          ))}
+          {account.sessions.some(x => !x.current) && <Button kind="danger" disabled={busy} onClick={() => setRevoke("others")}>Encerrar todas as outras sessões</Button>}
+        </div>
+      )}
+      <h3>Histórico de acessos</h3>
+      <p className="helper">São mantidos os últimos 45 eventos de segurança registrados a partir desta atualização.</p>
+      {account.accessHistory && (account.accessHistory.length ? <ul className="p-list p-list-touch p-list-inset securityEvents">
+        {account.accessHistory.map((event, i) => <li className="p-list-row" key={event.at + ":" + i}><span className="p-list-title">{accessLabels[event.event]}<small>{timeLabel(event.at)} · {event.device}</small></span></li>)}
+      </ul> : <p>Nenhum evento registrado ainda.</p>)}
+      {revoke && <Modal title="Encerrar acesso?" close={() => setRevoke(null)} busy={busy}>
+        <div className="stack"><p>O acesso selecionado precisará fazer login novamente. Esta sessão será mantida.</p>
+          <Button kind="danger" disabled={busy} onClick={() => act(async () => { await call(revoke === "others" ? "revokeOthers" : "revokeSession", {id:revoke}); setRevoke(null); }, "Sessão encerrada.")}>Encerrar</Button>
+          <Button disabled={busy} onClick={() => setRevoke(null)}>Cancelar</Button></div>
+      </Modal>}
+      {reauth && (
+        <Modal title={reauth === "backup" ? "Gerar novo código de reserva" : "Confirme sua identidade"} close={() => {setReauth(null);setCurrentPassword("");setCurrentCode("");}} busy={busy}>
+          <form className="stack" noValidate onSubmit={confirmReauth}>
+            <p>{reauth === "backup" ? "O código de reserva anterior deixará de funcionar." : "Confirme sua senha antes de configurar o autenticador."}</p>
+            <Password value={currentPassword} setValue={setCurrentPassword} busy={busy} />
+            {account.mfaEnabled && <CodeField code={currentCode} set={setCurrentCode} />}
+            <Note error={err} />
+            <Button type="submit" kind="primary" disabled={busy || !currentPassword || (!!account.mfaEnabled && currentCode.length !== 6)}>{busy ? "Verificando…" : "Continuar"}</Button>
+          </form>
         </Modal>
       )}
     </article>

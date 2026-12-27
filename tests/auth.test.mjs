@@ -170,7 +170,7 @@ test("E-mail, reserva e autenticador respeitam as finalidades dos códigos", asy
   const { api, signup, login } = harness();
   const backup = await signup();
   await login();
-  const otp = URI.parse((await api("startAuthenticator")).uri);
+  const otp = URI.parse((await api("startAuthenticator", {password})).uri);
   assert.equal((await api("confirmAuthenticator", { code: otp.generate() })).totp, true);
   await api("logout");
   assert.equal((await api("reset", { email, code: backup, password: next, method: "backup" })).changed, true);
@@ -226,4 +226,48 @@ test("Um reenvio que falha preserva o código anterior e o intervalo entre pedid
   assert.equal((await api("resendActivation")).status, 503);
   assert.equal((await api("resendActivation")).status, 429);
   assert.equal((await api("activate", { code })).activated, true);
+});
+
+test("2FA exige desafio vinculado ao navegador, rejeita reutilização e encerra outras sessões", async (t) => {
+  const { api, signup, login, browser } = harness();
+  const backup = await signup();
+  await login();
+  const other = browser();
+  await login(email, other);
+  const auth = URI.parse((await api("startAuthenticator", {password})).uri);
+  assert.equal((await api("confirmAuthenticator", {code:auth.generate()})).mfaEnabled, true);
+  assert.equal((await other()).state, "new");
+  await api("logout");
+  assert.equal((await api("login", {email,password})).state, "mfa");
+  assert.equal((await api()).state, "mfa");
+  assert.equal((await browser()("verifyMfa",{code:auth.generate()})).status, 401);
+  assert.equal((await browser(api.cookie())("change",{change:{op:"addMonth",month:"2028-01"},revision:0})).status,401);
+  assert.equal((await api("verifyMfa",{code:auth.generate()})).status,403);
+  const nextTime = Date.now()+31000;
+  t.mock.method(Date,"now",()=>nextTime);
+  assert.equal((await api("verifyMfa",{code:auth.generate({timestamp:nextTime})})).state,"open");
+  assert.equal((await browser(api.cookie())("verifyMfa",{code:auth.generate({timestamp:nextTime})})).status,401);
+  await api("logout");
+  assert.equal((await api("login",{email,password})).state,"mfa");
+  const recovery = await api("verifyMfa",{code:backup,method:"backup"});
+  assert.equal(recovery.state,"open");
+  assert.match(recovery.backup,/^\d{6}$/);
+  await api("logout");
+  assert.equal((await api("login",{email,password})).state,"mfa");
+  assert.equal((await api("verifyMfa",{code:backup,method:"backup"})).status,403);
+});
+
+test("Sessões expõem identificador público, não token, e revogação vale no servidor", async () => {
+  const { api, signup, login, browser } = harness();
+  await signup(); await login();
+  const other = browser(); await login(email, other);
+  const overview = await api("securityOverview");
+  assert.equal(overview.sessions.length,2);
+  assert.equal(overview.sessions.filter(s=>s.current).length,1);
+  assert.ok(overview.sessions.every(s=>s.id && !s.token));
+  assert.equal(overview.accessHistory.filter(e=>e.event==="login").length,2);
+  assert.equal((await api("revokeSession",{id:overview.sessions.find(s=>s.current).id})).status,400);
+  assert.equal((await api("revokeOthers")).sessions.length,1);
+  assert.equal((await other()).state,"new");
+  assert.equal((await api()).state,"open");
 });
