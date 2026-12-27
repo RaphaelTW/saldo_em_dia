@@ -4043,3 +4043,5 @@ input.p-field.p-field-touch.code {
 .reservePlanner {background:var(--soft);margin-bottom:12px}
 .reservePlanner h3 {display:flex;align-items:center;gap:8px}
 .reservePlanner .balanceGrid {grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}
+.importPreview {display:grid;gap:8px;max-height:42vh;overflow:auto;overscroll-behavior:contain;padding:4px}
+.importPreview .financeRow {min-width:0}

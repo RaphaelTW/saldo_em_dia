@@ -166,7 +166,19 @@ const recurrence = z
     until: z.string().regex(validMonth).optional(),
   })
   .strict();
+const importExpense=fieldsBase.pick({name:true,date:true,cents:true,category:true,split:true,paid:true}).strict().refine(e=>e.cents!==null&&e.cents>=e.split);
+export const importRowSchema=z.discriminatedUnion("kind",[z.object({kind:z.literal("expense"),entry:importExpense}).strict(),z.object({kind:z.literal("income"),income:incomeFields.omit({walletId:true})}).strict()]);
+export type ImportedRow=z.infer<typeof importRowSchema>;
+export function importKey(row:ImportedRow){
+  const normalized=(v:string)=>v.trim().normalize("NFC").toLocaleLowerCase("pt-BR");
+  if(row.kind==="expense"){const e=row.entry;return JSON.stringify(["expense",normalized(e.name),e.date,e.cents,e.split,normalized(e.category)]);}
+  const e=row.income;return JSON.stringify(["income",normalized(e.name),e.date,e.cents]);
+}
+export function knownImportKeys(ledger:Ledger){
+  return new Set([...ledger.entries.map(e=>importKey({kind:"expense",entry:e})),...(ledger.incomes||[]).map(e=>importKey({kind:"income",income:e}))]);
+}
 export const command = z.discriminatedUnion("op", [
+  z.object({op:z.literal("importRows"),rows:z.array(importRowSchema).min(1).max(200),allowDuplicates:z.boolean().optional()}).strict(),
   z.object({op:z.literal("saveWallet"),id:id.optional(),wallet:walletFields}).strict(),
   z.object({op:z.literal("deleteWallet"),id}).strict(),
   z.object({op:z.literal("saveCard"),id:id.optional(),card:cardFields}).strict(),
@@ -374,7 +386,22 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   }
   let changed: Plan | undefined;
   const skipped = new Set<string>();
-  if(c.op==="saveWallet"||c.op==="saveCard"){
+  if(c.op==="importRows"){
+    const known=knownImportKeys(ledger);
+    for(const row of c.rows){
+      const key=importKey(row);
+      if(!c.allowDuplicates&&known.has(key))continue;
+      known.add(key);
+      const id=crypto.randomUUID();
+      if(row.kind==="expense"){
+        const e=row.entry;validCategory(e.category);addMonth(e.date.slice(0,7));
+        entries.push({...e,id,series:id});
+      }else{
+        addMonth(row.income.date.slice(0,7));incomes.push({...row.income,id});
+      }
+    }
+    if(entries.length===ledger.entries.length&&incomes.length===(ledger.incomes||[]).length)throw new InputError("Nenhum lançamento novo. Confira as duplicidades.");
+  }else if(c.op==="saveWallet"||c.op==="saveCard"){
     if(c.op==="saveWallet"){
       const i=c.id?wallets.findIndex(w=>w.id===c.id):-1;
       if(c.id&&i<0)throw new InputError("Carteira não encontrada.");
@@ -558,7 +585,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   }
   const next: Ledger = { months: Array.from(periods).sort(), entries, ...(plans.length ? { plans } : {}),
     ...(incomes.length?{incomes}:{}),...(customCategories.length?{customCategories}:{}),...(budgets.length?{budgets}:{}),...(goals.length?{goals}:{}),...(wallets.length?{wallets}:{}),...(cards.length?{cards}:{}),...(transfers.length?{transfers}:{}) };
-  if(incomes.length>12000||budgets.length>3600||goals.length>100||wallets.length>50||cards.length>50||transfers.length>12000)throw new InputError("Limite de registros atingido.");
+  if(entries.length>12000||incomes.length>12000||budgets.length>3600||goals.length>100||wallets.length>50||cards.length>50||transfers.length>12000)throw new InputError("Limite de registros atingido.");
   if (!fits(next))
     throw new InputError("Sua lista está cheia. Exporte uma cópia antes de excluir despesas antigas.");
   return next;

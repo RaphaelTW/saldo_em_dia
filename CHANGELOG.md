@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.6.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.6.0) — Importação de CSV e Excel
+
+27 de dezembro de 2026
+
+- Importe receitas e despesas de arquivos CSV e Excel com prévia dos dados e confirmação antes de salvar.
+- Confira linhas inválidas, possíveis duplicidades e categorias não encontradas. A importação não executa fórmulas nem envia a planilha inteira.
+
 ## [v2.5.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.5.0) — Carteiras, cartões e saldo acumulado
 
 27 de dezembro de 2026

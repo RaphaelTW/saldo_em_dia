@@ -42,6 +42,7 @@ import { Manage, MonthPicker, type Popup } from "./forms";
 import { BalanceCard, CategoryTools, FinanceWorkspace, type FinanceTab } from "./finance";
 import { GlobalSearch } from "./search";
 import type { SearchResult } from "@/lib/search";
+import { ImportPanel } from "./import";
 import { Privacy } from "./privacy";
 import { AccessForm, LockScreen, Backup, Security, request, friendlyError, type Call } from "./access";
 import {
@@ -564,6 +565,7 @@ export default function Dashboard() {
                       pick={setMonthView}
                       add={() => dialog({ type: "month" })}
                     />
+                    {view===1&&<ImportPanel ledger={ledger} show={show} busy={busy} submit={submit}/>}
                     <Button kind="primary" className="newButton" onClick={() => dialog({ type: "edit" })}>
                       <Plus />
                       Nova despesa

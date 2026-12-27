@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.6.0",
+    "date": "2026-12-27",
+    "title": "Importação de CSV e Excel",
+    "changes": [
+      "Importe receitas e despesas de arquivos CSV e Excel com prévia dos dados e confirmação antes de salvar.",
+      "Confira linhas inválidas, possíveis duplicidades e categorias não encontradas. A importação não executa fórmulas nem envia a planilha inteira."
+    ]
+  },
+  {
     "version": "2.5.0",
     "date": "2026-12-27",
     "title": "Carteiras, cartões e saldo acumulado",

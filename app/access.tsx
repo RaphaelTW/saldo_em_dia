@@ -48,7 +48,7 @@ export async function request(
       action
         ? {
             method: "POST",
-            headers: { "content-type": "application/json", "x-lume": "1", ...(action === "restoreBackup" ? {"x-lume-backup":"1"} : {}) },
+            headers: { "content-type": "application/json", "x-lume": "1", ...(action === "restoreBackup" ? {"x-lume-backup":"1"} : {}), ...(action==="change"&&(fields.change as {op?:string}|undefined)?.op==="importRows"?{"x-lume-import":"1"}:{}) },
             body: JSON.stringify({ action, ...fields }),
             cache: "no-store",
           }

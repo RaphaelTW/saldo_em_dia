@@ -231,7 +231,8 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
     )
       return problem(retryMessage, 403);
     const larger = post && req.headers.get("x-lume-backup") === "1" && !!req.headers.get("cookie");
-    const limit = larger ? 1410000 : 8192;
+    const importing = post && req.headers.get("x-lume-import") === "1" && !!req.headers.get("cookie");
+    const limit = larger ? 1410000 : importing ? 120000 : 8192;
     const tooLarge = () => problem("O arquivo ou texto é grande demais. Escolha um arquivo menor.", 413);
     if (Number(req.headers.get("content-length")) > limit) return tooLarge();
     let d: Record<string, unknown> = {};
@@ -250,7 +251,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
       }
       try { d = JSON.parse(raw); } catch { return problem(retryMessage); }
       if (!d || typeof d.action !== "string") return problem(retryMessage);
-      if(size>8192 && d.action!=="restoreBackup") return tooLarge();
+      if(size>8192 && d.action!=="restoreBackup" && !(importing && size<=120000 && d.action==="change" && (d.change as {op?:string}|undefined)?.op==="importRows")) return tooLarge();
     }
     const action = d.action;
     const cookie = req.headers
