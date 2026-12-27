@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.3.1",
+    "date": "2026-12-27",
+    "title": "Guia atualizado do Saldo em Dia",
+    "changes": [
+      "O README ganhou um guia organizado com seções expansíveis, links para o aplicativo e a demonstração e indicadores de versão.",
+      "A documentação agora reúne a gestão financeira, a busca global, a reserva de emergência e os cuidados de segurança e privacidade."
+    ]
+  },
+  {
     "version": "2.3.0",
     "date": "2026-12-27",
     "title": "Planeje sua reserva de emergência",

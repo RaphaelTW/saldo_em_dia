@@ -1,43 +1,140 @@
+<div align="center">
+
 # Saldo em Dia
 
-Controle financeiro pessoal em português para organizar despesas, acompanhar vencimentos e consultar o que já foi pago. Funciona no celular e no computador, com temas claro e escuro.
+**Organize suas contas. Acompanhe seu saldo. Planeje seus próximos meses.**
 
-## Acesso
+[![Versão atual](https://img.shields.io/github/v/release/RaphaelTW/saldo_em_dia?color=7548e7&label=vers%C3%A3o)](https://github.com/RaphaelTW/saldo_em_dia/releases/latest)
+[![Licença MIT](https://img.shields.io/github/license/RaphaelTW/saldo_em_dia?color=7548e7)](LICENSE)
+[![Puppertino](https://img.shields.io/badge/Interface-Puppertino-7548e7)](https://puppertino.com/docs/)
+[![React](https://img.shields.io/badge/React-Vite-7548e7)](https://react.dev/)
 
-A interface em React e Vite roda na Vercel. O PostgreSQL, o Vault, a função de servidor e o serviço de confirmação ficam no Supabase. O acesso funciona com e-mail e senha, sem depender da conta do ChatGPT. O código do repositório é público. Os dados de cada conta ficam separados.
+[**Abrir o aplicativo**](https://saldo-em-dia-raphaeltw.vercel.app/) · [Demonstração](https://saldo-em-dia-raphaeltw.vercel.app/?demonstracao=1&tela=inicio) · [Novidades e versões](CHANGELOG.md)
 
-1. Selecione **Criar conta** e informe o e-mail. Escolha uma senha com 12 caracteres ou mais, incluindo maiúscula, minúscula, número e símbolo. O limite do bcrypt é de 72 bytes.
-2. No modo pessoal, abra o link do Supabase no mesmo navegador em que iniciou o cadastro. Copie os seis dígitos exibidos e cole na tela de confirmação. Com um remetente Brevo configurado, os seis dígitos chegam diretamente na mensagem.
-3. Guarde o código de reserva em lugar seguro e entre com seu e-mail e senha. Uma conta pendente não pode abrir despesas.
-4. Se esquecer a senha, abra **Esqueci minha senha**, informe o e-mail e repita a verificação. Defina uma senha diferente. A troca encerra as sessões e gera outro código de reserva.
+</div>
 
-O prazo da confirmação é de 10 minutos. Aguarde pelo menos um minuto entre envios. Após três erros de login, o servidor bloqueia a conta por 10 minutos. Nesse período, o código de e-mail correto e a nova senha permitem voltar a entrar. Um código incorreto durante esse bloqueio soma 10 minutos ao tempo restante e suspende novas tentativas até o fim. Fora desse período, três erros de código bloqueiam o acesso por 10 minutos.
+## Índice
+
+- [O que você pode fazer](#o-que-você-pode-fazer)
+- [Como usar](#como-usar)
+- [Segurança e acesso](#segurança-e-acesso)
+- [Backup, exportação e privacidade](#backup-exportação-e-privacidade)
+- [Instalação](#instalação) · [Supabase](#supabase) · [Vercel](#vercel)
+- [Privacidade](#privacidade) · [Publicar uma nova versão](#publicar-uma-nova-versão) · [Licença](#licença)
+
+## O que você pode fazer
+
+| Área | Recursos |
+| --- | --- |
+| Receitas | Salário, rendas extras, recebimentos únicos ou recorrentes, marcação de valor recebido. |
+| Despesas | Cadastro, edição, divisão, pagamento, repetição fixa ou variável, parcelas e desfazer exclusão. |
+| Visão geral | Saldo previsto e realizado, total de despesas, pagas, pendentes e valores a preencher. |
+| Busca global | Encontre receitas e despesas em todos os meses por nome, categoria, data e situação. |
+| Planejamento | Orçamentos por categoria, metas, reserva de emergência, projeções e calendário financeiro. |
+| Personalização | Categorias e ícones personalizados, temas claro, escuro e alto contraste, valores ocultáveis. |
+| Exportação | CSV, Excel (.xlsx), PDF editável e JSON; backup completo e restauração. |
+| Aplicativo | PWA instalável no computador e celular, interface responsiva, indicadores de carregamento. |
+| Segurança | E-mail confirmado, senha forte, 2FA opcional, sessões revogáveis, histórico de acessos e auditoria, exclusão confirmada por e-mail. |
+
+A interface em React e Vite usa componentes Puppertino, roda na Vercel e tem a área pessoal armazenada no Supabase. Não é necessário conectar uma conta bancária nem usar uma conta do ChatGPT.
 
 ## Como usar
 
-Toque no número da versão ao lado do nome do aplicativo no login ou do título da página no painel. O [histórico de novidades](https://saldo-em-dia-raphaeltw.vercel.app/#novidades) mostra a versão atual e as mudanças anteriores. Você também pode ler o [histórico no GitHub](CHANGELOG.md).
+<details open>
+<summary><strong>Primeiros passos: despesas e receitas</strong></summary>
 
-1. Escolha o mês e toque em **Nova despesa**. Informe o nome da conta, a data, a categoria e o valor total.
-2. Ative **Repetir todo mês** para uma conta recorrente. Defina um último mês ou deixe **Sem término**.
-3. Para uma conta compartilhada, ative **Dividir despesa** e informe o número de pessoas. Só a sua parte entra no resumo.
-4. Marque a caixa de pagamento ao quitar a conta. Isso atualiza o registro e os totais. O aplicativo não realiza transações.
+1. Escolha o mês e toque em **Nova despesa**. Informe nome da conta, data, categoria e valor.
+2. Marque a caixa de pagamento ao quitar a conta. Use **Relatórios → Receitas** para cadastrar o salário ou outros recebimentos e marcar o que já recebeu.
+3. Na **Visão geral**, consulte o saldo previsto (receitas previstas menos despesas conhecidas) e o realizado (recebido menos pago).
+4. Use a lupa ao lado do título para pesquisar em todos os meses. Os resultados abrem o lançamento.
+5. Toque na versão no rodapé para consultar o changelog.
 
-| Exemplo fictício | Opção | O que acontece no mês seguinte |
+</details>
+
+<details>
+<summary><strong>Contas recorrentes, parcelas e divisão</strong></summary>
+
+| Exemplo fictício | Opção | Próximo mês |
 | --- | --- | --- |
-| Fatura do cartão no dia 10 | Valor variável | O dia se repete e o valor fica em branco. |
-| Curso de R$ 135,90 no dia 18 | Valor fixo | A mensalidade reaparece com o mesmo valor, pendente. |
+| Fatura do cartão no dia 10 | Valor variável | Repete o dia; o valor fica em branco. |
+| Curso de R$ 135,90 | Valor fixo | Repete o valor, pendente. |
+| Compra de R$ 600 em 3 parcelas | Parcelamento | Gera três lançamentos mensais. |
 
-Toque em **A preencher** para registrar o valor daquele mês e, se desejar, marcar a conta como paga. Valores desconhecidos ficam fora das somas. O painel sinaliza os totais parciais e oferece um filtro para conferir as contas sem valor.
+Ative **Repetir todo mês** para uma conta recorrente, com fim definido ou sem término. Para uma conta compartilhada, use **Dividir despesa**: apenas a sua parte entra no resumo. Toque em **A preencher** para registrar o valor do mês. Valores desconhecidos ficam fora das somas e o aplicativo sinaliza totais parciais.
 
-Um vencimento no dia 31 passa para o último dia nos meses mais curtos. No mês seguinte, volta ao dia 31 quando possível. A edição comum muda apenas o mês selecionado. **Editar recorrência** permite atualizar as próximas previsões. Ao encerrar uma série, os pagamentos futuros e as edições manuais são preservados.
+Um vencimento no dia 31 passa para o último dia dos meses mais curtos e volta quando possível. **Editar recorrência** permite atualizar previsões futuras. Ao encerrar uma série, pagamentos futuros e edições manuais são preservados. A opção **Duplicar mês** evita repetir despesas da mesma série.
 
-O calendário inicial vai de dezembro de 2026 a dezembro de 2027. Use o seletor para adicionar meses. A opção **Duplicar mês** evita repetir uma conta que já pertence à mesma série.
+O calendário inicial contém dezembro de 2026 a dezembro de 2027. Adicione outros meses pelo seletor.
 
-Toque em **Total do mês**, **Pago** ou **Pendente** para abrir as despesas correspondentes. O olho no cartão principal permite ocultar os valores. No computador, o botão de três linhas abre e fecha o menu lateral. No celular, use as cinco abas na parte de baixo da tela. A ajuda, o tema e a conta ficam no alto.
+</details>
 
-Em **Apoiar** no rodapé, a doação voluntária usa o mesmo [QR Code do Cyclop Guardian](https://github.com/RaphaelTW/cyclop-guardian/blob/main/assets/images/donation-pix.svg) e sua chave Pix pública. A cópia só ocorre por clique ou toque. O aplicativo não processa pagamentos nem registra transações. Se adaptar o projeto, troque ou remova tanto a chave quanto o QR Code e confira o destinatário.
+<details>
+<summary><strong>Planejamento financeiro e reserva de emergência</strong></summary>
+
+- Em **Categorias**, crie categorias próprias e limites de gastos mensais.
+- Em **Relatórios → Metas**, crie objetivos e atualize quanto já guardou.
+- Na **Reserva de emergência**, escolha entre 1 e 24 meses de cobertura. A estimativa usa as despesas conhecidas do mês selecionado, pode estar incompleta e pode ser ajustada antes de salvar. A meta não movimenta valores nem altera o saldo.
+- Em **Projeção**, veja uma estimativa dos próximos meses. Em **Calendário**, consulte pagamentos e recebimentos por dia.
+
+</details>
+
+<details>
+<summary><strong>Celular, computador e acessibilidade</strong></summary>
+
+Instale o aplicativo pelo botão de instalação quando o navegador permitir. No computador, abra e feche o menu lateral pelo botão de três linhas. No celular, use as cinco abas inferiores. A tela atual e o mês permanecem selecionados ao atualizar o navegador.
+
+Alterne os temas claro, escuro e alto contraste. Use o olho do painel para ocultar valores. As telas usam animações suaves e respeitam a preferência por movimento reduzido.
+
+</details>
+
+## Segurança e acesso
+
+1. Crie uma conta com e-mail e senha de 12 caracteres ou mais, com maiúscula, minúscula, número e símbolo. O limite da senha no bcrypt é de 72 bytes.
+2. Confirme o endereço com o código. No modo de envio padrão, abra o link recebido no mesmo navegador para ver os seis números; com remetente Brevo configurado, o código chega diretamente na mensagem.
+3. Guarde o código de reserva em local privado. Contas não confirmadas não acessam o painel.
+4. Ative a autenticação de dois fatores em **Ajustes**, usando um aplicativo autenticador. Consulte sessões ativas, histórico de acessos e encerre acessos de outros dispositivos.
+5. Se esquecer a senha, solicite a recuperação e escolha uma senha diferente. A troca encerra as sessões; o código de reserva é renovado conforme o método de recuperação e a proteção da conta.
+
+As confirmações do aplicativo valem por 10 minutos. Aguarde ao menos um minuto entre pedidos. Três erros de login ou de código provocam bloqueio de 10 minutos. Quando o bloqueio é por senha, a recuperação por e-mail pode permitir o desbloqueio; um erro no código durante aquele bloqueio acrescenta 10 minutos de espera.
+
+<details>
+<summary><strong>Como funciona a exclusão definitiva</strong></summary>
+
+1. Abra **Ajustes → Excluir minha conta**.
+2. Informe a senha atual e solicite o código por e-mail.
+3. Informe os seis números, o código do autenticador (se 2FA estiver ativo) e digite **EXCLUIR**.
+4. Somente a confirmação final remove os dados ativos da conta e encerra todos os acessos. O código é exclusivo da exclusão, vinculado à sessão, expira em 10 minutos e pode ser cancelado. Três erros bloqueiam o acesso.
+
+</details>
+
+## Backup, exportação e privacidade
+
+Exporte as despesas para CSV simples, Excel com cabeçalho roxo e linhas alternadas, PDF com campos editáveis ou JSON. O CSV não preserva formatação; edições no PDF não recalculam os totais nem retornam ao sistema. Em **Ajustes**, baixe o backup completo (meses, despesas, receitas, recorrências, categorias, limites e metas) ou restaure um arquivo de backup. A restauração substitui os dados existentes e exige confirmação. O histórico financeiro registra alterações confirmadas sem expor valores ou senhas.
+
+A demonstração usa dados fictícios e perde alterações ao recarregar.
+
+<details>
+<summary><strong>Apoiar o projeto</strong></summary>
+
+Em **Apoiar**, no rodapé, a doação voluntária usa o mesmo [QR Code do Cyclop Guardian](https://github.com/RaphaelTW/cyclop-guardian/blob/main/assets/images/donation-pix.svg) e sua chave Pix pública. O valor é livre; o aplicativo não processa pagamentos nem registra transações. Se adaptar o código, troque ou remova a chave e o QR Code e confira o destinatário.
+
+</details>
 
 ## Instalação
+
+<details>
+<summary><strong>Ver arquitetura do aplicativo</strong></summary>
+
+~~~mermaid
+flowchart LR
+    A["Celular ou computador"] --> B["React + Puppertino · Vercel"]
+    B --> C["API · Supabase Edge Function"]
+    C --> D["PostgreSQL · dados cifrados"]
+    C --> E["Verificação por e-mail"]
+    C --> F["Vault · segredos de servidor"]
+~~~
+
+</details>
 
 Use Node.js 22.13 ou superior. Instale com `npm ci`, execute `npm test` e valide com `npm run build`. O comando `npm run dev` abre a interface local com um proxy para a função local do Supabase. Defina o segredo local `SALDO_ORIGIN` com a origem exata que o navegador mostra, incluindo porta. O servidor local do Supabase usa a porta 54321 por padrão. Use um banco de desenvolvimento, separado da produção.
 
@@ -59,7 +156,9 @@ Use Node.js 22.13 ou superior. Instale com `npm ci`, execute `npm test` e valide
 
 ## Privacidade
 
-Registre apenas descrições simples e valores. Não guarde cartões, documentos nem dados bancários. Os arquivos exportados ficam sem senha. A demonstração usa dados fictícios e perde alterações ao recarregar.
+O Saldo em Dia é um organizador pessoal, não um banco, meio de pagamento ou serviço de aconselhamento financeiro. Registre somente nomes simples, datas, categorias e valores. Não informe números de cartão, documentos, chaves privadas ou credenciais bancárias. O código público do GitHub não contém os lançamentos dos usuários.
+
+Os dados da conta são separados e cifrados no servidor; os arquivos exportados e backups baixados não têm senha. Guarde-os em local privado. As preferências opcionais de tema e menu só ficam gravadas no aparelho com consentimento. Cookies essenciais permitem a sessão segura. A exclusão remove os dados do banco ativo, mas cópias de infraestrutura podem permanecer durante o prazo de retenção aplicável.
 
 ## Publicar uma nova versão
 

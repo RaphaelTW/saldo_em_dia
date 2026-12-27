@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.3.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.3.1) — Guia atualizado do Saldo em Dia
+
+27 de dezembro de 2026
+
+- O README ganhou um guia organizado com seções expansíveis, links para o aplicativo e a demonstração e indicadores de versão.
+- A documentação agora reúne a gestão financeira, a busca global, a reserva de emergência e os cuidados de segurança e privacidade.
+
 ## [v2.3.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.3.0) — Planeje sua reserva de emergência
 
 27 de dezembro de 2026
