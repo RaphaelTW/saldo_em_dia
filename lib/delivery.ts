@@ -7,7 +7,7 @@ export class DeliveryError extends Error {
 }
 export interface Mail {
   viaLink: boolean;
-  send(to: string, kind: "activate" | "recover", code: string, verifier: string): Promise<void>;
+  send(to: string, kind: "activate" | "recover" | "delete", code: string, verifier: string): Promise<void>;
   exchange(code: string, verifier: string): Promise<string>;
 }
 export function delivery(url: string, key: string, origin: string, from: string, apiKey: string): Mail {

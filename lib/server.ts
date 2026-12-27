@@ -158,6 +158,7 @@ type Account = {
   mfaEnabled?: boolean;
   loginChallenge?: { id: string; expires: number };
   attempt?: Attempt;
+  deletion?: { id:string; session:string; expires:number; digest?:string; verifier?:string };
   lastSent: number;
   backup: string;
   authenticator?: string;
@@ -329,6 +330,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         resendAt: a.lastSent + MIN,
         serverTime: Date.now(),
         viaLink: mail.viaLink,
+        deletionExpires: a.deletion && session?.token === a.deletion.session && a.deletion.expires > now ? a.deletion.expires : 0,
       });
       const readBook = (cipher: string) =>
         withCurrentMonth(
@@ -392,6 +394,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
           a.codeFailures = 0;
           a.sessions = [];
           delete a.attempt;
+          delete a.deletion;
           delete a.loginChallenge;
           delete a.push;
           event("blocked");
@@ -573,6 +576,17 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
       const attempt = a.attempt;
       const matches = !!(attempt && same?.flow && attempt.id === same.flow && attempt.expires > now);
       if (action === "exchange") {
+        const deletion=a.deletion;
+        if(session && a.active && deletion?.session===session.token && deletion.verifier && deletion.expires>now && mail.viaLink) {
+          try {
+            if(await mail.exchange(code,deletion.verifier)!==a.email) return invalidCode();
+          } catch { return invalidCode(); }
+          const value=six();
+          deletion.digest=store.pin("delete",deletion.id+"|"+value);
+          delete deletion.verifier;
+          if(deletion.expires<=Date.now() || !(await write())) return conflict();
+          return json({verification:value,expires:deletion.expires,purpose:"delete"});
+        }
         if (!matches || !attempt?.verifier || !mail.viaLink) return invalidCode();
         try {
           const confirmed = await mail.exchange(code, attempt.verifier);
@@ -707,9 +721,39 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         a.lastStep = step;
         return true;
       };
+      if (action === "requestDeletion") {
+        if (!pass || Buffer.byteLength(pass)>72 || !(await compare(pass,a.password))) {
+          const r=await fail("code");if(r)return r.status===403?problem("A senha atual não confere. Confira e tente novamente.",403):r;continue;
+        }
+        if(a.lastSent+MIN>now) return problem("Aguarde um minuto antes de solicitar outro código.",429);
+        if(!(await db.limit(index.pin("delivery",ip),3600,10)) || !(await db.limit("emails:"+new Date(now).toISOString().slice(0,10),86400,280))) return slow();
+        const id=random(),value=six(),verifier=mail.viaLink?random():"";
+        a.lastSent=now;
+        a.deletion={id,session:session.token,expires:now+DURATION,...(verifier?{verifier}:{digest:store.pin("delete",id+"|"+value)})};
+        if(!(await write())) return conflict();
+        try { await mail.send(a.email,"delete",value,verifier); }
+        catch(error) {
+          delete a.deletion;
+          await db.put({owner,version:row.version+1,account:store.seal("account",a),active:a.active});
+          return deliveryProblem(error);
+        }
+        return json({sent:true,deletionExpires:now+DURATION,resendAt:now+MIN,serverTime:now,viaLink:mail.viaLink});
+      }
+      if (action === "cancelDeletion") {
+        if (a.deletion?.session===session.token) {
+          delete a.deletion;
+          if(!(await write())) continue;
+        }
+        return json({deletionExpires:0});
+      }
       if (action === "deleteAccount") {
         if (d.confirmation !== "EXCLUIR") return problem("Digite EXCLUIR para confirmar.");
-        if (!(await reauth())) { const r=await fail("code"); if(r) return r; continue; }
+        const deletion=a.deletion, emailCode=typeof d.emailCode==="string"?d.emailCode:"";
+        if(!deletion || deletion.session!==session.token || deletion.expires<=now) return problem("Solicite um novo código de exclusão por e-mail.",403);
+        if(!deletion.digest) return problem("Abra o link recebido por e-mail neste mesmo navegador para ver o código.");
+        if(!/^\d{6}$/.test(emailCode)) return problem("Digite os seis números do código recebido por e-mail.");
+        if(!store.check(deletion.digest,"delete",deletion.id+"|"+emailCode) || !(await reauth())) { const r=await fail("code"); if(r) return r; continue; }
+        if(deletion.expires<=Date.now()) return invalidCode();
         if (!(await db.remove(owner,row.version,a.email))) return conflict();
         return json({...guest,deleted:true},200,"");
       }
@@ -787,5 +831,6 @@ function finishPassword(a: Account, backup: string) {
   delete a.pending;
   delete a.loginChallenge;
   delete a.attempt;
+  delete a.deletion;
   delete a.push;
 }

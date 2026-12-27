@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.2.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.2.0) — Confirmação segura de exclusão
+
+27 de dezembro de 2026
+
+- A exclusão definitiva exige senha, um código do e-mail cadastrado e a confirmação escrita.
+- O código vale por 10 minutos, é vinculado ao aparelho que pediu e pode ser cancelado. Três erros bloqueiam o acesso.
+- Se a autenticação de dois fatores estiver ativa, ela continua obrigatória.
+
 ## [v2.1.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.1.0) — Busca em todos os meses
 
 27 de dezembro de 2026

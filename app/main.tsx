@@ -18,6 +18,7 @@ const link =
   location.hash.includes("access_token=");
 if (link) history.replaceState(null, "", "/confirmar");
 function Verification() {
+  const [purpose,setPurpose]=useState("");
   const [digits, set] = useState(""),
     [failed, fail] = useState(false),
     [copy, mark] = useState<"idle" | "done" | "manual">("idle");
@@ -27,15 +28,15 @@ function Verification() {
       return;
     }
     request("exchange", { code })
-      .then((r) => (r.verification ? set(r.verification) : fail(true)))
+      .then((r) => {if(r.verification){set(r.verification);setPurpose(r.purpose||"");}else fail(true);})
       .catch(() => fail(true));
   }, []);
-  const back = () => location.replace("/");
+  const back = () => location.replace(purpose==="delete"?"/?tela=ajustes":"/");
   return (
     <div className={"app " + themeClasses(initialTheme())}>
       <LockScreen theme={null} privacy={back} cookies={back}>
         <div className="stack centered">
-          {failed || digits ? <h1>{failed ? "Link indisponível" : "Código de verificação"}</h1> : <AuthSkeleton verification />}
+          {failed || digits ? <h1>{failed ? "Link indisponível" : purpose==="delete" ? "Código para excluir a conta" : "Código de verificação"}</h1> : <AuthSkeleton verification />}
           {failed ? (
             <p>
               Abra o link mais recente no mesmo navegador em que você pediu o código. Se já usou o link ou
@@ -45,7 +46,7 @@ function Verification() {
             <>
               <strong className="code">{digits}</strong>
               <p>
-                Copie os seis dígitos e cole na tela que solicitou a confirmação. Não compartilhe este código.
+                {purpose==="delete"?"Copie os seis números e volte a Ajustes → Excluir minha conta. O link não exclui nada automaticamente.":"Copie os seis dígitos e cole na tela que solicitou a confirmação."} Não compartilhe este código.
               </p>
               <Button
                 kind="primary"

@@ -16,10 +16,11 @@ export function senderFrom(from: unknown, key: unknown): Sender | null {
   return { from: email, key: key.trim() };
 }
 
-type MailKind = "activate" | "recover" | "setup";
+type MailKind = "activate" | "recover" | "delete" | "setup";
 const titles: Record<MailKind, string> = {
   activate: "Confirme seu e-mail",
   recover: "Redefina sua senha",
+  delete: "Confirme a exclusão da sua conta",
   setup: "Teste de envio",
 };
 
@@ -33,6 +34,8 @@ export async function sendMail(sender: Sender, to: string, kind: MailKind, code?
     ? "Esta mensagem confirma o envio de e-mails pelo Saldo em Dia. Nenhuma senha foi alterada."
     : kind === "recover"
       ? "Use este código no Saldo em Dia para criar uma nova senha."
+      : kind === "delete"
+      ? "Use este código somente se quiser excluir definitivamente sua conta do Saldo em Dia. Receber esta mensagem não exclui nada."
       : "Digite este código no Saldo em Dia para confirmar seu endereço de e-mail.";
   const safety =
     "O código vale por 10 minutos e só pode ser usado uma vez. Não o compartilhe. Se você não fez este pedido, ignore esta mensagem.";

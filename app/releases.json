@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.2.0",
+    "date": "2026-12-27",
+    "title": "Confirmação segura de exclusão",
+    "changes": [
+      "A exclusão definitiva exige senha, um código do e-mail cadastrado e a confirmação escrita.",
+      "O código vale por 10 minutos, é vinculado ao aparelho que pediu e pode ser cancelado. Três erros bloqueiam o acesso.",
+      "Se a autenticação de dois fatores estiver ativa, ela continua obrigatória."
+    ]
+  },
+  {
     "version": "2.1.0",
     "date": "2026-12-27",
     "title": "Busca em todos os meses",

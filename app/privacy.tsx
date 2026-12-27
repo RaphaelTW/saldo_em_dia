@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Archive, Download, History, Trash2 } from "lucide-react";
 import { backupArchive, parseBackup, InputError, type Access, type BackupArchive } from "@/lib/ledger";
 import { type Call, friendlyError } from "./access";
@@ -7,7 +7,12 @@ import { Button, Modal, Note } from "./ui";
 const actions = {save:"Despesa cadastrada ou alterada",pay:"Pagamento atualizado",delete:"Despesa excluída",duplicate:"Despesa duplicada",copy:"Despesas copiadas",addMonth:"Mês adicionado",restore:"Backup restaurado",saveIncome:"Receita cadastrada ou alterada",deleteIncome:"Receita excluída",saveCategory:"Categoria personalizada salva",deleteCategory:"Categoria excluída",setBudget:"Orçamento atualizado",saveGoal:"Meta atualizada",deleteGoal:"Meta excluída",installments:"Parcelas criadas"};
 export function Privacy({account,call}:{account:Access;call:Call}) {
   const [removing,setRemoving]=useState(false),[archive,setArchive]=useState<BackupArchive|null>(null),[restoreRevision,setRestoreRevision]=useState<number|undefined>(),[password,setPassword]=useState(""),[code,setCode]=useState(""),[confirmation,setConfirmation]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
-  const reset=()=>{setArchive(null);setRemoving(false);setPassword("");setCode("");setConfirmation("");};
+  const [emailCode,setEmailCode]=useState("");
+  const [now,setNow]=useState(Date.now());
+  useEffect(()=>{if(!removing)return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[removing]);
+  const sent=!!account.deletionExpires&&account.deletionExpires>now;
+  const wait=Math.max(0,Math.ceil(((account.resendAt||0)-now)/1000));
+  const reset=()=>{setArchive(null);setRemoving(false);setPassword("");setCode("");setConfirmation("");setEmailCode("");};
   async function act(fn:()=>Promise<void>,message="") {
     setBusy(true);setError("");setSuccess("");
     try{await fn();setSuccess(message);}catch(e){setError(friendlyError(e));}finally{setBusy(false);}
@@ -35,9 +40,16 @@ export function Privacy({account,call}:{account:Access;call:Call}) {
       reset();
     },"Backup restaurado. Seus dados financeiros foram substituídos.");
   }
+  async function sendDeletion() {
+    await act(async()=>{await call("requestDeletion",{password});setEmailCode("");setNow(Date.now());},"Mensagem de confirmação enviada. Confira sua caixa de entrada.");
+  }
+  async function cancelDeletion() {
+    if(sent) await act(async()=>{await call("cancelDeletion");reset();});
+    else reset();
+  }
   async function deleteAccount(e:React.FormEvent) {
-    e.preventDefault();if(busy||confirmation!=="EXCLUIR")return;
-    await act(async()=>{await call("deleteAccount",{confirmation,password,code});reset();});
+    e.preventDefault();if(busy||!sent||emailCode.length!==6||confirmation!=="EXCLUIR")return;
+    await act(async()=>{await call("deleteAccount",{confirmation,password,code,emailCode});reset();});
   }
   return <article className="panel setting stack">
     <h2><Archive/> Backup e privacidade</h2>
@@ -56,16 +68,20 @@ export function Privacy({account,call}:{account:Access;call:Call}) {
     </ul>:<p className="helper">Nenhuma alteração registrada até agora.</p>}
     <h3>Excluir minha conta</h3>
     <p>Apague os lançamentos, o histórico e o cadastro da sua conta. Todos os dispositivos serão desconectados. Guarde um backup antes de excluir.</p>
-    <Button kind="danger" disabled={busy} onClick={()=>{reset();setError("");setRemoving(true);}}><Trash2/> Excluir minha conta</Button>
-    {removing&&<Modal title="Excluir conta definitivamente" close={()=>{reset();setError("");}} busy={busy}>
+    <Button kind="danger" disabled={busy} onClick={()=>{reset();setError("");setSuccess("");setRemoving(true);}}><Trash2/> Excluir minha conta</Button>
+    {removing&&<Modal title="Excluir conta definitivamente" close={()=>{void cancelDeletion();}} busy={busy}>
       <form className="stack" onSubmit={deleteAccount}>
         <p>Esta ação não pode ser desfeita pelo Saldo em Dia. Seus dados serão removidos do banco ativo. Cópias de infraestrutura e registros técnicos podem permanecer pelo prazo de retenção do serviço.</p>
         <label>Senha atual<input className="p-field p-field-touch" autoComplete="current-password" type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
+        <p className="helper">Confirme o pedido com o código enviado ao seu e-mail cadastrado ({account.maskedEmail}).</p>
+        <Button disabled={busy||!password||wait>0} onClick={sendDeletion}>{wait>0?"Reenviar em "+wait+"s":sent?"Reenviar código":"Enviar código por e-mail"}</Button>
+        {sent&&<><p className="helper">{account.viaLink?"Abra o link no mesmo navegador e copie o código exibido.":"Digite o código de seis números que chegou no e-mail."} Válido por {Math.ceil(((account.deletionExpires||0)-now)/60000)} min.</p>
+        <label>Código do e-mail<input className="p-field p-field-touch" autoComplete="one-time-code" inputMode="numeric" maxLength={6} required value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\D/g,""))}/></label></>}
         {account.mfaEnabled&&<label>Código do autenticador<input className="p-field p-field-touch" autoComplete="one-time-code" inputMode="numeric" maxLength={6} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))}/></label>}
         <label>Digite EXCLUIR<input className="p-field p-field-touch" autoComplete="off" value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label>
-        <Note error={error}/>
-        <Button kind="danger" type="submit" disabled={busy||confirmation!=="EXCLUIR"||!password||(!!account.mfaEnabled&&code.length!==6)}>Excluir definitivamente</Button>
-        <Button disabled={busy} onClick={reset}>Cancelar</Button>
+        <Note error={error} success={success}/>
+        <Button kind="danger" type="submit" disabled={busy||!sent||emailCode.length!==6||confirmation!=="EXCLUIR"||!password||(!!account.mfaEnabled&&code.length!==6)}>Excluir definitivamente</Button>
+        <Button disabled={busy} onClick={cancelDeletion}>Cancelar</Button>
       </form>
     </Modal>}
     {archive&&<Modal title="Restaurar backup" close={()=>{reset();setError("");}} busy={busy}>

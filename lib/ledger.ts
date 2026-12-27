@@ -515,6 +515,8 @@ export type Access = {
   accessHistory?: AccessEvent[];
   financialHistory?: FinancialEvent[];
   deleted?: boolean;
+  deletionExpires?: number;
+  purpose?: "activate"|"recover"|"delete";
   blocked?: number;
   serverTime?: number;
   lockReason?: "login" | "code" | "extended" | null;

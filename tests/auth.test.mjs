@@ -295,7 +295,7 @@ test("Backup e restauração só funcionam na conta autenticada; auditoria regis
 });
 
 test("Exclusão exige confirmação e senha atuais, remove somente a própria conta e revoga todos os aparelhos",async()=>{
-  const {api,browser,signup,login,data}=harness();
+  const {api,browser,signup,login,data,mails}=harness();
   await signup();await login();
   const second=browser(),other=browser();
   await login(email,second);
@@ -303,8 +303,15 @@ test("Exclusão exige confirmação e senha atuais, remove somente a própria co
   assert.equal(data.size,2);
   assert.equal((await browser()("deleteAccount",{password,confirmation:"EXCLUIR"})).status,401);
   assert.equal((await api("deleteAccount",{password,confirmation:"SIM"})).status,400);
-  assert.equal((await api("deleteAccount",{password:"incorreta",confirmation:"EXCLUIR"})).status,403);
-  const deleted=await api("deleteAccount",{password,confirmation:"EXCLUIR"});
+  assert.equal((await api("deleteAccount",{password,confirmation:"EXCLUIR"})).status,403);
+  assert.equal((await api("requestDeletion",{password:"incorreta"})).status,403);
+  const sent=await api("requestDeletion",{password});
+  assert.equal(sent.sent,true);assert.equal(sent.verification,undefined);assert.equal(mails.at(-1).kind,"delete");
+  const emailCode=mails.at(-1).value;
+  assert.equal((await second("deleteAccount",{password,confirmation:"EXCLUIR",emailCode})).status,403);
+  assert.equal((await api("deleteAccount",{password,confirmation:"EXCLUIR",emailCode:wrong(emailCode)})).status,403);
+  assert.equal(data.size,2);
+  const deleted=await api("deleteAccount",{password,confirmation:"EXCLUIR",emailCode});
   assert.equal(deleted.deleted,true);assert.equal(data.size,1);
   assert.notEqual((await second()).state,"open");
   assert.equal((await other()).state,"open");
@@ -324,4 +331,29 @@ test("O servidor salva novas finanças com auditoria, bloqueia outras contas e r
   for(const op of ops){result=await api("change",{change:op,revision:result.revision});assert.equal(result.status,200);assert.equal(result.financialHistory[0].action,op.op);}
   const data=await api("backupData"), archive=backupArchive(data.ledger);assert.equal(archive.ledger.incomes.length,2);assert.equal(archive.ledger.entries.length,2);assert.equal(archive.version,2);
   const r=await api("restoreBackup",{archive,password,confirmation:"RESTAURAR",revision:data.revision});assert.equal(r.status,200);assert.deepEqual(r.ledger,data.ledger);
+});
+
+test("Exclusão por link não apaga dados, exige sessão de origem e pode ser cancelada",async()=>{
+  const {api,browser,mails,data}=harness(true);
+  await api("register",{email,password});
+  const activate=await api("exchange",{code:"ficticio"});
+  await api("activate",{code:activate.verification});await api("login",{email,password});
+  const requested=await api("requestDeletion",{password});
+  assert.equal(requested.sent,true);assert.equal((await api()).deletionExpires,requested.deletionExpires);
+  assert.equal((await browser()("exchange",{code:"ficticio"})).status,401);
+  const r=await api("exchange",{code:"ficticio"});
+  assert.equal(r.purpose,"delete");assert.match(r.verification,/^\d{6}$/);assert.equal(data.size,1);
+  assert.equal((await api("exchange",{code:"ficticio"})).status,403);
+  assert.equal((await api("cancelDeletion")).deletionExpires,0);
+  assert.equal((await api("deleteAccount",{password,confirmation:"EXCLUIR",emailCode:r.verification})).status,403);
+  assert.equal(data.size,1);
+});
+test("Três códigos incorretos de exclusão bloqueiam a conta e preservam os dados",async()=>{
+  const {api,mails,data,signup,login}=harness();
+  await signup();await login();await api("requestDeletion",{password});
+  const emailCode=wrong(mails.at(-1).value);
+  const params={password,confirmation:"EXCLUIR",emailCode};
+  assert.equal((await api("deleteAccount",params)).status,403);
+  assert.equal((await api("deleteAccount",params)).status,403);
+  const blocked=await api("deleteAccount",params);assert.equal(blocked.status,429);assert.equal(blocked.state,"blocked");assert.equal(data.size,1);
 });
