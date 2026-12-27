@@ -411,6 +411,7 @@ export type Access = {
   sessions?: SessionInfo[];
   accessHistory?: AccessEvent[];
   financialHistory?: FinancialEvent[];
+  deleted?: boolean;
   blocked?: number;
   serverTime?: number;
   lockReason?: "login" | "code" | "extended" | null;

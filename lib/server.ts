@@ -707,6 +707,12 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         a.lastStep = step;
         return true;
       };
+      if (action === "deleteAccount") {
+        if (d.confirmation !== "EXCLUIR") return problem("Digite EXCLUIR para confirmar.");
+        if (!(await reauth())) { const r=await fail("code"); if(r) return r; continue; }
+        if (!(await db.remove(owner,row.version,a.email))) return conflict();
+        return json({...guest,deleted:true},200,"");
+      }
       if (action === "restoreBackup") {
         if (d.confirmation !== "RESTAURAR") return problem("Digite RESTAURAR para confirmar.");
         if (d.revision !== a.revision || !row.book) return conflict();

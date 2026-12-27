@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.21.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.21.0) — Exclusão segura da conta
+
+27 de dezembro de 2026
+
+- Exclua sua própria conta em Ajustes, após confirmar a senha, digitar EXCLUIR e fornecer um código do autenticador se o 2FA estiver ativo.
+- A exclusão remove suas despesas, repetições, histórico, cadastro e sessões do banco ativo, desconectando todos os aparelhos.
+- Baixe um backup antes de excluir. O arquivo poderá ser restaurado em uma nova conta.
+
 ## [v1.20.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.20.0) — Backup e histórico financeiro
 
 27 de dezembro de 2026

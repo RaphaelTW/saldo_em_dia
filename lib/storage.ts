@@ -5,6 +5,7 @@ export interface Storage {
   limit(bucket: string, seconds: number, cap: number): Promise<boolean>;
   load(owner: string, book: boolean): Promise<Row | null>;
   put(row: Row): Promise<boolean>;
+  remove(owner:string, version:number, email:string):Promise<boolean>;
 }
 export function postgres(url: string, secret: string): Storage {
   const headers = {
@@ -46,6 +47,9 @@ export function postgres(url: string, secret: string): Storage {
           "&limit=1",
       );
       return results[0] || null;
+    },
+    async remove(p_owner,p_version,p_email) {
+      return (await api("rpc/saldo_delete_account","POST",{p_owner,p_version,p_email}))===true;
     },
     async put({ version, owner, ...data }) {
       const row = { ...data, version: version + 1, updated_at: new Date().toISOString() };

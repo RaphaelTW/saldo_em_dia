@@ -304,6 +304,7 @@ export default function Dashboard() {
     if (k !== authEpoch.current)
       throw new InputError("Seu acesso mudou em outra tela. Atualize a página para continuar.");
     process(res);
+    if(res.deleted) { window.history.replaceState(null,"","/"); announce("Sua conta foi excluída e todos os aparelhos foram desconectados."); }
     if (res.error) {
       if (res.state === "new") announce(res.error, true);
       throw new InputError(res.error);

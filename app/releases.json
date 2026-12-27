@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.21.0",
+    "date": "2026-12-27",
+    "title": "Exclusão segura da conta",
+    "changes": [
+      "Exclua sua própria conta em Ajustes, após confirmar a senha, digitar EXCLUIR e fornecer um código do autenticador se o 2FA estiver ativo.",
+      "A exclusão remove suas despesas, repetições, histórico, cadastro e sessões do banco ativo, desconectando todos os aparelhos.",
+      "Baixe um backup antes de excluir. O arquivo poderá ser restaurado em uma nova conta."
+    ]
+  },
+  {
     "version": "1.20.0",
     "date": "2026-12-27",
     "title": "Backup e histórico financeiro",

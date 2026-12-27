@@ -26,6 +26,10 @@ function harness(viaLink = false) {
       data.set(row.owner, { ...old, ...row, version: row.version + 1 });
       return true;
     },
+    async remove(id,version) {
+      if(data.get(id)?.version!==version)return false;
+      return data.delete(id);
+    },
     async limit() {
       return true;
     },
@@ -288,4 +292,20 @@ test("Backup e restauração só funcionam na conta autenticada; auditoria regis
   assert.equal((await api("restoreBackup",{...params,archive:{...archive,version:99}})).status,400);
   const result=await api("restoreBackup",params);assert.equal(result.ledger.entries.length,1);assert.equal(result.financialHistory[0].action,"restore");
   assert.equal((await api("securityOverview")).financialHistory.length,3);
+});
+
+test("Exclusão exige confirmação e senha atuais, remove somente a própria conta e revoga todos os aparelhos",async()=>{
+  const {api,browser,signup,login,data}=harness();
+  await signup();await login();
+  const second=browser(),other=browser();
+  await login(email,second);
+  await signup("outra@example.invalid",other);await login("outra@example.invalid",other);
+  assert.equal(data.size,2);
+  assert.equal((await browser()("deleteAccount",{password,confirmation:"EXCLUIR"})).status,401);
+  assert.equal((await api("deleteAccount",{password,confirmation:"SIM"})).status,400);
+  assert.equal((await api("deleteAccount",{password:"incorreta",confirmation:"EXCLUIR"})).status,403);
+  const deleted=await api("deleteAccount",{password,confirmation:"EXCLUIR"});
+  assert.equal(deleted.deleted,true);assert.equal(data.size,1);
+  assert.notEqual((await second()).state,"open");
+  assert.equal((await other()).state,"open");
 });
