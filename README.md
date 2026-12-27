@@ -199,7 +199,7 @@ Cada mudança tem um commit, uma tag e uma release próprios. As notas em `app/r
 
 ## Evolução da experiência e qualidade
 
-- O tutorial Driver.js apresenta as telas no primeiro acesso da conta e pode ser reaberto em Ajustes. O menu de atalhos lista Alt + 1 a 5, Alt + B, Alt + N e Alt + H.
+- O tutorial Driver.js apresenta as telas no primeiro acesso da conta, após os avisos iniciais, e pode ser reaberto em Ajustes → Ver tutorial novamente ou no menu Ajuda. O menu de atalhos lista Alt + 1 a 5, Alt + B, Alt + N e Alt + H.
 - A lixeira mantém até 500 receitas e despesas excluídas; restaurar recupera um lançamento avulso, sem reativar séries. A lixeira faz parte do backup. Remover definitivamente exige confirmação.
 - A sessão expira após 15 minutos sem interação real; consultas automáticas não renovam o limite. O servidor verifica a validade independentemente da tela.
 - Lembretes PWA são opcionais, em um aparelho de confiança por conta. O job das 09h (São Paulo) envia um aviso genérico quando existe alguma despesa pendente hoje ou amanhã. Depende de permissão do navegador e Web Push; no iPhone, instale o PWA. Não se garante entrega pontual por parte do navegador ou do sistema operacional. O job processa até 500 contas com lembretes por partição hexadecimal, com até 16 partições.

@@ -4056,7 +4056,9 @@ input.p-field.p-field-touch.code {
 .saldo-tour .driver-popover-description{color:inherit;line-height:1.5}
 .saldo-tour .driver-popover-footer button{background:#7242df;color:white;border:1px solid transparent;border-radius:12px;text-shadow:none;font-weight:650;padding:8px 12px;min-height:40px}
 .saldo-tour .driver-popover-footer button:focus-visible,.saldo-tour .driver-popover-close-btn:focus-visible{outline:3px solid #b99cff;outline-offset:2px}
-@media(prefers-color-scheme:dark){.driver-popover.saldo-tour{background:#261d3a;color:#f5efff}}
+.driver-popover.saldo-tour-dark{background:#261d3a;color:#f5efff}
+.driver-popover.saldo-tour-contrast{background:#111;color:#fff;border:2px solid #fff}
+.saldo-tour-contrast .driver-popover-footer button{background:#fff;color:#111;border-color:#fff}
 .captchaDialog{max-width:min(400px,calc(100vw - 24px));width:100%;border:1px solid #8e70cf;border-radius:24px;padding:24px;background:#fff;color:#251b39;box-shadow:0 20px 60px #18112455}
 .captchaDialog::backdrop{background:#1c13388c;backdrop-filter:blur(5px)}
 .captchaDialog button{margin-top:12px;width:100%}

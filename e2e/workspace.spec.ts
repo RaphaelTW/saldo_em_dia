@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import {empty} from "../lib/ledger";
 test.beforeEach(async({page})=>{
  await page.route("**/api/lume**",r=>r.fulfill({json:{state:"new",viaLink:true}}));
 });
@@ -14,10 +15,11 @@ test("demonstração, navegação persistente, atalhos e tutorial",async({page,i
  const cookies=page.getByRole("button",{name:"Só essenciais"});if(await cookies.isVisible())await cookies.click();
  await expect(page.getByRole("heading",{name:"Despesas",exact:true})).toBeVisible();
  await page.reload();
+ if(await cookies.isVisible())await cookies.click();
  await expect(page.getByRole("heading",{name:"Despesas",exact:true})).toBeVisible();
  if(!isMobile){await page.keyboard.press("Alt+b");await expect(page.getByRole("dialog")).toBeVisible();await page.keyboard.press("Escape");}
  await page.getByRole("button",{name:"Ajustes",exact:true}).filter({visible:true}).first().click();
- await page.getByRole("button",{name:"Iniciar tutorial interativo"}).click();
+ await page.getByRole("button",{name:"Ver tutorial novamente"}).click();
  await expect(page.locator(".driver-popover")).toBeVisible();
  await page.keyboard.press("Escape");
 });
@@ -41,4 +43,26 @@ test("exclusão, lixeira e restauração",async({page})=>{
  await expect(trash.getByText("QA Fictícia",{exact:true})).toBeVisible();
  await trash.getByRole("button",{name:"Restaurar",exact:true}).click();
  await expect(trash.getByText("Nenhum lançamento na lixeira.")).toBeVisible();
+});
+
+test("tutorial automático no primeiro acesso, concluído e disponível em Ajustes",async({page})=>{
+ let seen=false,completed=0;
+ await page.route("**/api/lume**",async route=>{
+  const data=route.request().postDataJSON();
+  if(data?.action==="completeTour"){seen=true;completed++;return route.fulfill({json:{tourSeen:true}});}
+  return route.fulfill({json:{state:"open",tourSeen:seen,ledger:empty(),ends:Date.now()+86400000,idleEnds:Date.now()+900000,serverTime:Date.now(),maskedEmail:"t•••@example.invalid"}});
+ });
+ await page.goto("/");
+ const cookies=page.getByRole("button",{name:"Só essenciais"}); await cookies.click();
+ await expect(page.locator(".driver-popover")).toContainText("Bem-vindo ao Saldo em Dia!");
+ const next=page.getByRole("button",{name:"Próximo",exact:true});
+ while(await next.isVisible()){await next.click();if(await page.getByRole("button",{name:"Concluir",exact:true}).isVisible())break;}
+ await page.getByRole("button",{name:"Concluir",exact:true}).click();
+ await expect.poll(()=>completed).toBe(1);
+ await page.reload();if(await cookies.isVisible())await cookies.click();
+ await expect(page.getByRole("heading",{name:"Visão geral"})).toBeVisible();
+ await expect(page.locator(".driver-popover")).toHaveCount(0);
+ await page.getByRole("button",{name:"Ajustes",exact:true}).filter({visible:true}).first().click();
+ await page.getByRole("button",{name:"Ver tutorial novamente"}).click();
+ await expect(page.locator(".driver-popover")).toContainText("Bem-vindo ao Saldo em Dia!");
 });

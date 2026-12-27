@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.8.2",
+    "date": "2026-12-27",
+    "title": "Ajuda guiada no primeiro acesso",
+    "changes": [
+      "Conheça o sistema com um tutorial automático ao entrar pela primeira vez, após os avisos iniciais.",
+      "Reveja o tutorial em Ajustes ou em Ajuda, com instruções adaptadas ao celular, computador e tema do sistema."
+    ]
+  },
+  {
     "version": "2.8.1",
     "date": "2026-12-27",
     "title": "Ajuste das verificações automáticas",

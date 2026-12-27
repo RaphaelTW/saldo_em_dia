@@ -81,6 +81,7 @@ export default function Dashboard() {
   const [searchOpen,setSearchOpen]=useState(false);
   const [shortcutHelp,setShortcutHelp]=useState(false);
   const tourLaunched=useRef(false), tourStop=useRef<(()=>void)|null>(null);
+  const [tourRequested,setTourRequested]=useState(false);
   const [searchIncome,setSearchIncome]=useState<Income|null>(null);
   const [financeTab,setFinanceTab]=useState<FinanceTab>(()=>typeof window==="undefined"?"reports":financeSection(window.location.search));
   const [view, setView] = useState(0),
@@ -364,19 +365,35 @@ export default function Dashboard() {
     if (action === "login" && res.state === "open") announce("Você entrou na sua conta.");
     return res;
   };
+  const tourBlocked=!!(notice||popup||backup||details||searchOpen||shortcutHelp||pwa.help);
   function tutorial(){
-    if(tourStop.current)return;
+    if(tourStop.current||tourRequested)return;
+    close();
     navigate(0);
-    setTimeout(()=>{void import("./tutorial").then(({startTutorial})=>{
-      tourStop.current=startTutorial(()=>{tourStop.current=null;if(open)void call("completeTour").catch(()=>{});});
-    }).catch(()=>announce("Não foi possível abrir o tutorial. Tente novamente.",true));},200);
+    setTourRequested(true);
   }
+  // O primeiro acesso espera a área pessoal e os avisos de segurança ficarem livres.
   useEffect(()=>{
     if(!open){tourLaunched.current=false;return;}
-    if(account.tourSeen===false&&!tourLaunched.current&&!notice&&!popup){
+    if(ready&&account.tourSeen!==true&&!tourLaunched.current&&!tourBlocked){
       tourLaunched.current=true;tutorial();
     }
-  },[open,account.tourSeen,notice,popup]);
+  },[open,ready,account.tourSeen,tourBlocked]);
+  useEffect(()=>{
+    if(showAccess){setTourRequested(false);return;}
+    if(!tourRequested||view!==0||tourBlocked||!ready)return;
+    let cancelled=false;
+    void import("./tutorial").then(({startTutorial})=>{
+      if(cancelled)return;
+      tourStop.current=startTutorial((seen)=>{
+        tourStop.current=null;
+        if(cancelled)return;
+        setTourRequested(false);
+        if(seen&&open&&account.tourSeen!==true)void call("completeTour").catch(()=>announce("Não foi possível salvar sua preferência de tutorial. Você pode revê-lo em Ajustes.",true));
+      });
+    }).catch(()=>{if(!cancelled){setTourRequested(false);announce("Não foi possível abrir o tutorial. Tente novamente em Ajustes.",true);}});
+    return ()=>{cancelled=true;tourStop.current?.();tourStop.current=null;};
+  },[tourRequested,view,showAccess,tourBlocked,ready]);
   useEffect(()=>{
     if(showAccess){tourStop.current?.();setShortcutHelp(false);return;}
     const listener=(e:KeyboardEvent)=>{
@@ -719,8 +736,8 @@ export default function Dashboard() {
                         <CircleHelp />
                         Como usar o Saldo em Dia
                       </Button>
+                      <Button onClick={tutorial}><CircleHelp />Ver tutorial novamente</Button>
                       <TrashPanel ledger={ledger} busy={busy} show={show} submit={submit}/>
-                      <Button onClick={tutorial}>Iniciar tutorial interativo</Button>
                       <Button onClick={()=>setShortcutHelp(true)}>Atalhos de teclado</Button>
                       {open&&<p className="helper">Sua sessão é bloqueada após 15 minutos de inatividade.</p>}
                     </article>
@@ -810,6 +827,7 @@ export default function Dashboard() {
       {popup?.type === "help" && (
         <Modal title="Como usar o Saldo em Dia" close={close}>
           <div className="stack info">
+            <Button kind="primary" onClick={tutorial}><CircleHelp />Ver tutorial interativo</Button>
             {!open && (
               <>
                 <p>A demonstração é temporária. Entre para acessar sua lista pessoal.</p>

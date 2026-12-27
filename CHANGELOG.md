@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.8.2](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.8.2) — Ajuda guiada no primeiro acesso
+
+27 de dezembro de 2026
+
+- Conheça o sistema com um tutorial automático ao entrar pela primeira vez, após os avisos iniciais.
+- Reveja o tutorial em Ajustes ou em Ajuda, com instruções adaptadas ao celular, computador e tema do sistema.
+
 ## [v2.8.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.8.1) — Ajuste das verificações automáticas
 
 27 de dezembro de 2026
