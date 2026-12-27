@@ -3938,3 +3938,46 @@ input.p-field.p-field-touch.code {
   @keyframes skeletonBreath { from { opacity: .65; } to { opacity: 1; } }
 }
 .contrast :is(.skeletonBar, .skeletonCircle, .skeletonRing) { border-color: currentColor; animation: none; }
+
+/* Movimento curto de interface: preserva os componentes Puppertino, que já
+   possuem estados, foco, switches líquidos e suporte a movimento reduzido. */
+.app {
+  --motion-quick: 150ms;
+  --motion-panel: 240ms;
+  --motion-curve: cubic-bezier(.2, .75, .25, 1);
+}
+.viewContent { min-width: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  /* A chave é a tela, não o número de despesas, filtro ou tema. */
+  .viewContent { animation: viewReveal var(--motion-panel) var(--motion-curve); }
+  @keyframes viewReveal {
+    from { opacity: .76; translate: 0 6px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  .main :is(.btn.p-button, .iconBtn, .p-sidebar-row, .p-tab-bar__tab),
+  .sidebar .p-sidebar-row {
+    transition-property: background-color, color, border-color, box-shadow, transform;
+    transition-duration: var(--motion-quick);
+    transition-timing-function: var(--motion-curve);
+  }
+  .main :is(.btn.p-button, .iconBtn):not(:disabled):active {
+    transform: scale(.97);
+  }
+  .records .state {
+    transition: color var(--motion-quick) ease, background-color var(--motion-quick) ease, border-color var(--motion-quick) ease;
+  }
+  .modal[open] { animation: dialogReveal var(--motion-panel) var(--motion-curve); }
+  @keyframes dialogReveal {
+    from { opacity: .78; translate: 0 9px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  .feedback.toast { animation: feedbackReveal 220ms var(--motion-curve); }
+  @keyframes feedbackReveal {
+    from { opacity: .7; translate: 0 7px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
+/* Não animar o cartão de acesso, nem reanimar campos na digitação. */
+@media (prefers-reduced-motion: reduce) {
+  .viewContent, .feedback.toast, .modal[open] { animation: none; transition: none; }
+}

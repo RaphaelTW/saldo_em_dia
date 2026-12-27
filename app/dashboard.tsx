@@ -547,6 +547,7 @@ export default function Dashboard() {
                   </button>
                 </p>
               )}
+              <div className="viewContent" key={view}>
               {view === 0 && (
                 <>
                   <Summary
@@ -648,6 +649,7 @@ export default function Dashboard() {
                   )}
                 </div>
               )}
+              </div>
               <AppFooter privacy={() => showDetails(true)} cookies={cookies} />
             </div>
           </main>

@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.18.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.18.0) — Animações mais suaves na interface
+
+27 de dezembro de 2026
+
+- As telas internas agora aparecem com transições curtas e suaves, mantendo o visual Puppertino.
+- Botões, diálogos e avisos receberam movimentos discretos, sem reanimar o formulário de login a cada digitação.
+- Quem prefere reduzir movimentos no aparelho continua usando a interface sem essas animações.
+
 ## [v1.17.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.17.0) — Carregamento mais claro e suave
 
 27 de dezembro de 2026
