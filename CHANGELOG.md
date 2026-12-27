@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [v2.8.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.8.1) — Ajuste das verificações automáticas
+
+27 de dezembro de 2026
+
+- Ajustamos o ambiente de testes automatizados para garantir compatibilidade com o navegador de testes e preparar relatórios de acessibilidade. Nenhuma mudança nos seus lançamentos.
+
 ## [v2.8.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.8.0) — Acesso, lembretes e experiência aprimorados
 
 27 de dezembro de 2026

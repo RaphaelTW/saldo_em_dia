@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   validar:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -31,11 +31,15 @@ jobs:
           name: playwright
           path: playwright-report/
           retention-days: 7
-      - run: npm run audit:a11y
+      - name: Auditoria de acessibilidade
+        run: |
+          export CHROME_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
+          npm run audit:a11y
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: lighthouse
           path: .lighthouseci/reports/
+          include-hidden-files: true
           retention-days: 7
       - run: npm audit --omit=dev --audit-level=high

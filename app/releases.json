@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.8.1",
+    "date": "2026-12-27",
+    "title": "Ajuste das verificações automáticas",
+    "changes": [
+      "Ajustamos o ambiente de testes automatizados para garantir compatibilidade com o navegador de testes e preparar relatórios de acessibilidade. Nenhuma mudança nos seus lançamentos."
+    ]
+  },
+  {
     "version": "2.8.0",
     "date": "2026-12-27",
     "title": "Acesso, lembretes e experiência aprimorados",
