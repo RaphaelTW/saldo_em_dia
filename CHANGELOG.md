@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.5.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.5.0) — Carteiras, cartões e saldo acumulado
+
+27 de dezembro de 2026
+
+- Organize dinheiro disponível, espécie e reservas em carteiras; vincule receitas e despesas e registre transferências internas.
+- Cadastre cartões com apelido, limite, fechamento e vencimento; acompanhe faturas e marque pagamentos sem duplicar lançamentos.
+- Veja o saldo acumulado dos meses anteriores, previsto e realizado. Os novos registros entram no backup e no histórico.
+
 ## [v2.4.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.4.0) — Assinaturas e categorias mais claras
 
 27 de dezembro de 2026

@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.5.0",
+    "date": "2026-12-27",
+    "title": "Carteiras, cartões e saldo acumulado",
+    "changes": [
+      "Organize dinheiro disponível, espécie e reservas em carteiras; vincule receitas e despesas e registre transferências internas.",
+      "Cadastre cartões com apelido, limite, fechamento e vencimento; acompanhe faturas e marque pagamentos sem duplicar lançamentos.",
+      "Veja o saldo acumulado dos meses anteriores, previsto e realizado. Os novos registros entram no backup e no histórico."
+    ]
+  },
+  {
     "version": "2.4.0",
     "date": "2026-12-27",
     "title": "Assinaturas e categorias mais claras",

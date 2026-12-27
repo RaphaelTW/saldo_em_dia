@@ -29,6 +29,8 @@
 | Receitas | Salário, rendas extras, recebimentos únicos ou recorrentes, marcação de valor recebido. |
 | Despesas | Cadastro, edição, divisão, pagamento, repetição fixa ou variável, parcelas e desfazer exclusão. |
 | Visão geral | Saldo previsto e realizado, total de despesas, pagas, pendentes e valores a preencher. |
+| Carteiras e cartões | Saldos iniciais, receitas e pagamentos vinculados, transferências internas, controle de limite e faturas. |
+| Assinaturas | Categorias próprias para vídeo, música, jogos e outras mensalidades. |
 | Busca global | Encontre receitas e despesas em todos os meses por nome, categoria, data e situação. |
 | Planejamento | Orçamentos por categoria, metas, reserva de emergência, projeções e calendário financeiro. |
 | Personalização | Categorias e ícones personalizados, temas claro, escuro e alto contraste, valores ocultáveis. |
@@ -45,7 +47,7 @@ A interface em React e Vite usa componentes Puppertino, roda na Vercel e tem a �
 
 1. Escolha o mês e toque em **Nova despesa**. Informe nome da conta, data, categoria e valor.
 2. Marque a caixa de pagamento ao quitar a conta. Use **Relatórios → Receitas** para cadastrar o salário ou outros recebimentos e marcar o que já recebeu.
-3. Na **Visão geral**, consulte o saldo previsto (receitas previstas menos despesas conhecidas) e o realizado (recebido menos pago).
+3. Na **Visão geral**, consulte o saldo previsto (receitas previstas menos despesas conhecidas) e o realizado (recebido menos pago). O acumulado transporta o realizado dos meses anteriores, sem incluir saldos iniciais das carteiras.
 4. Use a lupa ao lado do título para pesquisar em todos os meses. Os resultados abrem o lançamento.
 5. Toque na versão no rodapé para consultar o changelog.
 
@@ -87,6 +89,15 @@ Alterne os temas claro, escuro e alto contraste. Use o olho do painel para ocult
 
 </details>
 
+<details>
+<summary><strong>Carteiras, cartões e assinaturas</strong></summary>
+
+Em **Relatórios → Carteiras e cartões**, cadastre apelidos, saldos iniciais, tipos de carteira, limites e datas de fatura. Vincule receitas e despesas às carteiras; transferências internas não contam como receitas ou gastos. Cadastre compras de cartão como despesas vinculadas e use o vencimento da fatura como data. Confira o limite estimado e marque a fatura paga em conjunto. Não cadastre a fatura total novamente se as compras já estiverem registradas. Nenhum pagamento é executado pelo aplicativo.
+
+Em **Relatórios → Assinaturas**, acompanhe as mensalidades classificadas como vídeo, música, jogos e outras assinaturas, com opção de recorrência.
+
+</details>
+
 ## Segurança e acesso
 
 1. Crie uma conta com e-mail e senha de 12 caracteres ou mais, com maiúscula, minúscula, número e símbolo. O limite da senha no bcrypt é de 72 bytes.
@@ -109,7 +120,7 @@ As confirmações do aplicativo valem por 10 minutos. Aguarde ao menos um minuto
 
 ## Backup, exportação e privacidade
 
-Exporte as despesas para CSV simples, Excel com cabeçalho roxo e linhas alternadas, PDF com campos editáveis ou JSON. O CSV não preserva formatação; edições no PDF não recalculam os totais nem retornam ao sistema. Em **Ajustes**, baixe o backup completo (meses, despesas, receitas, recorrências, categorias, limites e metas) ou restaure um arquivo de backup. A restauração substitui os dados existentes e exige confirmação. O histórico financeiro registra alterações confirmadas sem expor valores ou senhas.
+Exporte as despesas para CSV simples, Excel com cabeçalho roxo e linhas alternadas, PDF com campos editáveis ou JSON. O CSV não preserva formatação; edições no PDF não recalculam os totais nem retornam ao sistema. Em **Ajustes**, baixe o backup completo (meses, despesas, receitas, recorrências, categorias, limites, metas, carteiras, cartões e transferências) ou restaure um arquivo de backup. A restauração substitui os dados existentes e exige confirmação. O histórico financeiro registra alterações confirmadas sem expor valores ou senhas.
 
 A demonstração usa dados fictícios e perde alterações ao recarregar.
 

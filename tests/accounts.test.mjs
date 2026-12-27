@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { empty,applyOp,backupArchive,parseBackup,monthlyBalance,financialEvent } from "../lib/ledger.ts";
+import { walletBalance,cardInvoice,invoiceDate,accumulated } from "../lib/accounts.ts";
+const expense={name:"Compra de exemplo",date:"2027-01-10",cents:10001,split:1,category:"Compras",paid:false};
+test("Carteiras e cartões preservam vínculos, transferências não alteram balanço, fatura não duplica despesas",()=>{
+ let l=empty();
+ l=applyOp(l,{op:"saveWallet",wallet:{name:"Principal",kind:"available",opening:100000,start:"2026-12"}});
+ l=applyOp(l,{op:"saveWallet",wallet:{name:"Reserva",kind:"reserve",opening:0,start:"2026-12"}});
+ const [a,b]=l.wallets;
+ l=applyOp(l,{op:"saveCard",card:{name:"Cartão exemplo",limit:50000,closing:25,due:10}});
+ const c=l.cards[0];assert.equal(invoiceDate("2026-12-26",c),"2027-02-10");
+ l=applyOp(l,{op:"saveIncome",income:{name:"Receita",date:"2026-12-05",cents:100000,received:true,walletId:a.id}});
+ l=applyOp(l,{op:"saveTransfer",transfer:{from:a.id,to:b.id,date:"2027-01-01",cents:20000}});
+ l=applyOp(l,{op:"installments",entry:{...expense,walletId:a.id,cardId:c.id},n:2});
+ assert.equal(cardInvoice(l,c,"2027-01").total,5001);
+ assert.equal(cardInvoice(l,c,"2027-01").available,39999);
+ assert.equal(walletBalance(l,a,"2027-01").balance,180000);assert.equal(walletBalance(l,b,"2027-01").balance,20000);
+ const before=l;
+ l=applyOp(l,{op:"payInvoice",id:c.id,month:"2027-01",paid:true});
+ assert.equal(walletBalance(l,a,"2027-01").balance,174999);
+ assert.equal(monthlyBalance(l,"2027-01").paid,5001);
+ assert.equal(accumulated(l,"2027-01").realized,94999);
+ assert.equal(financialEvent(before,l,"payInvoice",1,0).changed,1);
+ assert.equal(cardInvoice(l,c,"2027-01").available,45000);
+ assert.throws(()=>applyOp(l,{op:"deleteWallet",id:a.id}));
+ assert.throws(()=>applyOp(l,{op:"save",entry:{...expense,walletId:"inválida"}}));
+ assert.deepEqual(parseBackup(backupArchive(l)).ledger,JSON.parse(JSON.stringify(l)));
+});
+test("Recorrências mantêm carteira e cartão e edição antiga preserva vínculo",()=>{
+ let l=applyOp(empty(),{op:"saveWallet",wallet:{name:"Dinheiro",kind:"cash",opening:0,start:"2027-01"}});
+ const walletId=l.wallets[0].id;
+ l=applyOp(l,{op:"save",entry:{...expense,walletId},recurrence:{mode:"fixed"}});
+ assert.equal(l.entries.find(e=>e.date.startsWith("2027-02")).walletId,walletId);
+ const id=l.entries[0].id;l=applyOp(l,{op:"save",id,entry:expense});assert.equal(l.entries[0].walletId,walletId);
+});

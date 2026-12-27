@@ -41,6 +41,8 @@ import {
   Select,
   Tick,
 } from "./ui";
+import { AccountsPanel } from "./accounts";
+import { accumulated } from "@/lib/accounts";
 import { reserveEstimate } from "@/lib/planning";
 import { DateField } from "./calendar";
 
@@ -50,7 +52,8 @@ export type FinanceTab =
   | "goals"
   | "projection"
   | "calendar"
-  | "subscriptions";
+  | "subscriptions"
+  | "accounts";
 export type Submit = (
   op: Op,
   success: string,
@@ -70,6 +73,7 @@ const tabs: [FinanceTab, string][] = [
   ["projection", "Projeção"],
   ["calendar", "Calendário"],
   ["subscriptions","Assinaturas"],
+  ["accounts","Carteiras e cartões"],
 ];
 const iconsPT = {
   tag: "Etiqueta",
@@ -114,6 +118,7 @@ export function BalanceCard({
   go: (tab: FinanceTab) => void;
 }) {
   const b = monthlyBalance(ledger, month);
+  const a=accumulated(ledger,month);
   return (
     <section className="panel financeBalance stack">
       <header className="spread">
@@ -147,6 +152,8 @@ export function BalanceCard({
           <small>Recebido menos pago</small>
         </div>
       </div>
+      <div className="balanceGrid"><div><small>Saldo anterior realizado</small><strong>{show(a.previous)}</strong></div><div><small>Saldo acumulado realizado</small><strong>{show(a.realized)}</strong></div><div><small>Acumulado previsto</small><strong>{show(a.forecast)}</strong></div></div>
+      <p className="helper">O acumulado soma os lançamentos realizados dos meses anteriores, sem incluir saldos iniciais das carteiras.</p>
       {!!b.missing && (
         <p className="helper">
           Saldo parcial: {b.missing} despesa(s) sem valor informado.
@@ -156,6 +163,7 @@ export function BalanceCard({
         <Button onClick={() => go("calendar")}>
           <CalendarDays /> Calendário
         </Button>
+        <Button onClick={()=>go("accounts")}><Wallet/> Carteiras e cartões</Button>
         <Button onClick={() => go("goals")}>
           <Target /> Metas
         </Button>
@@ -205,6 +213,7 @@ function FinanceEditor({
         ? edit.item?.deadline || ""
         : "",
   );
+  const [walletId,setWalletId]=useState(edit.type==="income"?edit.item?.walletId||"":"");
   const [received, setReceived] = useState(
     edit.type === "income" && !!edit.item?.received,
   );
@@ -244,7 +253,7 @@ function FinanceEditor({
       op = {
         op: "saveIncome",
         id: edit.item?.id,
-        income: { name, date, cents: parseMoney(amount), received },
+        income: { name, date, cents: parseMoney(amount), received,walletId:walletId||null },
         ...(!edit.item && +repeat > 1 ? { repeat: +repeat } : {}),
       };
       message = "Receita salva.";
@@ -352,6 +361,7 @@ function FinanceEditor({
                     </small>
                   </label>
                 )}
+                {!!ledger.wallets?.length&&<label className="p-label field">Carteira do recebimento<Select value={walletId} onChange={e=>setWalletId(e.target.value)}><option value="">Sem carteira</option>{ledger.wallets.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</Select></label>}
                 <Tick
                   label="Já recebi"
                   checked={received}
@@ -588,7 +598,7 @@ export function FinanceWorkspace({
   setTab,
   children,
   openExpense,
-  openSubscription,
+  openSubscription, openCardExpense,
   searchIncome, clearSearchIncome,
   ...props
 }: Props & {
@@ -597,6 +607,7 @@ export function FinanceWorkspace({
   children: ReactNode;
   openExpense: (e: Entry) => void;
   openSubscription?:()=>void;
+  openCardExpense?:(id:string)=>void;
   searchIncome?: Income|null;
   clearSearchIncome?: ()=>void;
 }) {
@@ -783,6 +794,7 @@ export function FinanceWorkspace({
           ))}
         </section>
       )}
+      {tab==="accounts"&&<AccountsPanel {...props} openExpense={openExpense} openCardExpense={openCardExpense}/>}
       {tab === "subscriptions" && (
         <section className="panel stack financePanel">
           <header className="spread"><h2><Repeat2/> Assinaturas · {period(month)}</h2><Button kind="primary" onClick={openSubscription}><Plus/> Nova assinatura</Button></header>

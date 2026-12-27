@@ -133,16 +133,28 @@ const fieldsBase = z
     split: z.number().int().min(1).max(100),
     category: categoryName,
     paid: z.boolean(),
+    walletId: z.string().min(1).max(52).nullable().optional(),
+    cardId: z.string().min(1).max(52).nullable().optional(),
   })
   .strict();
 const fields = fieldsBase.refine((x) => (x.cents === null ? !x.paid : x.cents >= x.split));
 const id = z.string().min(1).max(52);
 const repeat = z.number().int().min(1).max(36);
-const incomeFields=z.object({name:safeName,date:z.string().refine(isDate),cents:positiveCents,received:z.boolean()}).strict();
+const incomeFields=z.object({name:safeName,date:z.string().refine(isDate),cents:positiveCents,received:z.boolean(),walletId:id.nullable().optional()}).strict();
 const incomeSchema=incomeFields.extend({id}).strict();
 const budgetSchema=z.object({month:z.string().refine(isMonth),category:categoryName,cents:positiveCents}).strict();
 const goalFields=z.object({name:safeName,target:positiveCents,saved:z.number().int().min(0).max(999999999999),deadline:z.string().refine(isDate).optional()}).strict();
 const goalSchema=goalFields.extend({id}).strict();
+const walletFields=z.object({name:safeName,kind:z.enum(["available","cash","reserve"]),opening:z.number().int().min(-999999999999).max(999999999999),start:z.string().refine(isMonth)}).strict();
+const walletSchema=walletFields.extend({id}).strict();
+const cardFields=z.object({name:safeName,limit:positiveCents,closing:z.number().int().min(1).max(31),due:z.number().int().min(1).max(31)}).strict();
+const cardSchema=cardFields.extend({id}).strict();
+const transferFields=z.object({from:id,to:id,date:z.string().refine(isDate),cents:positiveCents}).strict().refine(t=>t.from!==t.to);
+const transferSchema=z.object({id,from:id,to:id,date:z.string().refine(isDate),cents:positiveCents}).strict().refine(t=>t.from!==t.to);
+export type WalletAccount=z.infer<typeof walletSchema>;
+export type CreditCardAccount=z.infer<typeof cardSchema>;
+export type Transfer=z.infer<typeof transferSchema>;
+
 const installmentSchema=z.object({index:z.number().int().min(1).max(36),total:z.number().int().min(2).max(36)}).strict().refine(x=>x.index<=x.total);
 export type Income=z.infer<typeof incomeSchema>;
 export type Budget=z.infer<typeof budgetSchema>;
@@ -155,6 +167,13 @@ const recurrence = z
   })
   .strict();
 export const command = z.discriminatedUnion("op", [
+  z.object({op:z.literal("saveWallet"),id:id.optional(),wallet:walletFields}).strict(),
+  z.object({op:z.literal("deleteWallet"),id}).strict(),
+  z.object({op:z.literal("saveCard"),id:id.optional(),card:cardFields}).strict(),
+  z.object({op:z.literal("deleteCard"),id}).strict(),
+  z.object({op:z.literal("saveTransfer"),transfer:transferFields}).strict(),
+  z.object({op:z.literal("deleteTransfer"),id}).strict(),
+  z.object({op:z.literal("payInvoice"),id,month:z.string().refine(isMonth),paid:z.boolean()}).strict(),
   z.object({op:z.literal("saveIncome"),id:id.optional(),income:incomeFields,repeat:repeat.optional()}).strict(),
   z.object({op:z.literal("deleteIncome"),id}).strict(),
   z.object({op:z.literal("saveCategory"),category:customCategory,previous:categoryName.optional()}).strict(),
@@ -176,13 +195,13 @@ export type Op = z.infer<typeof command>;
 export type Fields = z.infer<typeof fields>;
 export type Mode = z.infer<typeof recurrence>["mode"];
 export type Entry = Fields & { id: string; series: string; monthly?: Mode; automatic?: boolean; installment?:z.infer<typeof installmentSchema> };
-export type Plan = Pick<Fields, "name" | "category" | "split" | "cents"> & {
+export type Plan = Pick<Fields, "name" | "category" | "split" | "cents" | "walletId" | "cardId"> & {
   series: string;
   start: string;
   day: number;
   until?: string;
 };
-export type Ledger = { months: string[]; entries: Entry[]; plans?: Plan[]; incomes?:Income[]; customCategories?:CustomCategory[]; budgets?:Budget[]; goals?:Goal[] };
+export type Ledger = { months: string[]; entries: Entry[]; plans?: Plan[]; incomes?:Income[]; customCategories?:CustomCategory[]; budgets?:Budget[]; goals?:Goal[]; wallets?:WalletAccount[]; cards?:CreditCardAccount[]; transfers?:Transfer[] };
 export function empty(): Ledger {
   return { months: Array.from({ length: 13 }, (_, i) => increment("2026-12", i)), entries: [] };
 }
@@ -222,7 +241,7 @@ export function dueDate(month: string, day: number) {
   return moveDate(month + "-" + String(day).padStart(2, "0"), 0);
 }
 function scheduled(plan: Plan, month: string): Entry {
-  const { series, name, split, cents, category } = plan;
+  const { series, name, split, cents, category, walletId, cardId } = plan;
   // O ID continua igual entre a leitura da conta e a primeira edição do mês.
   return {
     id: series + "@" + month,
@@ -231,6 +250,7 @@ function scheduled(plan: Plan, month: string): Entry {
     split,
     cents,
     category,
+    ...(walletId?{walletId}:{}),...(cardId?{cardId}:{}),
     date: dueDate(month, plan.day),
     paid: false,
     automatic: true,
@@ -241,14 +261,14 @@ const fits = (l: Ledger) => new TextEncoder().encode(JSON.stringify(l)).length <
 const backupEntry = fieldsBase.extend({
   id, series: id, monthly: z.enum(["fixed", "variable"]).optional(), automatic: z.boolean().optional(), installment:installmentSchema.optional(),
 }).strict().refine(x => x.cents === null ? !x.paid : x.cents >= x.split);
-const backupPlan = fieldsBase.pick({name:true, category:true, cents:true, split:true}).extend({
+const backupPlan = fieldsBase.pick({name:true, category:true, cents:true, split:true,walletId:true,cardId:true}).extend({
   series:id, start:z.string().refine(isMonth), day:z.number().int().min(1).max(31),
   until:z.string().refine(isMonth).optional(),
 }).strict().refine(x => (!x.until || x.until >= x.start) && (x.cents === null || x.cents >= x.split));
 const archiveSchema = z.object({
   format:z.literal("saldo-em-dia-backup"), version:z.union([z.literal(1),z.literal(2)]), exportedAt:z.string().datetime(),
   ledger:z.object({months:z.array(z.string().refine(isMonth)).min(1).max(3600),
-    entries:z.array(backupEntry).max(12000), plans:z.array(backupPlan).max(12000).optional(),incomes:z.array(incomeSchema).max(12000).optional(),customCategories:z.array(customCategory).max(50).optional(),budgets:z.array(budgetSchema).max(3600).optional(),goals:z.array(goalSchema).max(100).optional()}).strict(),
+    entries:z.array(backupEntry).max(12000), plans:z.array(backupPlan).max(12000).optional(),incomes:z.array(incomeSchema).max(12000).optional(),customCategories:z.array(customCategory).max(50).optional(),budgets:z.array(budgetSchema).max(3600).optional(),goals:z.array(goalSchema).max(100).optional(),wallets:z.array(walletSchema).max(50).optional(),cards:z.array(cardSchema).max(50).optional(),transfers:z.array(transferSchema).max(12000).optional()}).strict(),
 }).strict();
 export type BackupArchive = z.infer<typeof archiveSchema>;
 export function backupArchive(ledger:Ledger): BackupArchive {
@@ -275,6 +295,9 @@ export function parseBackup(raw:unknown): BackupArchive {
   if(l.incomes?.some(e=>!months.has(e.date.slice(0,7))) || l.budgets?.some(b=>!months.has(b.month)||!names.includes(b.category))) throw invalid();
   const unique=(values:string[])=>new Set(values).size===values.length;
   if(!unique((l.incomes||[]).map(x=>x.id))||!unique((l.goals||[]).map(x=>x.id))||!unique((l.budgets||[]).map(x=>x.month+"@"+x.category)))throw invalid();
+  const walletIds=new Set((l.wallets||[]).map(w=>w.id)),cardIds=new Set((l.cards||[]).map(c=>c.id));
+  if(walletIds.size!==(l.wallets||[]).length||cardIds.size!==(l.cards||[]).length||!unique((l.transfers||[]).map(t=>t.id)))throw invalid();
+  if([...l.entries,...(l.plans||[])].some(e=>(e.walletId&&!walletIds.has(e.walletId))||(e.cardId&&!cardIds.has(e.cardId)))||(l.incomes||[]).some(e=>e.walletId&&!walletIds.has(e.walletId))||(l.transfers||[]).some(t=>!walletIds.has(t.from)||!walletIds.has(t.to)||!months.has(t.date.slice(0,7))))throw invalid();
   l.months.sort();
   return parsed.data;
 }
@@ -284,7 +307,7 @@ export function financialEvent(before: Ledger, after: Ledger, action: FinancialE
     ...(l.incomes||[]).map(e=>["income:"+e.id,e] as [string,unknown]),
     ...(l.customCategories||[]).map(e=>["category:"+e.name,e] as [string,unknown]),
     ...(l.budgets||[]).map(e=>["budget:"+e.month+"@"+e.category,e] as [string,unknown]),
-    ...(l.goals||[]).map(e=>["goal:"+e.id,e] as [string,unknown])];
+    ...(l.goals||[]).map(e=>["goal:"+e.id,e] as [string,unknown]),...(l.wallets||[]).map(e=>["wallet:"+e.id,e] as [string,unknown]),...(l.cards||[]).map(e=>["card:"+e.id,e] as [string,unknown]),...(l.transfers||[]).map(e=>["transfer:"+e.id,e] as [string,unknown])];
   const old = new Map(records(before)), next = new Map(records(after));
   let added=0,removed=0,changed=0;
   for(const [id,e] of next) { if (!old.has(id)) added++; else if(JSON.stringify(old.get(id))!==JSON.stringify(e)) changed++; }
@@ -321,7 +344,8 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   let entries = ledger.entries.slice(),
     plans = ledger.plans?.slice() || [],
     incomes = (ledger.incomes||[]).slice(), customCategories=(ledger.customCategories||[]).slice(),
-    budgets=(ledger.budgets||[]).slice(), goals=(ledger.goals||[]).slice();
+    budgets=(ledger.budgets||[]).slice(), goals=(ledger.goals||[]).slice(), wallets=(ledger.wallets||[]).slice(), cards=(ledger.cards||[]).slice(), transfers=(ledger.transfers||[]).slice();
+  const validateLinks=(e:{walletId?:string|null;cardId?:string|null})=>{if(e.walletId&&!wallets.some(w=>w.id===e.walletId))throw new InputError("Escolha uma carteira existente.");if(e.cardId&&!cards.some(w=>w.id===e.cardId))throw new InputError("Escolha um cartão existente.");};
   const validCategory=(name:string)=> {if(!allCategories({ ...ledger,customCategories }).includes(name))throw new InputError(changeProblems.category);};
   function addMonth(m: string) {
     if (!isMonth(m)) throw new InputError("Use um período entre 1900 e 2199.");
@@ -350,14 +374,48 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   }
   let changed: Plan | undefined;
   const skipped = new Set<string>();
-  if(c.op==="saveIncome") {
+  if(c.op==="saveWallet"||c.op==="saveCard"){
+    if(c.op==="saveWallet"){
+      const i=c.id?wallets.findIndex(w=>w.id===c.id):-1;
+      if(c.id&&i<0)throw new InputError("Carteira não encontrada.");
+      if(wallets.some((w,j)=>j!==i&&w.name.toLocaleLowerCase("pt-BR")===c.wallet.name.toLocaleLowerCase("pt-BR")))throw new InputError("Já existe uma carteira com esse nome.");
+      const w={...c.wallet,id:c.id||crypto.randomUUID()};addMonth(w.start);
+      if(i<0)wallets.push(w);else wallets[i]=w;
+    }else{
+      const i=c.id?cards.findIndex(w=>w.id===c.id):-1;
+      if(c.id&&i<0)throw new InputError("Cartão não encontrado.");
+      if(cards.some((w,j)=>j!==i&&w.name.toLocaleLowerCase("pt-BR")===c.card.name.toLocaleLowerCase("pt-BR")))throw new InputError("Já existe um cartão com esse nome.");
+      const w={...c.card,id:c.id||crypto.randomUUID()};
+      if(i<0)cards.push(w);else cards[i]=w;
+    }
+  }else if(c.op==="deleteWallet"){
+    if(!wallets.some(w=>w.id===c.id))throw new InputError("Carteira não encontrada.");
+    if([...entries,...plans,...incomes].some(e=>e.walletId===c.id)||transfers.some(t=>t.from===c.id||t.to===c.id))throw new InputError("Remova os vínculos e transferências desta carteira antes de excluí-la.");
+    wallets=wallets.filter(w=>w.id!==c.id);
+  }else if(c.op==="deleteCard"){
+    if(!cards.some(w=>w.id===c.id))throw new InputError("Cartão não encontrado.");
+    if([...entries,...plans].some(e=>e.cardId===c.id))throw new InputError("Remova os vínculos deste cartão antes de excluí-lo.");
+    cards=cards.filter(w=>w.id!==c.id);
+  }else if(c.op==="saveTransfer"){
+    const t=c.transfer;
+    if(!wallets.some(w=>w.id===t.from&&w.start<=t.date.slice(0,7))||!wallets.some(w=>w.id===t.to&&w.start<=t.date.slice(0,7)))throw new InputError("Escolha duas carteiras disponíveis na data.");
+    addMonth(t.date.slice(0,7));transfers.push({...t,id:crypto.randomUUID()});
+  }else if(c.op==="deleteTransfer"){
+    if(!transfers.some(t=>t.id===c.id))throw new InputError("Transferência não encontrada.");
+    transfers=transfers.filter(t=>t.id!==c.id);
+  }else if(c.op==="payInvoice"){
+    if(!cards.some(w=>w.id===c.id))throw new InputError("Cartão não encontrado.");
+    const linked=entries.filter(e=>e.cardId===c.id&&e.date.startsWith(c.month));
+    if(!linked.length||c.paid&&linked.some(e=>e.cents===null))throw new InputError("Confira os valores da fatura antes de marcar como paga.");
+    entries=entries.map(e=>e.cardId===c.id&&e.date.startsWith(c.month)?{...e,paid:c.paid,automatic:false}:e);
+  }else if(c.op==="saveIncome") {
     const i=c.id?incomes.findIndex(e=>e.id===c.id):-1;
     if(c.id&&i<0)throw new InputError("Receita não encontrada.");
     if(c.id&&c.repeat)throw new InputError("Repita somente receitas novas.");
     const n=c.repeat||1;
     for(let j=0;j<n;j++){
       const date=moveDate(c.income.date,j);addMonth(date.slice(0,7));
-      const e={...c.income,date,id:c.id||crypto.randomUUID(),received:j===0&&c.income.received};
+      const e={...c.income,...(c.income.walletId===undefined&&i>=0&&incomes[i].walletId!==undefined?{walletId:incomes[i].walletId}:{}),date,id:c.id||crypto.randomUUID(),received:j===0&&c.income.received};validateLinks(e);
       if(i<0)incomes.push(e);else incomes[i]=e;
     }
   } else if(c.op==="deleteIncome") {
@@ -391,7 +449,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     if(!goals.some(g=>g.id===c.id))throw new InputError("Meta não encontrada.");
     goals=goals.filter(g=>g.id!==c.id);
   } else if(c.op==="installments") {
-    validCategory(c.entry.category);
+    validCategory(c.entry.category);validateLinks(c.entry);
     if(c.entry.cents===null||c.entry.cents<c.n*c.entry.split)throw new InputError("O valor total precisa permitir pelo menos um centavo por pessoa em cada parcela.");
     const each=Math.floor(c.entry.cents/c.n),extra=c.entry.cents%c.n,series=crypto.randomUUID();
     for(let j=0;j<c.n;j++){
@@ -416,7 +474,8 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     if (c.entry.cents === null && monthly !== "variable" && !(previous?.cents === null && !c.recurrence))
       throw new InputError("Informe o valor ou escolha “Valor variável” para preencher depois.");
     addMonth(month);
-    const saved: Entry = { ...c.entry, id, series, ...(monthly ? { monthly } : {}), ...(previous?.installment?{installment:previous.installment}:{}) };
+    const saved: Entry = { ...c.entry, ...(c.entry.walletId===undefined&&previous?.walletId!==undefined?{walletId:previous.walletId}:{}),...(c.entry.cardId===undefined&&previous?.cardId!==undefined?{cardId:previous.cardId}:{}), id, series, ...(monthly ? { monthly } : {}), ...(previous?.installment?{installment:previous.installment}:{}) };
+    validateLinks(saved);
     if (i < 0) entries.push(saved);
     else entries[i] = saved;
     if (c.recurrence) {
@@ -429,11 +488,12 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
           if (m > month && !kept.has(m) && plans.some((p) => p.series === series && active(p, m)))
             skipped.add(m);
       }
-      const { name, category, split, cents, date } = saved;
+      const { name, category, split, cents, date, walletId, cardId } = saved;
       const day = old && date === dueDate(month, old.day) ? old.day : +date.slice(8);
       changed = {
         name,
         category,
+        ...(walletId?{walletId}:{}),...(cardId?{cardId}:{}),
         split,
         series,
         start: month,
@@ -497,8 +557,8 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     }
   }
   const next: Ledger = { months: Array.from(periods).sort(), entries, ...(plans.length ? { plans } : {}),
-    ...(incomes.length?{incomes}:{}),...(customCategories.length?{customCategories}:{}),...(budgets.length?{budgets}:{}),...(goals.length?{goals}:{}) };
-  if(incomes.length>12000||budgets.length>3600||goals.length>100)throw new InputError("Limite de registros atingido.");
+    ...(incomes.length?{incomes}:{}),...(customCategories.length?{customCategories}:{}),...(budgets.length?{budgets}:{}),...(goals.length?{goals}:{}),...(wallets.length?{wallets}:{}),...(cards.length?{cards}:{}),...(transfers.length?{transfers}:{}) };
+  if(incomes.length>12000||budgets.length>3600||goals.length>100||wallets.length>50||cards.length>50||transfers.length>12000)throw new InputError("Limite de registros atingido.");
   if (!fits(next))
     throw new InputError("Sua lista está cheia. Exporte uma cópia antes de excluir despesas antigas.");
   return next;
