@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, lazy, Suspense, type ReactNode } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -41,7 +41,8 @@ import {
   Select,
   Tick,
 } from "./ui";
-import { AccountsPanel } from "./accounts";
+const InsightsPanel=lazy(()=>import("./insights").then(m=>({default:m.InsightsPanel})));
+const AccountsPanel=lazy(()=>import("./accounts").then(m=>({default:m.AccountsPanel})));
 import { accumulated } from "@/lib/accounts";
 import { reserveEstimate } from "@/lib/planning";
 import { DateField } from "./calendar";
@@ -53,7 +54,8 @@ export type FinanceTab =
   | "projection"
   | "calendar"
   | "subscriptions"
-  | "accounts";
+  | "accounts"
+  | "insights";
 export type Submit = (
   op: Op,
   success: string,
@@ -74,6 +76,7 @@ const tabs: [FinanceTab, string][] = [
   ["calendar", "Calendário"],
   ["subscriptions","Assinaturas"],
   ["accounts","Carteiras e cartões"],
+  ["insights","Análises"],
 ];
 const iconsPT = {
   tag: "Etiqueta",
@@ -163,6 +166,7 @@ export function BalanceCard({
         <Button onClick={() => go("calendar")}>
           <CalendarDays /> Calendário
         </Button>
+        <Button onClick={()=>go("insights")}><ChartNoAxesColumn/> Análises e simulador</Button>
         <Button onClick={()=>go("accounts")}><Wallet/> Carteiras e cartões</Button>
         <Button onClick={() => go("goals")}>
           <Target /> Metas
@@ -794,7 +798,8 @@ export function FinanceWorkspace({
           ))}
         </section>
       )}
-      {tab==="accounts"&&<AccountsPanel {...props} openExpense={openExpense} openCardExpense={openCardExpense}/>}
+      {tab==="insights"&&<Suspense fallback={<p role="status" className="panel">Preparando análises…</p>}><InsightsPanel ledger={ledger} month={month} show={show}/></Suspense>}
+      {tab==="accounts"&&<Suspense fallback={<p role="status" className="panel">Carregando carteiras…</p>}><AccountsPanel {...props} openExpense={openExpense} openCardExpense={openCardExpense}/></Suspense>}
       {tab === "subscriptions" && (
         <section className="panel stack financePanel">
           <header className="spread"><h2><Repeat2/> Assinaturas · {period(month)}</h2><Button kind="primary" onClick={openSubscription}><Plus/> Nova assinatura</Button></header>

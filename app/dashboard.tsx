@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
 import {
   CircleAlert,
   CircleCheck,
@@ -42,7 +42,9 @@ import { Manage, MonthPicker, type Popup } from "./forms";
 import { BalanceCard, CategoryTools, FinanceWorkspace, type FinanceTab } from "./finance";
 import { GlobalSearch } from "./search";
 import type { SearchResult } from "@/lib/search";
-import { ImportPanel } from "./import";
+import { BudgetNotices } from "./budget-alerts";
+import { newBudgetAlerts } from "@/lib/insights";
+const ImportPanel=lazy(()=>import("./import").then(m=>({default:m.ImportPanel})));
 import { Privacy } from "./privacy";
 import { AccessForm, LockScreen, Backup, Security, request, friendlyError, type Call } from "./access";
 import {
@@ -395,8 +397,9 @@ export default function Dashboard() {
     setBusy(true);
     setError("");
     try {
-      if (open) await call("change", { change: op, revision: account.revision });
-      else save(applyOp(ledger, op));
+      const result=open?(await call("change",{change:op,revision:account.revision})).ledger:applyOp(ledger,op);
+      if(!open&&result)save(result);
+      const alerts=result?newBudgetAlerts(ledger,result,m||month):[];
       if (m) {
         setMonthView(m);
         if (view > 1) {
@@ -405,7 +408,7 @@ export default function Dashboard() {
         }
       }
       close();
-      if (success) announce(success + (open ? "" : " Apenas na demonstração."));
+      if (success) announce(success + (alerts.length?" Limite atingido: "+alerts.map(a=>a.category).join(", ")+".":"") + (open ? "" : " Apenas na demonstração."));
       return true;
     } catch (err) {
       const message = friendlyError(
@@ -565,7 +568,7 @@ export default function Dashboard() {
                       pick={setMonthView}
                       add={() => dialog({ type: "month" })}
                     />
-                    {view===1&&<ImportPanel ledger={ledger} show={show} busy={busy} submit={submit}/>}
+                    {view===1&&<Suspense fallback={<span className="helper">Preparando importação…</span>}><ImportPanel ledger={ledger} show={show} busy={busy} submit={submit}/></Suspense>}
                     <Button kind="primary" className="newButton" onClick={() => dialog({ type: "edit" })}>
                       <Plus />
                       Nova despesa
@@ -584,6 +587,7 @@ export default function Dashboard() {
               <div className="viewContent" key={view}>
               {view === 0 && (
                 <>
+                  <BudgetNotices ledger={ledger} month={month} show={show} go={()=>navigate(2)}/>
                   <BalanceCard ledger={ledger} month={month} show={show} go={tab=>{navigate(3);selectFinance(tab);}}/>
                   <Summary
                     key={month}

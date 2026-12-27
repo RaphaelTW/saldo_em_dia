@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.7.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.7.0) — Análises financeiras e simulador
+
+27 de dezembro de 2026
+
+- Receba avisos no aplicativo ao se aproximar ou atingir os limites por categoria.
+- Compare meses e anos, identifique os maiores gastos e consulte o resumo financeiro e os indicadores de saúde financeira com sugestões de revisão.
+- Simule compras em até 36 parcelas e veja o impacto no saldo previsto, sem alterar os lançamentos. Todos os cálculos são feitos no aplicativo.
+
 ## [v2.6.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.6.0) — Importação de CSV e Excel
 
 27 de dezembro de 2026

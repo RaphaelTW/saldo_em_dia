@@ -33,6 +33,7 @@
 | Assinaturas | Categorias próprias para vídeo, música, jogos e outras mensalidades. |
 | Busca global | Encontre receitas e despesas em todos os meses por nome, categoria, data e situação. |
 | Planejamento | Orçamentos por categoria, metas, reserva de emergência, projeções e calendário financeiro. |
+| Análises | Alertas de orçamento, comparação mensal e anual, maiores gastos, resumo e saúde financeira, simulador de compras. |
 | Personalização | Categorias e ícones personalizados, temas claro, escuro e alto contraste, valores ocultáveis. |
 | Importação e exportação | Importe CSV ou Excel (.xlsx) com prévia de duplicidades; exporte CSV, Excel, PDF editável e JSON; backup completo e restauração. |
 | Aplicativo | PWA instalável no computador e celular, interface responsiva, indicadores de carregamento. |
@@ -95,6 +96,15 @@ Alterne os temas claro, escuro e alto contraste. Use o olho do painel para ocult
 Em **Relatórios → Carteiras e cartões**, cadastre apelidos, saldos iniciais, tipos de carteira, limites e datas de fatura. Vincule receitas e despesas às carteiras; transferências internas não contam como receitas ou gastos. Cadastre compras de cartão como despesas vinculadas e use o vencimento da fatura como data. Confira o limite estimado e marque a fatura paga em conjunto. Não cadastre a fatura total novamente se as compras já estiverem registradas. Nenhum pagamento é executado pelo aplicativo.
 
 Em **Relatórios → Assinaturas**, acompanhe as mensalidades classificadas como vídeo, música, jogos e outras assinaturas, com opção de recorrência.
+
+</details>
+
+<details>
+<summary><strong>Análises financeiras e simulador</strong></summary>
+
+A aba **Relatórios → Análises** calcula um resumo automático do mês selecionado, compara períodos mensais e anos, destaca os meses com maiores gastos conhecidos e oferece sugestões de revisão com base nos lançamentos. Os indicadores mostram a relação despesas/receitas, a proporção de pagamentos realizados, limites atingidos e dados incompletos. Não há API de IA externa nem pontuação de crédito.
+
+Na visão geral e nas análises, avisos sinalizam categorias a partir de 80% do limite e quando o limite é atingido. O sistema atualiza os avisos enquanto está aberto; não envia notificações financeiras em segundo plano. O simulador distribui uma compra em até 36 parcelas e mostra o saldo previsto após a compra, sem gravar lançamentos ou calcular juros.
 
 </details>
 
