@@ -16,12 +16,14 @@ import {
   Eye,
   EyeOff,
   CalendarPlus,
+  Search,
 } from "lucide-react";
 import {
   type Ledger,
   type Access,
   type Op,
   type Category,
+  type Income,
   applyOp,
   money,
   empty,
@@ -38,6 +40,8 @@ import { Navigation, views } from "./navigation";
 import { Button, Modal, Switch, HelpText, CategoryContext } from "./ui";
 import { Manage, MonthPicker, type Popup } from "./forms";
 import { BalanceCard, CategoryTools, FinanceWorkspace, type FinanceTab } from "./finance";
+import { GlobalSearch } from "./search";
+import type { SearchResult } from "@/lib/search";
 import { Privacy } from "./privacy";
 import { AccessForm, LockScreen, Backup, Security, request, friendlyError, type Call } from "./access";
 import {
@@ -68,6 +72,8 @@ export default function Dashboard() {
     [consent, consentSet] = useState<Saved>(none),
     [draft, draftSet] = useState<Saved>(none),
     [notice, noticeSet] = useState(false);
+  const [searchOpen,setSearchOpen]=useState(false);
+  const [searchIncome,setSearchIncome]=useState<Income|null>(null);
   const [financeTab,setFinanceTab]=useState<FinanceTab>(()=>typeof window==="undefined"?"reports":financeSection(window.location.search));
   const [view, setView] = useState(0),
     [month, setMonth] = useState("2026-12"),
@@ -153,6 +159,14 @@ export default function Dashboard() {
     const url=new URL(window.location.href);
     if(tab==="reports")url.searchParams.delete("secao");else url.searchParams.set("secao",tab);
     window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);
+  }
+  useEffect(()=>{if(showAccess){setSearchOpen(false);setSearchIncome(null);}},[showAccess]);
+  function chooseResult(result: SearchResult) {
+    setSearchOpen(false);
+    const m=result.item.date.slice(0,7), v=result.kind==="expense"?1:3;
+    setMonth(m);navigate(v);address(v,m,demo);
+    if(result.kind==="expense") dialog({type:"edit",entry:result.item});
+    else { selectFinance("income");setSearchIncome(result.item); }
   }
   function go(c: Category, status = "") {
     navigate(1);
@@ -522,6 +536,7 @@ export default function Dashboard() {
                   <h1 key={view} aria-live="polite">
                     {views[view][0]}
                   </h1>
+                  <button type="button" className="p-button p-button-borderless p-button-icon-only iconBtn" title="Buscar lançamentos" aria-label="Buscar lançamentos em todos os meses" onClick={()=>setSearchOpen(true)}><Search/></button>
                   {!open && (
                     <button
                       className="badge"
@@ -588,7 +603,7 @@ export default function Dashboard() {
               {view === 1 && table}
               {view === 2 && <><CategoryTools ledger={ledger} month={month} show={show} submit={submit} busy={busy}/><CategoryPanel items={current} show={show} go={go} /></>}
               {view === 3 && (
-                <FinanceWorkspace ledger={ledger} month={month} show={show} submit={submit} busy={busy} tab={financeTab} setTab={selectFinance} openExpense={entry=>dialog({type:"edit",entry})}>
+                <FinanceWorkspace ledger={ledger} month={month} show={show} submit={submit} busy={busy} tab={financeTab} setTab={selectFinance} openExpense={entry=>dialog({type:"edit",entry})} searchIncome={searchIncome} clearSearchIncome={()=>setSearchIncome(null)}>
                 <Reports
                   ledger={ledger}
                   month={month}
@@ -675,6 +690,7 @@ export default function Dashboard() {
           </main>
         </>
       )}
+      {!showAccess && searchOpen && <GlobalSearch ledger={ledger} show={show} close={()=>setSearchOpen(false)} choose={chooseResult}/>}
       {pwa.help && <InstallHelp close={pwa.close} />}
       {popup && (
         <Manage

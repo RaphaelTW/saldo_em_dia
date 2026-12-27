@@ -4032,3 +4032,11 @@ input.p-field.p-field-touch.code {
 .financeIconPicker button {display:grid;justify-items:center;gap:5px;min-height:54px;border:1px solid var(--line);border-radius:9px;padding:6px;color:inherit}
 .financeIconPicker button[aria-pressed=true] {border:2px solid var(--accent)}
 @media(max-width:600px){.financeRow{gap:8px;flex-wrap:wrap}.financeRow .financeActions{margin-left:auto}.financeCalendar button{min-height:48px}.financeTabs .p-segment{min-width:65px;flex-basis:65px}.financeBalance .balanceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.balanceGrid>div{padding:10px}.financePanel h2{font-size:1.04rem}}
+
+/* Busca global com os controles Puppertino e resultados adaptáveis. */
+.globalSearch .searchResults { display:grid;gap:8px; }
+.globalSearchResult.p-button { width:100%;text-align:left;display:flex;align-items:center;justify-content:flex-start;gap:8px;min-width:0;white-space:normal; }
+.globalSearchResult .financeDescription { flex:1;min-width:0;overflow-wrap:anywhere; }
+.globalSearchResult > b { flex-shrink:0; }
+.globalSearchResult > svg { flex-shrink:0;width:18px; }
+.globalSearch .searchHint { align-self:center;opacity:.45;width:32px;height:32px;margin:12px; }

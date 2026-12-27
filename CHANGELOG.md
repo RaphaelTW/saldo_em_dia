@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.1.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.1.0) — Busca em todos os meses
+
+27 de dezembro de 2026
+
+- Encontre despesas e receitas de qualquer mês por nome, categoria, data ou situação.
+- Abra o lançamento encontrado para consultar ou editar, inclusive no celular.
+
 ## [v2.0.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.0.1) — Versão no rodapé do acesso
 
 27 de dezembro de 2026

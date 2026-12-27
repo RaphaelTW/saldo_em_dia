@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -585,16 +585,20 @@ export function FinanceWorkspace({
   setTab,
   children,
   openExpense,
+  searchIncome, clearSearchIncome,
   ...props
 }: Props & {
   tab: FinanceTab;
   setTab: (v: FinanceTab) => void;
   children: ReactNode;
   openExpense: (e: Entry) => void;
+  searchIncome?: Income|null;
+  clearSearchIncome?: ()=>void;
 }) {
   const { ledger, month, show, submit, busy } = props;
   const [edit, setEdit] = useState<Edit | null>(null);
   const [day, setDay] = useState("");
+  useEffect(()=>{if(searchIncome){setEdit({type:"income",item:searchIncome});clearSearchIncome?.();}},[searchIncome,clearSearchIncome]);
   const received = (ledger.incomes || [])
     .filter((e) => e.date.startsWith(month))
     .sort((a, b) => a.date.localeCompare(b.date));

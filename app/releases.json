@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.1.0",
+    "date": "2026-12-27",
+    "title": "Busca em todos os meses",
+    "changes": [
+      "Encontre despesas e receitas de qualquer mês por nome, categoria, data ou situação.",
+      "Abra o lançamento encontrado para consultar ou editar, inclusive no celular."
+    ]
+  },
+  {
     "version": "2.0.1",
     "date": "2026-12-27",
     "title": "Versão no rodapé do acesso",
