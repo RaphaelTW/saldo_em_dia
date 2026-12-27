@@ -4040,3 +4040,6 @@ input.p-field.p-field-touch.code {
 .globalSearchResult > b { flex-shrink:0; }
 .globalSearchResult > svg { flex-shrink:0;width:18px; }
 .globalSearch .searchHint { align-self:center;opacity:.45;width:32px;height:32px;margin:12px; }
+.reservePlanner {background:var(--soft);margin-bottom:12px}
+.reservePlanner h3 {display:flex;align-items:center;gap:8px}
+.reservePlanner .balanceGrid {grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}

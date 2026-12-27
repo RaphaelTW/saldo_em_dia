@@ -41,6 +41,7 @@ import {
   Select,
   Tick,
 } from "./ui";
+import { reserveEstimate } from "@/lib/planning";
 import { DateField } from "./calendar";
 
 export type FinanceTab =
@@ -165,7 +166,7 @@ export function BalanceCard({
 }
 type Edit =
   | { type: "income"; item?: Income }
-  | { type: "goal"; item?: Goal }
+  | { type: "goal"; item?: Goal; preset?: {name:string; target:number|null} }
   | { type: "category"; item?: CustomCategory }
   | { type: "budget"; item?: Budget }
   | { type: "remove"; op: Op; label: string };
@@ -184,13 +185,13 @@ function FinanceEditor({
     edit.type === "budget"
       ? edit.item
       : undefined;
-  const [name, setName] = useState(item && "name" in item ? item.name : "");
+  const [name, setName] = useState(item && "name" in item ? item.name : edit.type==="goal" ? edit.preset?.name||"" : "");
   const [amount, setAmount] = useState(
     item && "cents" in item
       ? decimal(item.cents)
       : item && "target" in item
         ? decimal(item.target)
-        : "",
+        : edit.type==="goal" && edit.preset?.target ? decimal(edit.preset.target) : "",
   );
   const [saved, setSaved] = useState(
     edit.type === "goal" && edit.item ? decimal(edit.item.saved) : "0,00",
@@ -598,6 +599,9 @@ export function FinanceWorkspace({
   const { ledger, month, show, submit, busy } = props;
   const [edit, setEdit] = useState<Edit | null>(null);
   const [day, setDay] = useState("");
+  const [reserveMonths,setReserveMonths]=useState(3);
+  const reserve=reserveEstimate(ledger,month,reserveMonths);
+  const existingReserve=(ledger.goals||[]).find(g=>g.name.trim().toLocaleLowerCase("pt-BR")==="reserva de emergência");
   useEffect(()=>{if(searchIncome){setEdit({type:"income",item:searchIncome});clearSearchIncome?.();}},[searchIncome,clearSearchIncome]);
   const received = (ledger.incomes || [])
     .filter((e) => e.date.startsWith(month))
@@ -789,6 +793,22 @@ export function FinanceWorkspace({
             Acompanhe seus objetivos de economia atualizando o valor já
             guardado.
           </p>
+          <div className="progressCard reservePlanner">
+            <header className="spread"><h3><PiggyBank size={19}/> Reserva de emergência</h3><small>{period(month,true)}</small></header>
+            <p className="helper">Estime uma meta usando as despesas conhecidas do mês selecionado. Escolha quantos meses quer cobrir e ajuste o valor ao criar a meta.</p>
+            <div className="balanceGrid">
+              <div><small>Despesas conhecidas do mês</small><strong>{show(reserve.monthly)}</strong></div>
+              <div><small>Objetivo estimado</small><strong>{reserve.target===null?"A definir":show(reserve.target)}</strong></div>
+            </div>
+            {!!reserve.missing&&<p className="helper">Estimativa parcial: {reserve.missing} despesa(s) sem valor. Revise o objetivo antes de salvar.</p>}
+            <label className="field">Meses de despesas a cobrir
+              <Select value={reserveMonths} onChange={e=>setReserveMonths(+e.target.value)}>
+                {Array.from({length:24},(_,i)=><option key={i+1} value={i+1}>{i+1} {i===0?"mês":"meses"}</option>)}
+              </Select>
+            </label>
+            <Button kind="primary" onClick={()=>setEdit(existingReserve?{type:"goal",item:existingReserve}:{type:"goal",preset:{name:"Reserva de emergência",target:reserve.target}})}><Target size={18}/>{existingReserve?"Atualizar minha reserva":"Criar meta de reserva"}</Button>
+            <small>A estimativa não movimenta dinheiro. O valor guardado é atualizado por você.</small>
+          </div>
           {!ledger.goals?.length && <p>Nenhuma meta cadastrada.</p>}
           <div className="financeTwo">
             {ledger.goals?.map((g) => (

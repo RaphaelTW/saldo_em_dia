@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.3.0",
+    "date": "2026-12-27",
+    "title": "Planeje sua reserva de emergência",
+    "changes": [
+      "Estime uma reserva a partir das despesas conhecidas do mês, escolhendo de 1 a 24 meses de cobertura.",
+      "Crie uma meta com o valor estimado ou ajuste o objetivo. Acompanhe o valor já guardado sem movimentar dinheiro."
+    ]
+  },
+  {
     "version": "2.2.0",
     "date": "2026-12-27",
     "title": "Confirmação segura de exclusão",

@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.3.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.3.0) — Planeje sua reserva de emergência
+
+27 de dezembro de 2026
+
+- Estime uma reserva a partir das despesas conhecidas do mês, escolhendo de 1 a 24 meses de cobertura.
+- Crie uma meta com o valor estimado ou ajuste o objetivo. Acompanhe o valor já guardado sem movimentar dinheiro.
+
 ## [v2.2.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.2.0) — Confirmação segura de exclusão
 
 27 de dezembro de 2026
