@@ -3991,3 +3991,44 @@ input.p-field.p-field-touch.code {
 
 .privacyEvent { display:flex; flex-direction:column; align-items:flex-start; gap:.3rem; overflow-wrap:anywhere; }
 .privacyEvent small { color:var(--muted); }
+
+/* Planejamento financeiro: mantém os componentes e as variáveis Puppertino. */
+.financeBalance,.financePanel {padding:clamp(15px,2vw,24px);min-width:0}
+.financeBalance {margin-bottom:18px}
+.financePanel header,.financeBalance header {gap:10px;flex-wrap:wrap}
+.financePanel h2,.financeBalance h2 {display:flex;align-items:center;gap:8px;margin:0}
+.financePanel h2 svg,.financeBalance h2 svg {width:21px;height:21px;color:var(--accent)}
+.balanceGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:12px}
+.balanceGrid>div {display:grid;gap:8px;border:1px solid var(--line);border-radius:15px;padding:14px;min-width:0}
+.balanceGrid small {color:var(--sub);display:flex;align-items:center;gap:5px}
+.balanceGrid small svg {width:15px;height:15px}
+.balanceGrid strong {font-size:clamp(1.1rem,2.3vw,1.65rem);overflow-wrap:anywhere;letter-spacing:-.03em}
+.balanceGrid .balanceResult {border-color:var(--accent)}
+.financeQuick,.financeActions {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.financeQuick .btn {flex:1 1 100px}
+.financeTwo,.projectionGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px}
+.financeTwo {margin-bottom:16px}
+.financeTabs {flex-wrap:wrap;display:flex;max-width:100%;gap:3px}
+.financeTabs .p-segment {min-width:75px;flex:1 1 75px}
+.financeRow {display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:12px 0;min-width:0}
+.financeRow strong,.financeRow b {overflow-wrap:anywhere}
+.financeDescription {flex:1;min-width:0;display:grid;gap:4px;text-align:left}
+.financeRow>strong {flex:1}
+.financeDescription small,.progressCard small {color:var(--sub)}
+.financeActions .compact {min-width:36px}
+.progressCard {padding:14px;border:1px solid var(--line);border-radius:15px;display:grid;gap:10px;min-width:0}
+.progressCard .spread {gap:8px;flex-wrap:wrap}
+.progressCard progress {width:100%;height:10px;accent-color:var(--accent);border-radius:6px;overflow:hidden}
+.financeCalendar {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.calendarWeek {text-align:center;color:var(--sub)}
+.financeCalendar button {min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit}
+.financeCalendar button[aria-pressed=true] {border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.financeCalendar button span {display:flex;gap:3px;font-size:.75rem}
+.financePositive {color:var(--green,#179673)} .financeNegative {color:var(--red,#d34165)}
+.calendarLegend {display:flex;gap:18px;flex-wrap:wrap;font-size:.85rem;color:var(--sub)}
+.calendarEvent {text-align:left;width:100%;background:transparent;color:inherit}
+.categoryColor {height:45px;width:100%;padding:4px}
+.financeIconPicker {border:1px solid var(--line);border-radius:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px}
+.financeIconPicker button {display:grid;justify-items:center;gap:5px;min-height:54px;border:1px solid var(--line);border-radius:9px;padding:6px;color:inherit}
+.financeIconPicker button[aria-pressed=true] {border:2px solid var(--accent)}
+@media(max-width:600px){.financeRow{gap:8px;flex-wrap:wrap}.financeRow .financeActions{margin-left:auto}.financeCalendar button{min-height:48px}.financeTabs .p-segment{min-width:65px;flex-basis:65px}.financeBalance .balanceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.balanceGrid>div{padding:10px}.financePanel h2{font-size:1.04rem}}

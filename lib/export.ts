@@ -11,6 +11,7 @@ export const titles = [
   "Recorrência",
 ];
 function frequency(e: Entry) {
+  if(e.installment)return "Parcela "+e.installment.index+"/"+e.installment.total;
   return e.monthly === "fixed"
     ? "Mensal · valor fixo"
     : e.monthly === "variable"

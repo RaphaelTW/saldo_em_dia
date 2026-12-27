@@ -309,3 +309,19 @@ test("Exclusão exige confirmação e senha atuais, remove somente a própria co
   assert.notEqual((await second()).state,"open");
   assert.equal((await other()).state,"open");
 });
+
+test("O servidor salva novas finanças com auditoria, bloqueia outras contas e restaura backup completo",async()=>{
+  const {api,browser,signup,login}=harness();await signup();let result=await login();
+  const {backupArchive}=await import("../lib/ledger.ts");
+  const ops=[
+    {op:"saveCategory",category:{name:"Pets",color:"#123456",icon:"tag"}},
+    {op:"saveIncome",income:{name:"Receita fictícia",date:"2027-01-31",cents:50000,received:true},repeat:2},
+    {op:"installments",entry:{name:"Compra fictícia",date:"2027-01-31",cents:10001,category:"Pets",paid:false,split:1},n:2},
+    {op:"setBudget",month:"2027-01",category:"Pets",cents:40000},
+    {op:"saveGoal",goal:{name:"Reserva",target:100000,saved:10000}}
+  ];
+  assert.equal((await browser()("change",{change:ops[0],revision:result.revision})).status,401);
+  for(const op of ops){result=await api("change",{change:op,revision:result.revision});assert.equal(result.status,200);assert.equal(result.financialHistory[0].action,op.op);}
+  const data=await api("backupData"), archive=backupArchive(data.ledger);assert.equal(archive.ledger.incomes.length,2);assert.equal(archive.ledger.entries.length,2);assert.equal(archive.version,2);
+  const r=await api("restoreBackup",{archive,password,confirmation:"RESTAURAR",revision:data.revision});assert.equal(r.status,200);assert.deepEqual(r.ledger,data.ledger);
+});

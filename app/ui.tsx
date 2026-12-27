@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from "react";
+import { useEffect, useRef, useState, createContext, useContext, type ReactNode, type ButtonHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import {
   CircleAlert,
@@ -17,9 +17,9 @@ import {
   HeartPulse,
   GraduationCap,
   ShoppingBag,
-  Shapes,
+  Shapes, Tag, BriefcaseBusiness, Plane, Gift,
 } from "lucide-react";
-import type { Category } from "@/lib/ledger";
+import type { Category, CustomCategory } from "@/lib/ledger";
 export const hues: Record<Category, string> = {
   Moradia: "#784bf3",
   "Água e esgoto": "#1684c5",
@@ -50,10 +50,17 @@ const icons = {
   Compras: ShoppingBag,
   Outros: Shapes,
 };
+export const CategoryContext=createContext<CustomCategory[]>([]);
+export const customIcons={tag:Tag,house:House,food:Utensils,car:CarFront,health:HeartPulse,shopping:ShoppingBag,education:GraduationCap,work:BriefcaseBusiness,travel:Plane,gift:Gift};
+export function categoryHue(category:Category,custom:CustomCategory[]) {
+  return custom.find(c=>c.name===category)?.color || (Object.hasOwn(hues,category)?hues[category]:"#8e94ab");
+}
 export function CategoryIcon({ category }: { category: Category }) {
-  const Icon = icons[category];
+  const custom=useContext(CategoryContext);
+  const design=custom.find(c=>c.name===category);
+  const Icon = design?customIcons[design.icon]:(Object.hasOwn(icons,category)?icons[category as keyof typeof icons]:Shapes);
   return (
-    <span className="categoryIcon" style={{ "--hue": hues[category] } as React.CSSProperties}>
+    <span className="categoryIcon" style={{ "--hue": categoryHue(category,custom) } as React.CSSProperties}>
       <Icon size={18} />
     </span>
   );

@@ -32,11 +32,12 @@ import { initialTheme, nextTheme, themeClasses, themes, themeLabels, type Theme 
 import { AuthSkeleton, WorkspaceSkeleton } from "./skeleton";
 import { InstallButton, InstallHelp, useInstall } from "./install";
 import { AppFooter } from "./footer";
-import { readWorkspace, workspaceURL } from "@/lib/navigation";
+import { readWorkspace, workspaceURL, financeSection } from "@/lib/navigation";
 import { example } from "@/lib/demo";
 import { Navigation, views } from "./navigation";
-import { Button, Modal, Switch, HelpText } from "./ui";
+import { Button, Modal, Switch, HelpText, CategoryContext } from "./ui";
 import { Manage, MonthPicker, type Popup } from "./forms";
+import { BalanceCard, CategoryTools, FinanceWorkspace, type FinanceTab } from "./finance";
 import { Privacy } from "./privacy";
 import { AccessForm, LockScreen, Backup, Security, request, friendlyError, type Call } from "./access";
 import {
@@ -53,7 +54,9 @@ type Saved = { theme: boolean; menu: boolean };
 const key = "lume.preferencias.v1";
 const none = { theme: false, menu: false };
 function address(view: number, month: string, demo = false) {
-  window.history.replaceState(window.history.state, "", workspaceURL(view, month, demo, window.location.hash));
+  const url=new URL(workspaceURL(view,month,demo,window.location.hash),window.location.origin);
+  if(view===3){const section=financeSection(window.location.search);if(section!=="reports")url.searchParams.set("secao",section);}
+  window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);
 }
 function monthNow() {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
@@ -65,6 +68,7 @@ export default function Dashboard() {
     [consent, consentSet] = useState<Saved>(none),
     [draft, draftSet] = useState<Saved>(none),
     [notice, noticeSet] = useState(false);
+  const [financeTab,setFinanceTab]=useState<FinanceTab>(()=>typeof window==="undefined"?"reports":financeSection(window.location.search));
   const [view, setView] = useState(0),
     [month, setMonth] = useState("2026-12"),
     [savedLedger, save] = useState<Ledger>(empty);
@@ -138,10 +142,17 @@ export default function Dashboard() {
     filter(initialFilter);
   }
   function navigate(v: number) {
+    if(v!==3||view!==3)setFinanceTab("reports");
     setView(v);
     address(v, month, demo);
     filter(initialFilter);
     window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  function selectFinance(tab:FinanceTab) {
+    setFinanceTab(tab);
+    const url=new URL(window.location.href);
+    if(tab==="reports")url.searchParams.delete("secao");else url.searchParams.set("secao",tab);
+    window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);
   }
   function go(c: Category, status = "") {
     navigate(1);
@@ -479,6 +490,7 @@ export default function Dashboard() {
         ? "Ativar conta"
         : "Entrar";
   return (
+    <CategoryContext.Provider value={ledger.customCategories||[]}>
     <div className={"app " + themeClasses(appearance) + (mini ? " mini" : "")}>
       {loadingWorkspace ? <WorkspaceSkeleton view={initialRoute.view} /> : showAccess ? (
         <LockScreen privacy={() => showDetails(true)} cookies={cookies} theme={<>{!pwa.installed && <InstallButton compact install={pwa.install} />}{toggleTheme}</>}>
@@ -555,6 +567,7 @@ export default function Dashboard() {
               <div className="viewContent" key={view}>
               {view === 0 && (
                 <>
+                  <BalanceCard ledger={ledger} month={month} show={show} go={tab=>{navigate(3);selectFinance(tab);}}/>
                   <Summary
                     key={month}
                     items={current}
@@ -573,8 +586,9 @@ export default function Dashboard() {
                 </>
               )}
               {view === 1 && table}
-              {view === 2 && <CategoryPanel items={current} show={show} go={go} />}
+              {view === 2 && <><CategoryTools ledger={ledger} month={month} show={show} submit={submit} busy={busy}/><CategoryPanel items={current} show={show} go={go} /></>}
               {view === 3 && (
+                <FinanceWorkspace ledger={ledger} month={month} show={show} submit={submit} busy={busy} tab={financeTab} setTab={selectFinance} openExpense={entry=>dialog({type:"edit",entry})}>
                 <Reports
                   ledger={ledger}
                   month={month}
@@ -586,6 +600,7 @@ export default function Dashboard() {
                   }}
                   open={dialog}
                 />
+                </FinanceWorkspace>
               )}
               {view === 4 && (
                 <div className="settings">
@@ -904,5 +919,6 @@ export default function Dashboard() {
         </div>
       )}
     </div>
+    </CategoryContext.Provider>
   );
 }

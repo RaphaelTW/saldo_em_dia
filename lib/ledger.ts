@@ -16,7 +16,14 @@ export const categories = [
   "Compras",
   "Outros",
 ] as const;
-export type Category = (typeof categories)[number];
+export type Category = string;
+export const categoryIcons = ["tag","house","food","car","health","shopping","education","work","travel","gift"] as const;
+const safeName = z.string().trim().min(1).max(64).refine(x=>!/@|\b(?:\d[. /-]?){11,19}\b|\p{Cc}/u.test(x));
+const positiveCents = z.number().int().positive().max(999999999999);
+const categoryName = safeName.refine(x=>x.length<=40);
+const customCategory = z.object({name:categoryName,color:z.string().regex(/^#[0-9a-fA-F]{6}$/),icon:z.enum(categoryIcons)}).strict();
+export type CustomCategory = z.infer<typeof customCategory>;
+export function allCategories(ledger:Ledger) { return [...categories,...(ledger.customCategories||[]).map(c=>c.name)]; }
 export const monthsPT = [
   "Janeiro",
   "Fevereiro",
@@ -117,13 +124,23 @@ const fieldsBase = z
       .refine((x) => !/\p{Cc}/u.test(x)),
     cents: z.number().int().positive().max(999999999999).nullable(),
     split: z.number().int().min(1).max(100),
-    category: z.enum(categories),
+    category: categoryName,
     paid: z.boolean(),
   })
   .strict();
 const fields = fieldsBase.refine((x) => (x.cents === null ? !x.paid : x.cents >= x.split));
 const id = z.string().min(1).max(52);
 const repeat = z.number().int().min(1).max(36);
+const incomeFields=z.object({name:safeName,date:z.string().refine(isDate),cents:positiveCents,received:z.boolean()}).strict();
+const incomeSchema=incomeFields.extend({id}).strict();
+const budgetSchema=z.object({month:z.string().refine(isMonth),category:categoryName,cents:positiveCents}).strict();
+const goalFields=z.object({name:safeName,target:positiveCents,saved:z.number().int().min(0).max(999999999999),deadline:z.string().refine(isDate).optional()}).strict();
+const goalSchema=goalFields.extend({id}).strict();
+const installmentSchema=z.object({index:z.number().int().min(1).max(36),total:z.number().int().min(2).max(36)}).strict().refine(x=>x.index<=x.total);
+export type Income=z.infer<typeof incomeSchema>;
+export type Budget=z.infer<typeof budgetSchema>;
+export type Goal=z.infer<typeof goalSchema>;
+
 const recurrence = z
   .object({
     mode: z.enum(["fixed", "variable"]),
@@ -131,6 +148,14 @@ const recurrence = z
   })
   .strict();
 export const command = z.discriminatedUnion("op", [
+  z.object({op:z.literal("saveIncome"),id:id.optional(),income:incomeFields,repeat:repeat.optional()}).strict(),
+  z.object({op:z.literal("deleteIncome"),id}).strict(),
+  z.object({op:z.literal("saveCategory"),category:customCategory,previous:categoryName.optional()}).strict(),
+  z.object({op:z.literal("deleteCategory"),name:categoryName}).strict(),
+  z.object({op:z.literal("setBudget"),month:z.string().refine(isMonth),category:categoryName,cents:positiveCents.nullable()}).strict(),
+  z.object({op:z.literal("saveGoal"),id:id.optional(),goal:goalFields}).strict(),
+  z.object({op:z.literal("deleteGoal"),id}).strict(),
+  z.object({op:z.literal("installments"),entry:fields,n:z.number().int().min(2).max(36)}).strict(),
   z.object({ op: z.literal("addMonth"), month: z.string().regex(validMonth) }).strict(),
   z
     .object({ op: z.literal("save"), id: id.optional(), entry: fields, recurrence: recurrence.optional() })
@@ -143,14 +168,14 @@ export const command = z.discriminatedUnion("op", [
 export type Op = z.infer<typeof command>;
 export type Fields = z.infer<typeof fields>;
 export type Mode = z.infer<typeof recurrence>["mode"];
-export type Entry = Fields & { id: string; series: string; monthly?: Mode; automatic?: boolean };
+export type Entry = Fields & { id: string; series: string; monthly?: Mode; automatic?: boolean; installment?:z.infer<typeof installmentSchema> };
 export type Plan = Pick<Fields, "name" | "category" | "split" | "cents"> & {
   series: string;
   start: string;
   day: number;
   until?: string;
 };
-export type Ledger = { months: string[]; entries: Entry[]; plans?: Plan[] };
+export type Ledger = { months: string[]; entries: Entry[]; plans?: Plan[]; incomes?:Income[]; customCategories?:CustomCategory[]; budgets?:Budget[]; goals?:Goal[] };
 export function empty(): Ledger {
   return { months: Array.from({ length: 13 }, (_, i) => increment("2026-12", i)), entries: [] };
 }
@@ -171,7 +196,7 @@ export function stats(items: Entry[]) {
   };
 }
 export function breakdown(items: Entry[]) {
-  return categories
+  return [...new Set([...categories,...items.map(e=>e.category)])]
     .map((category) => {
       const records = items.filter((x) => x.category === category);
       return { category, ...stats(records) };
@@ -207,20 +232,20 @@ function scheduled(plan: Plan, month: string): Entry {
 }
 const fits = (l: Ledger) => new TextEncoder().encode(JSON.stringify(l)).length <= 1350000;
 const backupEntry = fieldsBase.extend({
-  id, series: id, monthly: z.enum(["fixed", "variable"]).optional(), automatic: z.boolean().optional(),
+  id, series: id, monthly: z.enum(["fixed", "variable"]).optional(), automatic: z.boolean().optional(), installment:installmentSchema.optional(),
 }).strict().refine(x => x.cents === null ? !x.paid : x.cents >= x.split);
 const backupPlan = fieldsBase.pick({name:true, category:true, cents:true, split:true}).extend({
   series:id, start:z.string().refine(isMonth), day:z.number().int().min(1).max(31),
   until:z.string().refine(isMonth).optional(),
 }).strict().refine(x => (!x.until || x.until >= x.start) && (x.cents === null || x.cents >= x.split));
 const archiveSchema = z.object({
-  format:z.literal("saldo-em-dia-backup"), version:z.literal(1), exportedAt:z.string().datetime(),
+  format:z.literal("saldo-em-dia-backup"), version:z.union([z.literal(1),z.literal(2)]), exportedAt:z.string().datetime(),
   ledger:z.object({months:z.array(z.string().refine(isMonth)).min(1).max(3600),
-    entries:z.array(backupEntry).max(12000), plans:z.array(backupPlan).max(12000).optional()}).strict(),
+    entries:z.array(backupEntry).max(12000), plans:z.array(backupPlan).max(12000).optional(),incomes:z.array(incomeSchema).max(12000).optional(),customCategories:z.array(customCategory).max(50).optional(),budgets:z.array(budgetSchema).max(3600).optional(),goals:z.array(goalSchema).max(100).optional()}).strict(),
 }).strict();
 export type BackupArchive = z.infer<typeof archiveSchema>;
 export function backupArchive(ledger:Ledger): BackupArchive {
-  return {format:"saldo-em-dia-backup",version:1, exportedAt:new Date().toISOString(),ledger};
+  return {format:"saldo-em-dia-backup",version:2, exportedAt:new Date().toISOString(),ledger};
 }
 export function parseBackup(raw:unknown): BackupArchive {
   const parsed = archiveSchema.safeParse(raw);
@@ -238,11 +263,22 @@ export function parseBackup(raw:unknown): BackupArchive {
     if (!months.has(p.start) || (ends.get(p.series) || "") >= p.start) throw invalid();
     ends.set(p.series,p.until || "2199-12");
   }
+  const names=allCategories(l), normalized=names.map(x=>x.toLocaleLowerCase("pt-BR"));
+  if(new Set(normalized).size!==names.length || l.entries.some(e=>!names.includes(e.category)) || l.plans?.some(p=>!names.includes(p.category))) throw invalid();
+  if(l.incomes?.some(e=>!months.has(e.date.slice(0,7))) || l.budgets?.some(b=>!months.has(b.month)||!names.includes(b.category))) throw invalid();
+  const unique=(values:string[])=>new Set(values).size===values.length;
+  if(!unique((l.incomes||[]).map(x=>x.id))||!unique((l.goals||[]).map(x=>x.id))||!unique((l.budgets||[]).map(x=>x.month+"@"+x.category)))throw invalid();
   l.months.sort();
   return parsed.data;
 }
 export function financialEvent(before: Ledger, after: Ledger, action: FinancialEvent["action"], revision:number, at:number):FinancialEvent {
-  const old = new Map(before.entries.map(e=>[e.id,e])), next = new Map(after.entries.map(e=>[e.id,e]));
+  const records=(l:Ledger):[string,unknown][]=>[
+    ...l.entries.map(e=>["expense:"+e.id,e] as [string,unknown]),
+    ...(l.incomes||[]).map(e=>["income:"+e.id,e] as [string,unknown]),
+    ...(l.customCategories||[]).map(e=>["category:"+e.name,e] as [string,unknown]),
+    ...(l.budgets||[]).map(e=>["budget:"+e.month+"@"+e.category,e] as [string,unknown]),
+    ...(l.goals||[]).map(e=>["goal:"+e.id,e] as [string,unknown])];
+  const old = new Map(records(before)), next = new Map(records(after));
   let added=0,removed=0,changed=0;
   for(const [id,e] of next) { if (!old.has(id)) added++; else if(JSON.stringify(old.get(id))!==JSON.stringify(e)) changed++; }
   for(const id of old.keys()) if(!next.has(id)) removed++;
@@ -276,7 +312,10 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     periods = new Set(ledger.months),
     newMonths = new Set<string>();
   let entries = ledger.entries.slice(),
-    plans = ledger.plans?.slice() || [];
+    plans = ledger.plans?.slice() || [],
+    incomes = (ledger.incomes||[]).slice(), customCategories=(ledger.customCategories||[]).slice(),
+    budgets=(ledger.budgets||[]).slice(), goals=(ledger.goals||[]).slice();
+  const validCategory=(name:string)=> {if(!allCategories({ ...ledger,customCategories }).includes(name))throw new InputError(changeProblems.category);};
   function addMonth(m: string) {
     if (!isMonth(m)) throw new InputError("Use um período entre 1900 e 2199.");
     if (!periods.has(m)) newMonths.add(m);
@@ -304,7 +343,55 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   }
   let changed: Plan | undefined;
   const skipped = new Set<string>();
-  if (c.op === "addMonth") addMonth(c.month);
+  if(c.op==="saveIncome") {
+    const i=c.id?incomes.findIndex(e=>e.id===c.id):-1;
+    if(c.id&&i<0)throw new InputError("Receita não encontrada.");
+    if(c.id&&c.repeat)throw new InputError("Repita somente receitas novas.");
+    const n=c.repeat||1;
+    for(let j=0;j<n;j++){
+      const date=moveDate(c.income.date,j);addMonth(date.slice(0,7));
+      const e={...c.income,date,id:c.id||crypto.randomUUID(),received:j===0&&c.income.received};
+      if(i<0)incomes.push(e);else incomes[i]=e;
+    }
+  } else if(c.op==="deleteIncome") {
+    if(!incomes.some(e=>e.id===c.id))throw new InputError("Receita não encontrada.");
+    incomes=incomes.filter(e=>e.id!==c.id);
+  } else if(c.op==="saveCategory") {
+    const i=c.previous?customCategories.findIndex(e=>e.name===c.previous):-1;
+    if(c.previous&&i<0)throw new InputError("Categoria não encontrada.");
+    if([...categories,...customCategories.filter((_,j)=>j!==i).map(x=>x.name)].some(x=>x.toLocaleLowerCase("pt-BR")===c.category.name.toLocaleLowerCase("pt-BR")))throw new InputError("Já existe uma categoria com esse nome.");
+    if(i<0){if(customCategories.length>=50)throw new InputError("Limite de 50 categorias personalizadas.");customCategories.push(c.category);}
+    else {
+      customCategories[i]=c.category;
+      entries=entries.map(e=>e.category===c.previous?{...e,category:c.category.name}:e);
+      plans=plans.map(e=>e.category===c.previous?{...e,category:c.category.name}:e);
+      budgets=budgets.map(e=>e.category===c.previous?{...e,category:c.category.name}:e);
+    }
+  } else if(c.op==="deleteCategory") {
+    if(!customCategories.some(ca=>ca.name===c.name))throw new InputError("Categoria personalizada não encontrada.");
+    if(entries.some(e=>e.category===c.name)||plans.some(p=>p.category===c.name)||budgets.some(b=>b.category===c.name))throw new InputError("Esta categoria está em uso. Remova os vínculos antes de excluí-la.");
+    customCategories=customCategories.filter(e=>e.name!==c.name);
+  } else if(c.op==="setBudget") {
+    validCategory(c.category);addMonth(c.month);
+    budgets=budgets.filter(b=>b.month!==c.month||b.category!==c.category);
+    if(c.cents!==null)budgets.push({month:c.month,category:c.category,cents:c.cents});
+  } else if(c.op==="saveGoal") {
+    const i=c.id?goals.findIndex(g=>g.id===c.id):-1;
+    if(c.id&&i<0)throw new InputError("Meta não encontrada.");
+    const goal={...c.goal,id:c.id||crypto.randomUUID()};
+    if(i<0)goals.push(goal);else goals[i]=goal;
+  } else if(c.op==="deleteGoal") {
+    if(!goals.some(g=>g.id===c.id))throw new InputError("Meta não encontrada.");
+    goals=goals.filter(g=>g.id!==c.id);
+  } else if(c.op==="installments") {
+    validCategory(c.entry.category);
+    if(c.entry.cents===null||c.entry.cents<c.n*c.entry.split)throw new InputError("O valor total precisa permitir pelo menos um centavo por pessoa em cada parcela.");
+    const each=Math.floor(c.entry.cents/c.n),extra=c.entry.cents%c.n,series=crypto.randomUUID();
+    for(let j=0;j<c.n;j++){
+      const date=moveDate(c.entry.date,j);addMonth(date.slice(0,7));
+      entries.push({...c.entry,date,cents:each+(j<extra?1:0),paid:j===0&&c.entry.paid,id:crypto.randomUUID(),series,installment:{index:j+1,total:c.n}});
+    }
+  } else if (c.op === "addMonth") addMonth(c.month);
   else if (c.op === "save") {
     const i = c.id ? find(c.id) : -1,
       previous = entries[i],
@@ -316,11 +403,13 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
       throw new InputError("Altere apenas o dia do vencimento dentro deste mês.");
     if (entries.some((e, j) => j !== i && e.series === series && e.date.startsWith(month)))
       throw new InputError("Já existe uma cópia desta despesa nesse mês.");
+    validCategory(c.entry.category);
+    if(previous?.installment&&c.recurrence)throw new InputError("Uma parcela não pode virar recorrência.");
     const monthly = c.recurrence?.mode || previous?.monthly;
     if (c.entry.cents === null && monthly !== "variable" && !(previous?.cents === null && !c.recurrence))
       throw new InputError("Informe o valor ou escolha “Valor variável” para preencher depois.");
     addMonth(month);
-    const saved: Entry = { ...c.entry, id, series, ...(monthly ? { monthly } : {}) };
+    const saved: Entry = { ...c.entry, id, series, ...(monthly ? { monthly } : {}), ...(previous?.installment?{installment:previous.installment}:{}) };
     if (i < 0) entries.push(saved);
     else entries[i] = saved;
     if (c.recurrence) {
@@ -359,6 +448,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
       planned.get(p.series)!.push(p);
     }
     for (const source of sources) {
+      if(source.installment)continue;
       for (let i = 1; i <= c.n; i++) {
         const date = moveDate(source.date, i),
           month = date.slice(0, 7),
@@ -399,10 +489,23 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
       }
     }
   }
-  const next: Ledger = { months: Array.from(periods).sort(), entries, ...(plans.length ? { plans } : {}) };
+  const next: Ledger = { months: Array.from(periods).sort(), entries, ...(plans.length ? { plans } : {}),
+    ...(incomes.length?{incomes}:{}),...(customCategories.length?{customCategories}:{}),...(budgets.length?{budgets}:{}),...(goals.length?{goals}:{}) };
+  if(incomes.length>12000||budgets.length>3600||goals.length>100)throw new InputError("Limite de registros atingido.");
   if (!fits(next))
     throw new InputError("Sua lista está cheia. Exporte uma cópia antes de excluir despesas antigas.");
   return next;
+}
+export function monthlyBalance(ledger:Ledger,month:string){
+  const expenses=ledger.entries.filter(e=>e.date.startsWith(month)), incomes=(ledger.incomes||[]).filter(e=>e.date.startsWith(month));
+  const revenue=incomes.reduce((n,e)=>n+e.cents,0),received=incomes.filter(e=>e.received).reduce((n,e)=>n+e.cents,0),cost=sum(expenses),paid=sum(expenses.filter(e=>e.paid));
+  return {revenue,received,cost,paid,balance:revenue-cost,cash:received-paid,missing:expenses.filter(e=>e.cents===null).length};
+}
+export function projection(ledger:Ledger,start:string,count=6){
+  return Array.from({length:count},(_,i)=>increment(start,i+1)).filter(isMonth).map(month=>{
+    const virtual=ledger.months.includes(month)?ledger:{...ledger,entries:[...ledger.entries,...(ledger.plans||[]).filter(p=>active(p,month)).map(p=>scheduled(p,month))]};
+    return {month,...monthlyBalance(virtual,month)};
+  });
 }
 export type Access = {
   state: "anonymous" | "new" | "pending" | "locked" | "open" | "blocked" | "offline" | "mfa";

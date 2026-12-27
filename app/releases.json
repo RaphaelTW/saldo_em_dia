@@ -1,5 +1,17 @@
 [
   {
+    "version": "2.0.0",
+    "date": "2026-12-27",
+    "title": "Gestão financeira completa",
+    "changes": [
+      "Cadastre receitas, acompanhe o saldo mensal previsto e realizado e repita recebimentos futuros.",
+      "Divida compras em até 36 parcelas mensais, com valores ajustados ao centavo e datas automáticas.",
+      "Crie categorias com cores e ícones, configure limites mensais e acompanhe suas metas de economia.",
+      "Veja a projeção dos próximos seis meses e um calendário de vencimentos e recebimentos.",
+      "Incluímos os novos dados no backup completo e no histórico financeiro, preservando a compatibilidade com backups anteriores."
+    ]
+  },
+  {
     "version": "1.21.0",
     "date": "2026-12-27",
     "title": "Exclusão segura da conta",

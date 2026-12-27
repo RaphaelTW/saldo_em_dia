@@ -29,5 +29,8 @@ export function example() {
     };
     ledger.entries.push(entry);
   }
+  ledger.incomes=[{id:"demo-salario",name:"Salário (exemplo)",date:"2026-12-05",cents:450000,received:true},{id:"demo-extra",name:"Renda extra (exemplo)",date:"2026-12-28",cents:35000,received:false}];
+  ledger.budgets=[{month:"2026-12",category:"Alimentação",cents:95000}];
+  ledger.goals=[{id:"demo-meta",name:"Reserva de emergência (exemplo)",target:500000,saved:175000,deadline:"2027-06-30"}];
   return ledger;
 }

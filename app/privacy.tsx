@@ -4,7 +4,7 @@ import { backupArchive, parseBackup, InputError, type Access, type BackupArchive
 import { type Call, friendlyError } from "./access";
 import { Button, Modal, Note } from "./ui";
 
-const actions = {save:"Despesa cadastrada ou alterada",pay:"Pagamento atualizado",delete:"Despesa excluída",duplicate:"Despesa duplicada",copy:"Despesas copiadas",addMonth:"Mês adicionado",restore:"Backup restaurado"};
+const actions = {save:"Despesa cadastrada ou alterada",pay:"Pagamento atualizado",delete:"Despesa excluída",duplicate:"Despesa duplicada",copy:"Despesas copiadas",addMonth:"Mês adicionado",restore:"Backup restaurado",saveIncome:"Receita cadastrada ou alterada",deleteIncome:"Receita excluída",saveCategory:"Categoria personalizada salva",deleteCategory:"Categoria excluída",setBudget:"Orçamento atualizado",saveGoal:"Meta atualizada",deleteGoal:"Meta excluída",installments:"Parcelas criadas"};
 export function Privacy({account,call}:{account:Access;call:Call}) {
   const [removing,setRemoving]=useState(false),[archive,setArchive]=useState<BackupArchive|null>(null),[restoreRevision,setRestoreRevision]=useState<number|undefined>(),[password,setPassword]=useState(""),[code,setCode]=useState(""),[confirmation,setConfirmation]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
   const reset=()=>{setArchive(null);setRemoving(false);setPassword("");setCode("");setConfirmation("");};
@@ -33,7 +33,7 @@ export function Privacy({account,call}:{account:Access;call:Call}) {
     await act(async()=>{
       await call("restoreBackup",{archive,confirmation,password,code,revision:restoreRevision});
       reset();
-    },"Backup restaurado. Suas despesas foram substituídas.");
+    },"Backup restaurado. Seus dados financeiros foram substituídos.");
   }
   async function deleteAccount(e:React.FormEvent) {
     e.preventDefault();if(busy||confirmation!=="EXCLUIR")return;
@@ -41,7 +41,7 @@ export function Privacy({account,call}:{account:Access;call:Call}) {
   }
   return <article className="panel setting stack">
     <h2><Archive/> Backup e privacidade</h2>
-    <p>Baixe uma cópia dos meses, despesas e repetições. O arquivo contém seus dados financeiros, sem senha, sessões ou códigos de segurança. Guarde-o em local privado.</p>
+    <p>Baixe uma cópia dos meses, despesas, receitas, categorias, limites, metas e repetições. O arquivo contém seus dados financeiros, sem senha, sessões ou códigos de segurança. Guarde-o em local privado.</p>
     <Button onClick={download} disabled={busy}><Download/> Baixar backup completo</Button>
     <label className="stack"><span>Restaurar backup (.json)</span><input type="file" accept=".json,application/json" className="p-field p-field-touch" disabled={busy} onChange={e=>{void choose(e.target.files?.[0]);e.target.value="";}}/></label>
     <Note error={!archive&&!removing?error:""} success={success}/>
@@ -70,12 +70,12 @@ export function Privacy({account,call}:{account:Access;call:Call}) {
     </Modal>}
     {archive&&<Modal title="Restaurar backup" close={()=>{reset();setError("");}} busy={busy}>
       <form className="stack" onSubmit={restore}>
-        <p>O arquivo contém <strong>{archive.ledger.entries.length} despesas</strong> em <strong>{archive.ledger.months.length} meses</strong>. A restauração substitui todos os lançamentos atuais. Baixe um backup antes de continuar.</p>
+        <p>O arquivo contém <strong>{archive.ledger.entries.length} despesas</strong> em <strong>{archive.ledger.months.length} meses</strong>. A restauração substitui os lançamentos, metas, categorias e orçamentos atuais. Baixe um backup antes de continuar.</p>
         <label>Senha atual<input className="p-field p-field-touch" autoComplete="current-password" type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
         {account.mfaEnabled&&<label>Código do autenticador<input className="p-field p-field-touch" autoComplete="one-time-code" inputMode="numeric" maxLength={6} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))}/></label>}
         <label>Digite RESTAURAR<input className="p-field p-field-touch" autoComplete="off" value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label>
         <Note error={error}/>
-        <Button kind="danger" type="submit" disabled={busy||confirmation!=="RESTAURAR"||!password||(!!account.mfaEnabled&&code.length!==6)}>Substituir minhas despesas</Button>
+        <Button kind="danger" type="submit" disabled={busy||confirmation!=="RESTAURAR"||!password||(!!account.mfaEnabled&&code.length!==6)}>Substituir meus dados financeiros</Button>
         <Button disabled={busy} onClick={reset}>Cancelar</Button>
       </form>
     </Modal>}

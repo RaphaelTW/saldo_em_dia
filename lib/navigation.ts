@@ -18,3 +18,10 @@ export function workspaceURL(view: number, month: string, demo: boolean, hash = 
   if (demo) p.set("demonstracao", "1");
   return "/?" + p.toString() + (hash === "#novidades" ? hash : "");
 }
+
+export const financeSections=["reports","income","goals","projection","calendar"] as const;
+export type FinanceSection=typeof financeSections[number];
+export function financeSection(search:string):FinanceSection {
+  const v=new URLSearchParams(search).get("secao");
+  return financeSections.find(s=>s===v)||"reports";
+}

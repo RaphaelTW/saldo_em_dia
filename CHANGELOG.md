@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## [v2.0.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.0.0) — Gestão financeira completa
+
+27 de dezembro de 2026
+
+- Cadastre receitas, acompanhe o saldo mensal previsto e realizado e repita recebimentos futuros.
+- Divida compras em até 36 parcelas mensais, com valores ajustados ao centavo e datas automáticas.
+- Crie categorias com cores e ícones, configure limites mensais e acompanhe suas metas de economia.
+- Veja a projeção dos próximos seis meses e um calendário de vencimentos e recebimentos.
+- Incluímos os novos dados no backup completo e no histórico financeiro, preservando a compatibilidade com backups anteriores.
+
 ## [v1.21.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.21.0) — Exclusão segura da conta
 
 27 de dezembro de 2026

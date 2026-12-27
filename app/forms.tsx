@@ -24,7 +24,7 @@ import {
   dueDate,
   isMonth,
   type Category,
-  categories,
+  allCategories,
   parseMoney,
   money,
   monthsPT,
@@ -96,6 +96,7 @@ export function Manage({
       entry?.cents != null ? (entry.cents / 100).toFixed(2).replace(".", ",") : "",
     );
   const plan = entry && planFor(ledger, entry);
+  const [installments,setInstallments]=useState("1");
   const [schedule, setSchedule] = useState(!!popup.editPlan),
     [mode, setMode] = useState<Mode>(entry?.monthly || "fixed"),
     [until, setUntil] = useState(
@@ -229,6 +230,10 @@ export function Manage({
           return setLocal(changeProblems.split);
         if (!blank && !cents) return setLocal(changeProblems.cents);
         if (!blank && cents < parts) return setLocal(changeProblems.entry);
+        if(!entry&&+installments>1){
+          if(!Number.isInteger(+installments)||+installments>36||cents<parts*+installments)return setLocal("Informe um valor suficiente e de 2 a 36 parcelas.");
+          void submit({op:"installments",n:+installments,entry:{name:name.trim(),date,cents,split:parts,category,paid}},installments+" parcelas criadas.",base);return;
+        }
         submit(
           {
             op: "save",
@@ -306,7 +311,7 @@ export function Manage({
         <label className="p-label field">
           Categoria
           <Select value={category} onChange={(e) => setCategory(e.target.value as Category)}>
-            {categories.map((c) => (
+            {allCategories(ledger).map((c) => (
               <option key={c}>{c}</option>
             ))}
           </Select>
@@ -314,7 +319,14 @@ export function Manage({
             <small className="p-sublabel">Se registrar a fatura inteira, não registre as mesmas compras separadamente.</small>
           )}
         </label>
-        <div className="recurringBox">
+        {!entry && <label className="p-label field">Parcelamento
+          <Select value={installments} onChange={e=>{setInstallments(e.target.value);if(e.target.value!=="1")setSchedule(false);}}>
+            <option value="1">À vista (1 parcela)</option>
+            {Array.from({length:35},(_,i)=>i+2).map(n=><option key={n} value={n}>{n} parcelas mensais</option>)}
+          </Select>
+          {+installments>1&&<small className="p-sublabel">Informe o valor total da compra. {cents>0?money(Math.floor(cents/+installments))+" por parcela, com eventual ajuste de centavos.":""} Apenas a primeira pode começar paga.</small>}
+        </label>}
+        {(!entry?.installment && +installments===1) && <div className="recurringBox">
           {plan ? (
             <label className="p-label field">
               <span className="planHeading">
@@ -382,7 +394,8 @@ export function Manage({
               )}
             </>
           )}
-        </div>
+        </div>}
+        {entry?.installment&&<p className="helper">Parcela {entry.installment.index} de {entry.installment.total}. As outras parcelas não serão alteradas.</p>}
         <div className="spread lineRow">
           <span>
             <UsersRound /> Dividir despesa
@@ -512,7 +525,7 @@ export function Manage({
         )}
         <p className="helper">
           As cópias começam pendentes. Se o dia não existir, será usado o último dia do mês. Meses já copiados
-          serão ignorados.{!entry && " As contas recorrentes seguem a própria regra."}
+          serão ignorados.{!entry && " Contas parceladas são ignoradas e as recorrentes seguem a própria regra."}
         </p>
         {actions("Duplicar")}
       </>,

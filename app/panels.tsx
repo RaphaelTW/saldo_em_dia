@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 import {
   ArrowDownUp,
   ArrowDown,
@@ -36,7 +36,7 @@ import {
   type Ledger,
   sum,
 } from "@/lib/ledger";
-import { Button, Pop, Tick, Select, hues, CategoryIcon } from "./ui";
+import { Button, Pop, Tick, Select, categoryHue, CategoryContext, CategoryIcon } from "./ui";
 import type { Popup } from "./forms";
 export type Open = (p: Popup) => void;
 export type Show = (n: number) => string;
@@ -228,6 +228,7 @@ export function Donut({
   show: Show;
   go: (c: Category, status: ChartStatus) => void;
 }) {
+  const custom=useContext(CategoryContext);
   const groupName = useId();
   const [status, setStatus] = useState<ChartStatus>(""),
     [hover, focus] = useState<Category | null>(null);
@@ -289,7 +290,7 @@ export function Donut({
                 onMouseEnter={() => focus(g.category)}
                 onMouseLeave={() => focus(null)}
                 onClick={() => go(g.category, status)}
-                stroke={hues[g.category]}
+                stroke={categoryHue(g.category,custom)}
                 strokeWidth={sel?.category === g.category ? 26 : 22}
                 strokeOpacity={sel && sel.category !== g.category ? 0.52 : 1}
                 transform="rotate(-90 100 100)"
@@ -342,7 +343,7 @@ export function Donut({
             onMouseLeave={() => focus(null)}
             onClick={() => go(g.category, status)}
           >
-            <i style={{ background: hues[g.category] }} aria-hidden="true" />
+            <i style={{ background: categoryHue(g.category,custom) }} aria-hidden="true" />
             <span>{g.category}</span>
             <span className="contrastCategoryIcon" aria-hidden="true"><CategoryIcon category={g.category} /></span>
             <b>{g.missing === g.len ? "A preencher" : show(g.total)}</b>
@@ -365,6 +366,7 @@ type TableProps = {
   len: number;
 };
 export function Table({ rows, f, set, display, open, toggle, busy, full, len }: TableProps) {
+  const custom=useContext(CategoryContext);
   const [search, showSearch] = useState(false);
   const size = full ? 15 : 8;
   const page = Math.min(f.page, Math.max(0, Math.ceil(rows.length / size) - 1));
@@ -426,7 +428,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
                   Categoria
                   <Select value={f.category} onChange={(e) => set({ category: e.target.value })}>
                     <option value="">Todas</option>
-                    {categories.map((c) => (
+                    {[...categories,...custom.map(c=>c.name)].map((c) => (
                       <option key={c}>{c}</option>
                     ))}
                   </Select>
@@ -549,6 +551,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
                         <small className="miniMeta">
                           {dayLabel(e.date)} · {e.category}
                         </small>
+                        {e.installment && <small className="shareText">Parcela {e.installment.index}/{e.installment.total}</small>}
                         {e.split > 1 && (
                           <small className="shareText">
                             {e.cents === null
@@ -603,7 +606,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
                             <Pencil />
                             Editar
                           </button>
-                          <button
+                          {!e.installment && <button
                             className="p-menu__item"
                             onClick={() => {
                               close();
@@ -625,7 +628,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
                                 Duplicar
                               </>
                             )}
-                          </button>
+                          </button>}
                           <button
                             className="p-menu__item red"
                             onClick={() => {
@@ -710,13 +713,14 @@ export function CategoryPanel({
   show: Show;
   go: (c: Category) => void;
 }) {
+  const custom=useContext(CategoryContext);
   const groups = breakdown(items),
     total = sum(items);
   return (
     <div className="columns">
       <section className="panel groupPanel">
         <h2>Despesas por categoria</h2>
-        {categories
+        {[...categories,...custom.map(c=>c.name)]
           .slice()
           .sort(
             (a, b) =>
@@ -735,7 +739,7 @@ export function CategoryPanel({
                       ? g.len +
                         (g.len === 1 ? " despesa" : " despesas") +
                         " · " +
-                        (g.missing ? g.missing + " a preencher" : Math.round((g.total / total) * 100) + "%")
+                        (g.missing ? g.missing + " a preencher" : Math.round(total ? (g.total / total) * 100 : 0) + "%")
                       : "Sem despesas"}
                   </small>
                 </span>
