@@ -37,6 +37,7 @@ import { example } from "@/lib/demo";
 import { Navigation, views } from "./navigation";
 import { Button, Modal, Switch, HelpText } from "./ui";
 import { Manage, MonthPicker, type Popup } from "./forms";
+import { Privacy } from "./privacy";
 import { AccessForm, LockScreen, Backup, Security, request, friendlyError, type Call } from "./access";
 import {
   Donut,
@@ -219,7 +220,7 @@ export default function Dashboard() {
       setError("");
       filter(initialFilter);
     } else {
-      if (next) save(next);
+      if (next) { save(next); setMonth(m=>next.months.includes(m)?m:next.months[0]); }
       setAccount((a) => ({ ...a, ...rest }));
     }
     if (code) backupSet(code);
@@ -296,6 +297,7 @@ export default function Dashboard() {
     };
   }, [open, account.ends, account.revision, process, refresh, popup, announce, clearDeletion]);
   const call: Call = async (action, fields) => {
+    if (["backupData","restoreBackup","deleteAccount"].includes(action) && (deletionRef.current || pause.current)) throw new InputError("Aguarde a alteração em andamento antes de continuar.");
     if (deletionRef.current) clearDeletion();
     const k = ++authEpoch.current;
     const res = await request(action, fields);
@@ -632,7 +634,7 @@ export default function Dashboard() {
                     </article>
                   </div>
                   {open ? (
-                    <Security account={account} call={call} logout={leave} />
+                    <div className="stack"><Security account={account} call={call} logout={leave} /><Privacy account={account} call={call} /></div>
                   ) : (
                     <article className="panel setting stack">
                       <h2>

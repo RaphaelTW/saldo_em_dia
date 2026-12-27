@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.20.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.20.0) — Backup e histórico financeiro
+
+27 de dezembro de 2026
+
+- Baixe um backup completo de suas despesas, meses e repetições em JSON, sem senhas ou códigos de segurança.
+- Restaure o backup com senha, confirmação explícita e código de duas etapas quando ativado.
+- Consulte as últimas 50 alterações financeiras confirmadas desde esta versão, incluindo restaurações.
+
 ## [v1.19.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.19.0) — Acesso em dois fatores e controle de sessões
 
 27 de dezembro de 2026

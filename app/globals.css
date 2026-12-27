@@ -3988,3 +3988,6 @@ input.p-field.p-field-touch.code {
 .securityEvents small { color: var(--muted); font-size: .78rem; }
 .sessionInfo > div { flex: 1; min-width: 0; }
 .sessionInfo button { margin-top: 10px; }
+
+.privacyEvent { display:flex; flex-direction:column; align-items:flex-start; gap:.3rem; overflow-wrap:anywhere; }
+.privacyEvent small { color:var(--muted); }

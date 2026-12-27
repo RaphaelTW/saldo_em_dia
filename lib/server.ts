@@ -15,9 +15,11 @@ import { Buffer } from "node:buffer";
 import { TOTP, Secret } from "otpauth";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
 import { z } from "zod";
-import { deviceLabel, MAX_ACCESS_EVENTS, type AccessEvent, type SessionInfo } from "./security.ts";
+import { deviceLabel, MAX_ACCESS_EVENTS, MAX_FINANCIAL_EVENTS, type FinancialEvent, type AccessEvent, type SessionInfo } from "./security.ts";
 import {
   applyOp,
+  parseBackup,
+  financialEvent,
   withCurrentMonth,
   empty,
   passwordProblem,
@@ -152,6 +154,7 @@ type Account = {
   reason: "login" | "code" | "extended" | null;
   sessions: { token: string; ends: number; id?: string; started?: number; device?: string }[];
   accessHistory?: AccessEvent[];
+  financialHistory?: FinancialEvent[];
   mfaEnabled?: boolean;
   loginChallenge?: { id: string; expires: number };
   attempt?: Attempt;
@@ -226,19 +229,27 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         !/^application\/json(?:;|$)/i.test(req.headers.get("content-type") || ""))
     )
       return problem(retryMessage, 403);
-    if (Number(req.headers.get("content-length")) > 8192)
-      return problem("O texto informado é longo demais. Encurte-o e tente de novo.", 413);
+    const larger = post && req.headers.get("x-lume-backup") === "1" && !!req.headers.get("cookie");
+    const limit = larger ? 1410000 : 8192;
+    const tooLarge = () => problem("O arquivo ou texto é grande demais. Escolha um arquivo menor.", 413);
+    if (Number(req.headers.get("content-length")) > limit) return tooLarge();
     let d: Record<string, unknown> = {};
     if (post) {
-      const raw = await req.text();
-      if (raw.length > 8192)
-        return problem("O texto informado é longo demais. Encurte-o e tente de novo.", 413);
-      try {
-        d = JSON.parse(raw);
-      } catch {
-        return problem(retryMessage);
+      const reader = req.body?.getReader(), decoder = new TextDecoder();
+      let raw="", size=0;
+      if(reader) {
+        while(true) {
+          const {value,done}=await reader.read();
+          if(done) break;
+          size += value.byteLength;
+          if(size>limit) { await reader.cancel(); return tooLarge(); }
+          raw+=decoder.decode(value,{stream:true});
+        }
+        raw+=decoder.decode();
       }
+      try { d = JSON.parse(raw); } catch { return problem(retryMessage); }
       if (!d || typeof d.action !== "string") return problem(retryMessage);
+      if(size>8192 && d.action!=="restoreBackup") return tooLarge();
     }
     const action = d.action;
     const cookie = req.headers
@@ -286,7 +297,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
     const device = deviceLabel(req.headers.get("user-agent") || "");
     const needsBook =
       (!post && !!same?.token && new URL(req.url).searchParams.get("view") !== "login") ||
-      action === "change";
+      ["change","backupData","restoreBackup"].includes(String(action));
     for (let retry = 0; retry < 6; retry++) {
       const row = await db.load(owner, needsBook);
       const now = Date.now();
@@ -665,22 +676,24 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
       if (!session || !a.active || !row) return expired();
       if (action === "change") {
         if (!row.book || d.revision !== a.revision) return conflict();
-        const ledger = applyOp(readBook(row.book), d.change as Op);
+        const before = readBook(row.book), ledger = applyOp(before, d.change as Op);
         a.revision++;
+        a.financialHistory = [...(a.financialHistory || []), financialEvent(before,ledger,(d.change as Op).op,a.revision,now)].slice(-MAX_FINANCIAL_EVENTS);
         if (!(await write(ledger))) return conflict();
-        return json({ ledger, revision: a.revision });
+        return json({ ledger, revision: a.revision, financialHistory: [...(a.financialHistory || [])].reverse() });
       }
+      if (action === "backupData") return json({ledger:readBook(row.book!),revision:a.revision});
       const publicSessions = (): SessionInfo[] => a.sessions.filter(s => s.ends > now).map(s => ({
         id: s.id || store.pin("session-id", s.token), device: s.device || "Aparelho anterior",
         started: s.started, ends: s.ends, current: s === session,
       }));
-      if (action === "securityOverview") return json({ sessions: publicSessions(), accessHistory: [...(a.accessHistory || [])].reverse() });
+      if (action === "securityOverview") return json({ sessions: publicSessions(), accessHistory: [...(a.accessHistory || [])].reverse(), financialHistory:[...(a.financialHistory || [])].reverse() });
       if (action === "revokeSession" || action === "revokeOthers") {
         if (action === "revokeSession" && !publicSessions().some(s => !s.current && s.id === d.id)) return problem("Esta sessão não está mais ativa.");
         a.sessions = a.sessions.filter(s => s === session || (action === "revokeSession" && (s.id || store.pin("session-id", s.token)) !== d.id && s.ends > now));
         event("revoked");
         if (!(await write())) continue;
-        return json({ sessions: publicSessions(), accessHistory: [...(a.accessHistory || [])].reverse() });
+        return json({ sessions: publicSessions(), accessHistory: [...(a.accessHistory || [])].reverse(), financialHistory:[...(a.financialHistory || [])].reverse() });
       }
       // As alterações que trocam o autenticador ou código de reserva exigem a senha atual
       // e, se o 2FA já estiver ativo, um código inédito.
@@ -694,6 +707,17 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         a.lastStep = step;
         return true;
       };
+      if (action === "restoreBackup") {
+        if (d.confirmation !== "RESTAURAR") return problem("Digite RESTAURAR para confirmar.");
+        if (d.revision !== a.revision || !row.book) return conflict();
+        const ledger = parseBackup(d.archive).ledger;
+        if (!(await reauth())) { const r=await fail("code"); if(r) return r; continue; }
+        a.codeFailures=0;
+        a.revision++;
+        a.financialHistory=[...(a.financialHistory || []),financialEvent(readBook(row.book),ledger,"restore",a.revision,now)].slice(-MAX_FINANCIAL_EVENTS);
+        if (!(await write(ledger))) return conflict();
+        return json({ledger,revision:a.revision,financialHistory:[...a.financialHistory].reverse()});
+      }
       let out: object;
       if (action === "push") {
         const parsed = channel.safeParse(d.subscription);

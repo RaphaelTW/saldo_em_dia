@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.20.0",
+    "date": "2026-12-27",
+    "title": "Backup e histórico financeiro",
+    "changes": [
+      "Baixe um backup completo de suas despesas, meses e repetições em JSON, sem senhas ou códigos de segurança.",
+      "Restaure o backup com senha, confirmação explícita e código de duas etapas quando ativado.",
+      "Consulte as últimas 50 alterações financeiras confirmadas desde esta versão, incluindo restaurações."
+    ]
+  },
+  {
     "version": "1.19.0",
     "date": "2026-12-27",
     "title": "Acesso em dois fatores e controle de sessões",

@@ -105,7 +105,7 @@ export const changeProblems: Record<string, string> = {
   until: "Escolha um dos próximos 36 meses para encerrar a repetição.",
   entry: "Informe um valor que deixe pelo menos R$ 0,01 para cada pessoa.",
 };
-const fields = z
+const fieldsBase = z
   .object({
     date: z.string().refine(isDate),
     name: z
@@ -120,8 +120,8 @@ const fields = z
     category: z.enum(categories),
     paid: z.boolean(),
   })
-  .strict()
-  .refine((x) => (x.cents === null ? !x.paid : x.cents >= x.split));
+  .strict();
+const fields = fieldsBase.refine((x) => (x.cents === null ? !x.paid : x.cents >= x.split));
 const id = z.string().min(1).max(52);
 const repeat = z.number().int().min(1).max(36);
 const recurrence = z
@@ -206,6 +206,48 @@ function scheduled(plan: Plan, month: string): Entry {
   };
 }
 const fits = (l: Ledger) => new TextEncoder().encode(JSON.stringify(l)).length <= 1350000;
+const backupEntry = fieldsBase.extend({
+  id, series: id, monthly: z.enum(["fixed", "variable"]).optional(), automatic: z.boolean().optional(),
+}).strict().refine(x => x.cents === null ? !x.paid : x.cents >= x.split);
+const backupPlan = fieldsBase.pick({name:true, category:true, cents:true, split:true}).extend({
+  series:id, start:z.string().refine(isMonth), day:z.number().int().min(1).max(31),
+  until:z.string().refine(isMonth).optional(),
+}).strict().refine(x => (!x.until || x.until >= x.start) && (x.cents === null || x.cents >= x.split));
+const archiveSchema = z.object({
+  format:z.literal("saldo-em-dia-backup"), version:z.literal(1), exportedAt:z.string().datetime(),
+  ledger:z.object({months:z.array(z.string().refine(isMonth)).min(1).max(3600),
+    entries:z.array(backupEntry).max(12000), plans:z.array(backupPlan).max(12000).optional()}).strict(),
+}).strict();
+export type BackupArchive = z.infer<typeof archiveSchema>;
+export function backupArchive(ledger:Ledger): BackupArchive {
+  return {format:"saldo-em-dia-backup",version:1, exportedAt:new Date().toISOString(),ledger};
+}
+export function parseBackup(raw:unknown): BackupArchive {
+  const parsed = archiveSchema.safeParse(raw);
+  const invalid = () => new InputError("Este arquivo não é um backup válido do Saldo em Dia.");
+  if (!parsed.success) throw invalid();
+  const l = parsed.data.ledger, months = new Set(l.months), ids = new Set<string>(), occurrences = new Set<string>();
+  if (months.size !== l.months.length || !fits(l)) throw invalid();
+  for (const e of l.entries) {
+    const m=e.date.slice(0,7), k=e.series+"@"+m;
+    if (!months.has(m) || ids.has(e.id) || occurrences.has(k)) throw invalid();
+    ids.add(e.id); occurrences.add(k);
+  }
+  const ends = new Map<string,string>();
+  for(const p of [...(l.plans || [])].sort((a,b)=>a.start.localeCompare(b.start))) {
+    if (!months.has(p.start) || (ends.get(p.series) || "") >= p.start) throw invalid();
+    ends.set(p.series,p.until || "2199-12");
+  }
+  l.months.sort();
+  return parsed.data;
+}
+export function financialEvent(before: Ledger, after: Ledger, action: FinancialEvent["action"], revision:number, at:number):FinancialEvent {
+  const old = new Map(before.entries.map(e=>[e.id,e])), next = new Map(after.entries.map(e=>[e.id,e]));
+  let added=0,removed=0,changed=0;
+  for(const [id,e] of next) { if (!old.has(id)) added++; else if(JSON.stringify(old.get(id))!==JSON.stringify(e)) changed++; }
+  for(const id of old.keys()) if(!next.has(id)) removed++;
+  return {at,action,revision,added,removed,changed};
+}
 export function withCurrentMonth(ledger: Ledger, month: string): Ledger {
   if (!ledger.plans?.length || !isMonth(month)) return ledger;
   const last = ledger.months.findLast((m) => m <= month);

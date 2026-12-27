@@ -271,3 +271,21 @@ test("Sessões expõem identificador público, não token, e revogação vale no
   assert.equal((await other()).state,"new");
   assert.equal((await api()).state,"open");
 });
+
+test("Backup e restauração só funcionam na conta autenticada; auditoria registra apenas alterações persistidas", async () => {
+  const { api, browser, signup, login } = harness();
+  const { backupArchive } = await import("../lib/ledger.ts");
+  await signup(); const opened = await login();
+  const invalid = await browser()("backupData"); assert.equal(invalid.status,401);
+  const first = await api("change",{revision:opened.revision,change:{op:"save",entry:{date:"2026-12-10",name:"Conta fictícia",cents:10000,split:1,category:"Outros",paid:false}}});
+  assert.equal(first.financialHistory[0].added,1);
+  const r = await api("backupData"); assert.equal(r.ledger.entries.length,1);
+  const archive=backupArchive(r.ledger);
+  const second = await api("change",{revision:r.revision,change:{op:"delete",id:r.ledger.entries[0].id}});
+  assert.equal(second.financialHistory[0].removed,1);
+  const params={archive,revision:second.revision,password,confirmation:"RESTAURAR"};
+  assert.equal((await api("restoreBackup",{...params,revision:r.revision})).status,409);
+  assert.equal((await api("restoreBackup",{...params,archive:{...archive,version:99}})).status,400);
+  const result=await api("restoreBackup",params);assert.equal(result.ledger.entries.length,1);assert.equal(result.financialHistory[0].action,"restore");
+  assert.equal((await api("securityOverview")).financialHistory.length,3);
+});
