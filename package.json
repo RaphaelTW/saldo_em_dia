@@ -37,7 +37,7 @@
     "otpauth": "9.4.1",
     "pdf-lib": "1.17.1",
     "qrcode": "1.5.4",
-    "react": "19.2.6",
+    "react": "19.3.1",
     "react-dom": "19.2.6",
     "zod": "4.6.7"
   },
@@ -46,7 +46,7 @@
     "@playwright/test": "1.55.1",
     "@types/node": "22.19.19",
     "@types/qrcode": "1.5.6",
-    "@types/react": "19.2.14",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.2",
     "esbuild": "0.28.0",
