@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [v2.8.3](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.8.3) — Login com Google mais reconhecível
+
+27 de dezembro de 2026
+
+- O botão Continuar com Google agora exibe o símbolo oficial colorido, facilitando a identificação do acesso em todos os temas.
+
 ## [v2.8.2](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.8.2) — Ajuda guiada no primeiro acesso
 
 27 de dezembro de 2026

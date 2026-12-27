@@ -774,9 +774,12 @@ export function AccessForm({
     </div>
   );
 }
+function GoogleMark(){
+ return <span className="googleMark" aria-hidden="true"><img src="/google-mark.png" alt="" width={18} height={18}/></span>;
+}
 function GoogleButton({call,legal,disabled}:{call:Call;legal:()=>void;disabled:boolean}){
  const [open,setOpen]=useState(false),[agree,setAgree]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
- return <><Button disabled={disabled} onClick={()=>{setOpen(true);setAgree(false);setError("");}}>Continuar com Google</Button>{open&&<Modal title="Entrar com Google" busy={busy} close={()=>setOpen(false)}><div className="stack"><p>Use sua conta Gmail. O Saldo em Dia recebe somente a identidade necessária para seu acesso.</p><button type="button" className="p-button p-button-borderless textBtn" onClick={legal}>Ler termos de uso e privacidade</button><label className="p-checkbox"><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/><span/> Aceito os termos e não vou inserir dados sensíveis.</label><Note error={error}/><Button kind="primary" disabled={!agree||busy} onClick={async()=>{setBusy(true);try{const r=await call("oauthStart",{agreed:true});if(!r.oauthURL)throw new InputError("Acesso Google indisponível.");window.location.assign(r.oauthURL);}catch(e){setError(friendlyError(e));setBusy(false);}}}>Entrar com Google</Button></div></Modal>}</>;
+ return <><Button className="googleSignIn" disabled={disabled} onClick={()=>{setOpen(true);setAgree(false);setError("");}}><GoogleMark/>Continuar com Google</Button>{open&&<Modal title="Entrar com Google" busy={busy} close={()=>setOpen(false)}><div className="stack"><p>Use sua conta Gmail. O Saldo em Dia recebe somente a identidade necessária para seu acesso.</p><button type="button" className="p-button p-button-borderless textBtn" onClick={legal}>Ler termos de uso e privacidade</button><label className="p-checkbox"><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/><span/> Aceito os termos e não vou inserir dados sensíveis.</label><Note error={error}/><Button className="googleSignIn" disabled={!agree||busy} onClick={async()=>{setBusy(true);try{const r=await call("oauthStart",{agreed:true});if(!r.oauthURL)throw new InputError("Acesso Google indisponível.");window.location.assign(r.oauthURL);}catch(e){setError(friendlyError(e));setBusy(false);}}}><GoogleMark/>Entrar com Google</Button></div></Modal>}</>;
 }
 function GooglePassword({call}:{call:Call}){
  const [pass,setPass]=useState(""),[again,setAgain]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);

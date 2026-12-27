@@ -207,6 +207,8 @@ Cada mudança tem um commit, uma tag e uma release próprios. As notas em `app/r
 
 ### Configurar acesso pelo Google (opcional, gratuito)
 
+O botão utiliza o símbolo oficial (arquivo `public/google-mark.png`) e segue as [diretrizes de identidade visual do Google](https://developers.google.com/identity/branding-guidelines).
+
 1. No [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure um cliente OAuth do tipo Web e audiência externa. Use apenas os escopos de identidade, nunca Gmail API. Adicione a origem HTTPS oficial e o URI de retorno do provedor Supabase (mostrado em Authentication → Sign In / Providers → Google).
 2. No Supabase, configure o Client ID e Client Secret no provedor Google. Permita exatamente `https://saldo-em-dia-raphaeltw.vercel.app/oauth` nas URLs de redirecionamento. Publique o cliente OAuth quando estiver pronto, conforme a configuração de consentimento.
 3. Nas Edge Function Secrets do Supabase, defina `GOOGLE_OAUTH_ENABLED=true`. O botão é exibido somente quando ativado pelo servidor. O fluxo usa PKCE, código de uso único e cookie HttpOnly; somente uma identidade Gmail verificada pode criar a conta ou vinculá-la pelo endereço confirmado. O 2FA do aplicativo continua obrigatório quando ativo.

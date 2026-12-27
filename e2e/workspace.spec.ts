@@ -66,3 +66,20 @@ test("tutorial automático no primeiro acesso, concluído e disponível em Ajust
  await page.getByRole("button",{name:"Ver tutorial novamente"}).click();
  await expect(page.locator(".driver-popover")).toContainText("Bem-vindo ao Saldo em Dia!");
 });
+
+test("botões Google apresentam o símbolo oficial e mantêm o aceite de termos",async({page})=>{
+ await page.route("**/api/lume**",r=>r.fulfill({json:{state:"new",viaLink:true,googleEnabled:true}}));
+ await page.goto("/");
+ const google=page.getByRole("button",{name:"Continuar com Google",exact:true});
+ await expect(google).toBeVisible();
+ await expect(google.locator("img")).toBeVisible();
+ await expect.poll(()=>google.locator("img").evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
+ await google.click();
+ const modal=page.getByRole("dialog",{name:"Entrar com Google"});
+ const confirm=modal.getByRole("button",{name:"Entrar com Google",exact:true});
+ await expect(confirm.locator("img")).toBeVisible();
+ await expect(confirm).toBeDisabled();
+ await modal.getByText("Aceito os termos e não vou inserir dados sensíveis.",{exact:true}).click();
+ await expect(modal.getByRole("checkbox")).toBeChecked();
+ await expect(confirm).toBeEnabled();
+});

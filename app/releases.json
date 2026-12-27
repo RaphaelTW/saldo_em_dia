@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.8.3",
+    "date": "2026-12-27",
+    "title": "Login com Google mais reconhecível",
+    "changes": [
+      "O botão Continuar com Google agora exibe o símbolo oficial colorido, facilitando a identificação do acesso em todos os temas."
+    ]
+  },
+  {
     "version": "2.8.2",
     "date": "2026-12-27",
     "title": "Ajuda guiada no primeiro acesso",

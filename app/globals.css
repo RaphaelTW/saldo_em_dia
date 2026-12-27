@@ -4063,3 +4063,30 @@ input.p-field.p-field-touch.code {
 .captchaDialog::backdrop{background:#1c13388c;backdrop-filter:blur(5px)}
 .captchaDialog button{margin-top:12px;width:100%}
 @media(prefers-color-scheme:dark){.captchaDialog{background:#262038;color:#fff}}
+
+
+/* Google official sign-in branding, with Puppertino button behavior. */
+.app .btn.p-button.googleSignIn, .popover .btn.p-button.googleSignIn {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: #fff; color: #1f1f1f; border: 1px solid #747775;
+}
+.app .btn.p-button.googleSignIn:hover:not(:disabled), .popover .btn.p-button.googleSignIn:hover:not(:disabled) {
+  background: #f2f5fa; border-color: #747775;
+}
+.app.dark .btn.p-button.googleSignIn, .popover.dark .btn.p-button.googleSignIn {
+  background: #202124; color: #e8eaed; border-color: #8e918f;
+}
+.app.dark .btn.p-button.googleSignIn:hover:not(:disabled), .popover.dark .btn.p-button.googleSignIn:hover:not(:disabled) {
+  background: #303134; border-color: #8e918f;
+}
+.app.contrast .btn.p-button.googleSignIn, .popover.contrast .btn.p-button.googleSignIn {
+  background: #000; color: #fff; border: 2px solid #fff;
+}
+.app.contrast .btn.p-button.googleSignIn:hover:not(:disabled), .popover.contrast .btn.p-button.googleSignIn:hover:not(:disabled) {
+  background: #222; color: #fff;
+}
+.googleMark {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: none; width: 24px; height: 24px; background: #fff; border-radius: 50%;
+}
+.googleMark img { display: block; width: 18px; height: 18px; object-fit: contain; }
