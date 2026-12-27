@@ -357,3 +357,11 @@ test("Três códigos incorretos de exclusão bloqueiam a conta e preservam os da
   assert.equal((await api("deleteAccount",params)).status,403);
   const blocked=await api("deleteAccount",params);assert.equal(blocked.status,429);assert.equal(blocked.state,"blocked");assert.equal(data.size,1);
 });
+
+test("Sessão inativa expira no servidor mesmo quando o navegador consulta o painel",async t=>{
+ const {api,signup,login}=harness();await signup();await login();
+ const now=Date.now();t.mock.method(Date,"now",()=>now+14*60000);
+ assert.equal((await api()).state,"open"); // consultas automáticas não prolongam a sessão
+ t.mock.method(Date,"now",()=>now+16*60000);
+ assert.equal((await api()).state,"new");
+});

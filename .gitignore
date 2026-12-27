@@ -55,3 +55,8 @@ yarn-error.log*
 .vercel/
 supabase/.temp/
 supabase/.branches/
+
+# Relatórios locais de qualidade
+/playwright-report/
+/test-results/
+/.lighthouseci/

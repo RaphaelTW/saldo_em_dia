@@ -13,6 +13,10 @@ import {
 } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { TOTP, Secret } from "otpauth";
+import {dueSoon,saoPauloDay} from "./reminders.ts";
+import { googleAuthorize, exchangeGoogle, type GoogleSettings } from "./oauth.ts";
+import { verifyCaptcha, protectedActions, type CaptchaSettings } from "./captcha.ts";
+import { idleDeadline, activityInterval } from "./inactivity.ts";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
 import { z } from "zod";
 import { deviceLabel, MAX_ACCESS_EVENTS, MAX_FINANCIAL_EVENTS, type FinancialEvent, type AccessEvent, type SessionInfo } from "./security.ts";
@@ -152,11 +156,12 @@ type Account = {
   codeFailures: number;
   blocked: number;
   reason: "login" | "code" | "extended" | null;
-  sessions: { token: string; ends: number; id?: string; started?: number; device?: string }[];
+  sessions: { token: string; ends: number; id?: string; started?: number; lastActive?:number; device?: string; google?:boolean }[];
   accessHistory?: AccessEvent[];
   financialHistory?: FinancialEvent[];
   mfaEnabled?: boolean;
-  loginChallenge?: { id: string; expires: number };
+  tourSeen?: boolean;
+  loginChallenge?: { id: string; expires: number; google?:boolean };
   attempt?: Attempt;
   deletion?: { id:string; session:string; expires:number; digest?:string; verifier?:string };
   lastSent: number;
@@ -165,11 +170,12 @@ type Account = {
   pending?: { secret: string; expires: number; session?: string };
   lastStep: number;
   device?: z.infer<typeof channel>;
+  reminder?:z.infer<typeof channel>;
   push?: { digest: string; expires: number };
   lastPush: number;
 };
 type Ticket = { owner: string; token?: string; flow?: string; exp: number };
-type Settings = { db: Storage; mail: Mail; origin: string };
+type Settings = { db: Storage; mail: Mail; origin: string; google?:GoogleSettings; captcha?:CaptchaSettings; reminders?:boolean };
 const random = () => randomBytes(32).toString("base64url");
 const expired = () => json({ state: "new", error: "A sessão expirou. Entre novamente." }, 401, "");
 const slow = () => problem("Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.", 429);
@@ -219,9 +225,33 @@ function vapid(key: string) {
     publicKey: ec.getPublicKey().toString("base64url"),
   };
 }
-export async function handle(req: Request, { db, mail, origin }: Settings): Promise<Response> {
+export async function handle(req: Request, { db, mail, origin, google, captcha, reminders }: Settings): Promise<Response> {
   try {
     const post = req.method === "POST";
+    const job=req.headers.get("x-saldo-reminder");
+    if(post&&job!==null){
+      if(!reminders||!db.reminderRows||!/^([a-f0-9]{64})$/.test(job))return problem("Indisponível.",403);
+      const key=await db.key(),expected=createHmac("sha256",Buffer.from(key,"base64")).update("saldo-reminders-v1").digest("hex");
+      if(!timingSafeEqual(Buffer.from(job),Buffer.from(expected)))return problem("Indisponível.",403);
+      const shard=new URL(req.url).searchParams.get("shard")||"";
+      if(!/^[0-9a-f]$/.test(shard))return problem("Indisponível.",400);
+      const day=saoPauloDay();if(!(await db.limit("reminder-job:"+day+":"+shard,86400,4)))return slow();
+      let after="",sent=0,scanned=0;
+      for(let page=0;page<5;page++){
+        const rows=await db.reminderRows(shard,after);if(!rows.length)break;after=rows.at(-1)!.owner;scanned+=rows.length;
+        for(let i=0;i<rows.length;i+=10)await Promise.all(rows.slice(i,i+10).map(async row=>{
+          try{
+            const store=secureStore(key,row.owner),a=store.open<Account>("account",row.account);
+            if(!a.active||!a.reminder||!row.book||!dueSoon(withCurrentMonth(store.open<Ledger>("entries",row.book),new Date(Date.parse(day+"T12:00:00Z")+86400000).toISOString().slice(0,7)),day))return;
+            if(!(await db.limit("due:"+day+":"+row.owner,86400,1)))return;
+            const payload=await buildPushPayload({data:"saldo-due-v1",options:{ttl:3600,urgency:"normal"}},a.reminder,{...vapid(key),subject:origin});
+            const res=await fetch(a.reminder.endpoint,{...payload,signal:AbortSignal.timeout(5000),redirect:"error"});if(res.ok)sent++;
+          }catch{/* Não registrar informações de contas ou dispositivos. */}
+        }));
+        if(rows.length<100)break;
+      }
+      return json({ok:true,sent,scanned});
+    }
     if (!post && req.method !== "GET") return problem(retryMessage, 405);
     if (
       post &&
@@ -261,7 +291,24 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
       ?.slice(cookieName.length + 1);
     const key = await db.key(),
       index = secureStore(key, "index:v1");
-    const guest = { state: "new", viaLink: mail.viaLink };
+    const options={googleEnabled:!!google,captchaSiteKey:captcha?.siteKey||"",remindersAvailable:!!reminders};
+    const guest = { state: "new", viaLink: mail.viaLink,...options };
+    const oauthCookie="__Host-saldo-oauth";
+    const oauthHeader=(value:string,maxAge:number)=>oauthCookie+"="+value+"; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age="+maxAge;
+    if(post&&captcha&&protectedActions.has(String(action))){if(!(await db.limit(index.pin("captcha:global","all"),60,900)))return slow();if(!(await verifyCaptcha(captcha,d.captchaToken,origin,String(action))))return problem("Não foi possível confirmar que você é uma pessoa. Faça a verificação e tente novamente.",403);}
+    if(action==="oauthStart"){
+      if(!google||d.agreed!==true)return problem("O acesso pelo Google não está disponível ou falta aceitar os termos.");
+      if(!(await db.limit(index.pin("oauth:start","all"),60,120)))return slow();
+      const verifier=random(),r=json({oauthURL:googleAuthorize(google,origin,verifier)});
+      r.headers.append("set-cookie",oauthHeader(index.seal("oauth",{verifier,exp:Date.now()+10*MIN}),600));return r;
+    }
+    let googleEmail="";
+    if(action==="oauthComplete"){
+      if(!google||!(await db.limit(index.pin("oauth:complete","all"),60,120)))return slow();
+      const raw=req.headers.get("cookie")?.split(/;\s*/).find(v=>v.startsWith(oauthCookie+"="))?.slice(oauthCookie.length+1);
+      try{const flow=index.open<{verifier:string;exp:number}>("oauth",raw||"");if(flow.exp>Date.now()&&typeof d.code==="string")googleEmail=await exchangeGoogle(google,d.code,flow.verifier);}catch{}
+      if(!googleEmail)return problem("Não foi possível confirmar sua conta Google. Volte ao login e tente novamente.",403);
+    }
     let ticket: Ticket | undefined;
     if (cookie) {
       try {
@@ -274,8 +321,9 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
     if (!post && !ticket) return json(guest, 200, cookie ? "" : undefined);
     const pass = typeof d.password === "string" ? d.password : "";
     const code = typeof d.code === "string" ? d.code : "";
-    const address = emailAddress(d.email);
+    const address = googleEmail||emailAddress(d.email);
     const byAddress =
+      action === "oauthComplete" ||
       action === "login" ||
       action === "register" ||
       action === "requestEmail" ||
@@ -292,7 +340,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
       req.headers.get("x-real-ip") ||
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       "local";
-    const auth = post && !["change", "logout", "securityOverview"].includes(String(action));
+    const auth = post && !["change", "logout", "securityOverview", "activity"].includes(String(action));
     if (auth && !(await db.limit(index.pin("auth:global", "all"), 60, 900))) return slow();
     if (auth && !(await db.limit(index.pin("client", ip), 300, 45))) return slow();
     if (auth && !(await db.limit(index.pin("owner:auth", owner), 300, 30))) return slow();
@@ -310,6 +358,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
           version: row?.version || 0,
           account: store.seal("account", a),
           active: a.active,
+          ...(reminders?{reminder_enabled:!!a.reminder}:{}),
           ...(book
             ? { book: store.seal("entries", book) }
             : !row
@@ -317,17 +366,22 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
               : {}),
         });
       const session = same?.token
-        ? a.sessions.find((s) => s.ends > now && s.token === tokenHash(same.token!))
+        ? a.sessions.find((s) => idleDeadline(s)>now && s.token === tokenHash(same.token!))
         : undefined;
       const event = (kind: AccessEvent["event"]) => {
         a.accessHistory = [...(a.accessHistory || []), { at: now, event: kind, device }].slice(-MAX_ACCESS_EVENTS);
       };
       const access = () => ({
+        ...options,
+        googleOnly:a.active&&!a.password,
         emailVerified: a.active,
         maskedEmail: maskEmail(a.email),
         push: !!a.device,
+        remindersEnabled:!!a.reminder,
         totp: !!a.authenticator,
         mfaEnabled: !!a.mfaEnabled,
+        tourSeen: !!a.tourSeen,
+        idleEnds: session?idleDeadline(session):now+15*MIN,
         resendAt: a.lastSent + MIN,
         serverTime: Date.now(),
         viaLink: mail.viaLink,
@@ -356,6 +410,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         const can = a.reason === "login" && a.active;
         const response = json(
           {
+            ...options,
             state: "blocked",
             blocked: a.blocked,
             lockReason: a.reason,
@@ -446,7 +501,18 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         }
         return json(guest, 200, "");
       }
-      if (action === "login") {
+      if (action === "login" || action==="oauthComplete") {
+        if(action==="oauthComplete"&&googleEmail){
+          if(!a.active){
+            // Não aproveitar a senha de um cadastro por e-mail ainda não confirmado.
+            a.active=true;a.password="";delete a.attempt;a.failures=0;a.codeFailures=0;
+            const raw=random(),ends=now+AGE,reserve=six();
+            a.backup=store.pin("backup",reserve);a.sessions=[{token:tokenHash(raw),id:random(),started:now,lastActive:now,ends,device,google:true}];
+            event("login");const book=empty();if(!(await write(book)))continue;
+            const response=opened(store.seal("entries",book),ends,raw,reserve);
+            response.headers.append("set-cookie",oauthHeader("",0));return response;
+          }
+        }else{
         if (!pass || Buffer.byteLength(pass) > 72) return badLogin();
         if (!a.active) {
           await hash(pass, COST);
@@ -457,9 +523,10 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
           if (r) return r;
           continue;
         }
+        }
         if (a.mfaEnabled && a.authenticator) {
           const id = random();
-          a.loginChallenge = { id, expires: now + 5 * MIN };
+          a.loginChallenge = { id, expires: now + 5 * MIN,google:action==="oauthComplete" };
           a.failures = 0;
           if (!(await write())) continue;
           return json({ state: "mfa", maskedEmail: maskEmail(a.email), serverTime: now, mfaExpires: a.loginChallenge.expires }, 200, flowCookie(id));
@@ -469,7 +536,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         const raw = random(),
           ends = Date.now() + AGE;
         a.sessions = a.sessions.filter((s) => s.ends > Date.now() && s !== session).slice(-5);
-        a.sessions.push({ token: tokenHash(raw), id: random(), ends, started: now, device });
+        a.sessions.push({ token: tokenHash(raw), id: random(), ends, started: now, lastActive:now, device,google:action==="oauthComplete" });
         event("login");
         a.failures = 0;
         a.codeFailures = 0;
@@ -497,10 +564,10 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         }
         const full = await db.load(owner, true);
         if (!full?.book || full.version !== row.version) continue;
-        delete a.loginChallenge;
+        const googleLogin=a.loginChallenge.google;delete a.loginChallenge;
         const raw = random(), ends = Date.now() + AGE;
         a.sessions = a.sessions.filter(s => s.ends > now).slice(-5);
-        a.sessions.push({ token: tokenHash(raw), id: random(), ends, started: now, device });
+        a.sessions.push({ token: tokenHash(raw), id: random(), ends, started: now, lastActive:now, device,google:googleLogin });
         a.failures = 0; a.codeFailures = 0;
         event("login");
         if (!(await write())) continue;
@@ -689,6 +756,13 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         return json({ ...guest, changed: true, ...(backup ? {backup} : {}) }, 200, "");
       }
       if (!session || !a.active || !row) return expired();
+      if(action==="activity"){if(now-(session.lastActive??session.started??0)>activityInterval){session.lastActive=now;if(!(await write()))continue;}return json({idleEnds:idleDeadline(session)});}
+      if(action==="setGooglePassword"){
+        if(a.password||!session.google||!session.started||now-session.started>5*MIN)return problem("Entre novamente com o Google para criar sua senha de segurança.",403);
+        const hint=passwordProblem(pass);if(hint)return problem(hint);
+        a.password=await hash(pass,COST);a.sessions=[session];event("password");if(!(await write()))continue;return json({googleOnly:false});
+      }
+      if(action==="completeTour"){a.tourSeen=true;if(!(await write()))continue;return json({tourSeen:true});}
       if (action === "change") {
         if (!row.book || d.revision !== a.revision) return conflict();
         const before = readBook(row.book), ledger = applyOp(before, d.change as Op);
@@ -698,7 +772,7 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         return json({ ledger, revision: a.revision, financialHistory: [...(a.financialHistory || [])].reverse() });
       }
       if (action === "backupData") return json({ledger:readBook(row.book!),revision:a.revision});
-      const publicSessions = (): SessionInfo[] => a.sessions.filter(s => s.ends > now).map(s => ({
+      const publicSessions = (): SessionInfo[] => a.sessions.filter(s => idleDeadline(s)>now).map(s => ({
         id: s.id || store.pin("session-id", s.token), device: s.device || "Aparelho anterior",
         started: s.started, ends: s.ends, current: s === session,
       }));
@@ -770,7 +844,13 @@ export async function handle(req: Request, { db, mail, origin }: Settings): Prom
         return json({ledger,revision:a.revision,financialHistory:[...a.financialHistory].reverse()});
       }
       let out: object;
-      if (action === "push") {
+      if(action==="reminder"){
+        if(!reminders)return problem("Os lembretes ainda não estão disponíveis.");
+        const parsed=channel.safeParse(d.subscription);
+        if(!parsed.success&&d.subscription!==null)return problem("Não foi possível ativar lembretes neste aparelho.");
+        a.reminder=parsed.success?parsed.data:undefined;
+        out={remindersEnabled:!!a.reminder};
+      }else if (action === "push") {
         const parsed = channel.safeParse(d.subscription);
         if (!parsed.success && d.subscription !== null)
           return problem(

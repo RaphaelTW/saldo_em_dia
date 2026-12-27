@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {googleAuthorize,verifiedGoogleEmail} from "../lib/oauth.ts";
+import {verifyCaptcha,protectedActions} from "../lib/captcha.ts";
+const config={url:"https://project.example.invalid",key:"public-test-only"};
+const origin="https://app.example.invalid";
+test("Google usa PKCE, retorno fixo e aceita apenas a identidade Gmail verificada",()=>{
+ const url=new URL(googleAuthorize(config,origin,"fictitious-verifier"));
+ assert.equal(url.searchParams.get("provider"),"google");assert.equal(url.searchParams.get("redirect_to"),origin+"/oauth");
+ assert.equal(url.searchParams.get("code_challenge_method"),"s256");
+ const profile={email:"teste@gmail.com",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"teste@gmail.com",email_verified:true}}]};
+ assert.equal(verifiedGoogleEmail(profile),"teste@gmail.com");assert.equal(verifiedGoogleEmail({...profile,email_confirmed_at:null}),"");
+ assert.equal(verifiedGoogleEmail({...profile,identities:[{provider:"email",identity_data:{email:"teste@gmail.com",email_verified:true}}]}),"");
+ assert.equal(verifiedGoogleEmail({...profile,identities:[{provider:"google",identity_data:{email:"teste@gmail.com",email_verified:false}}]}),"");
+});
+test("Turnstile falha fechado, valida ação e domínio, protege cadastro, login e exclusão",async t=>{
+ const c={siteKey:"fake",secret:"fake"};
+ assert.ok(["login","register","requestEmail","resendActivation","requestDeletion","deleteAccount","oauthStart"].every(a=>protectedActions.has(a)));
+ assert.equal(await verifyCaptcha(c,"",origin,"login"),false);
+ let data={success:true,hostname:"app.example.invalid",action:"register"};
+ t.mock.method(globalThis,"fetch",async()=>Response.json(data));
+ assert.equal(await verifyCaptcha(c,"fake-token",origin,"login"),false);
+ data.action="login";assert.equal(await verifyCaptcha(c,"fake-token",origin,"login"),true);
+ data.hostname="other.example.invalid";assert.equal(await verifyCaptcha(c,"fake-token",origin,"login"),false);
+ data.hostname="app.example.invalid";data.success=false;assert.equal(await verifyCaptcha(c,"fake-token",origin,"login"),false);
+});

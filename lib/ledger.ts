@@ -178,6 +178,8 @@ export function knownImportKeys(ledger:Ledger){
   return new Set([...ledger.entries.map(e=>importKey({kind:"expense",entry:e})),...(ledger.incomes||[]).map(e=>importKey({kind:"income",income:e}))]);
 }
 export const command = z.discriminatedUnion("op", [
+  z.object({op:z.literal("restoreTrash"),id}).strict(),
+  z.object({op:z.literal("purgeTrash"),id}).strict(),
   z.object({op:z.literal("importRows"),rows:z.array(importRowSchema).min(1).max(200),allowDuplicates:z.boolean().optional()}).strict(),
   z.object({op:z.literal("saveWallet"),id:id.optional(),wallet:walletFields}).strict(),
   z.object({op:z.literal("deleteWallet"),id}).strict(),
@@ -213,7 +215,8 @@ export type Plan = Pick<Fields, "name" | "category" | "split" | "cents" | "walle
   day: number;
   until?: string;
 };
-export type Ledger = { months: string[]; entries: Entry[]; plans?: Plan[]; incomes?:Income[]; customCategories?:CustomCategory[]; budgets?:Budget[]; goals?:Goal[]; wallets?:WalletAccount[]; cards?:CreditCardAccount[]; transfers?:Transfer[] };
+export type Trashed = {id:string;removedAt:number;kind:"expense";entry:Entry}|{id:string;removedAt:number;kind:"income";income:Income};
+export type Ledger = { trash?:Trashed[]; months: string[]; entries: Entry[]; plans?: Plan[]; incomes?:Income[]; customCategories?:CustomCategory[]; budgets?:Budget[]; goals?:Goal[]; wallets?:WalletAccount[]; cards?:CreditCardAccount[]; transfers?:Transfer[] };
 export function empty(): Ledger {
   return { months: Array.from({ length: 13 }, (_, i) => increment("2026-12", i)), entries: [] };
 }
@@ -277,9 +280,10 @@ const backupPlan = fieldsBase.pick({name:true, category:true, cents:true, split:
   series:id, start:z.string().refine(isMonth), day:z.number().int().min(1).max(31),
   until:z.string().refine(isMonth).optional(),
 }).strict().refine(x => (!x.until || x.until >= x.start) && (x.cents === null || x.cents >= x.split));
+const trashSchema=z.discriminatedUnion("kind",[z.object({id,removedAt:z.number().int().nonnegative(),kind:z.literal("expense"),entry:backupEntry}).strict(),z.object({id,removedAt:z.number().int().nonnegative(),kind:z.literal("income"),income:incomeSchema}).strict()]);
 const archiveSchema = z.object({
   format:z.literal("saldo-em-dia-backup"), version:z.union([z.literal(1),z.literal(2)]), exportedAt:z.string().datetime(),
-  ledger:z.object({months:z.array(z.string().refine(isMonth)).min(1).max(3600),
+  ledger:z.object({trash:z.array(trashSchema).max(500).optional(),months:z.array(z.string().refine(isMonth)).min(1).max(3600),
     entries:z.array(backupEntry).max(12000), plans:z.array(backupPlan).max(12000).optional(),incomes:z.array(incomeSchema).max(12000).optional(),customCategories:z.array(customCategory).max(50).optional(),budgets:z.array(budgetSchema).max(3600).optional(),goals:z.array(goalSchema).max(100).optional(),wallets:z.array(walletSchema).max(50).optional(),cards:z.array(cardSchema).max(50).optional(),transfers:z.array(transferSchema).max(12000).optional()}).strict(),
 }).strict();
 export type BackupArchive = z.infer<typeof archiveSchema>;
@@ -291,7 +295,7 @@ export function parseBackup(raw:unknown): BackupArchive {
   const invalid = () => new InputError("Este arquivo não é um backup válido do Saldo em Dia.");
   if (!parsed.success) throw invalid();
   const l = parsed.data.ledger, months = new Set(l.months), ids = new Set<string>(), occurrences = new Set<string>();
-  if (months.size !== l.months.length || !fits(l)) throw invalid();
+  if (months.size !== l.months.length || !fits(l) || new Set((l.trash||[]).map(x=>x.id)).size!==(l.trash||[]).length) throw invalid();
   for (const e of l.entries) {
     const m=e.date.slice(0,7), k=e.series+"@"+m;
     if (!months.has(m) || ids.has(e.id) || occurrences.has(k)) throw invalid();
@@ -357,6 +361,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     plans = ledger.plans?.slice() || [],
     incomes = (ledger.incomes||[]).slice(), customCategories=(ledger.customCategories||[]).slice(),
     budgets=(ledger.budgets||[]).slice(), goals=(ledger.goals||[]).slice(), wallets=(ledger.wallets||[]).slice(), cards=(ledger.cards||[]).slice(), transfers=(ledger.transfers||[]).slice();
+  let trash=(ledger.trash||[]).slice();
   const validateLinks=(e:{walletId?:string|null;cardId?:string|null})=>{if(e.walletId&&!wallets.some(w=>w.id===e.walletId))throw new InputError("Escolha uma carteira existente.");if(e.cardId&&!cards.some(w=>w.id===e.cardId))throw new InputError("Escolha um cartão existente.");};
   const validCategory=(name:string)=> {if(!allCategories({ ...ledger,customCategories }).includes(name))throw new InputError(changeProblems.category);};
   function addMonth(m: string) {
@@ -386,7 +391,14 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   }
   let changed: Plan | undefined;
   const skipped = new Set<string>();
-  if(c.op==="importRows"){
+  if(c.op==="restoreTrash"||c.op==="purgeTrash"){
+    const item=trash.find(x=>x.id===c.id);if(!item)throw new InputError("Lançamento não encontrado na lixeira.");
+    if(c.op==="restoreTrash"){
+      if(item.kind==="expense"){const e=item.entry;const {monthly,automatic,installment,...base}=e;const restored={...base,id:crypto.randomUUID(),series:crypto.randomUUID(),category:allCategories({...ledger,customCategories}).includes(e.category)?e.category:"Outros",walletId:wallets.some(w=>w.id===e.walletId)?e.walletId:undefined,cardId:cards.some(w=>w.id===e.cardId)?e.cardId:undefined};addMonth(e.date.slice(0,7));entries.push(restored);}
+      else{const e=item.income;addMonth(e.date.slice(0,7));incomes.push({...e,id:crypto.randomUUID(),walletId:wallets.some(w=>w.id===e.walletId)?e.walletId:undefined});}
+    }
+    trash=trash.filter(x=>x.id!==c.id);
+  }else if(c.op==="importRows"){
     const known=knownImportKeys(ledger);
     for(const row of c.rows){
       const key=importKey(row);
@@ -583,7 +595,14 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
       }
     }
   }
-  const next: Ledger = { months: Array.from(periods).sort(), entries, ...(plans.length ? { plans } : {}),
+  if(c.op==="delete"||c.op==="deleteIncome"){
+    const existing=new Set(entries.map(x=>x.id)), existingIncome=new Set(incomes.map(x=>x.id)), removedAt=Date.now();
+    if(c.op==="delete")for(const entry of ledger.entries)if(!existing.has(entry.id))trash.push({kind:"expense",id:crypto.randomUUID(),removedAt,entry});
+    if(c.op==="deleteIncome")for(const income of ledger.incomes||[])if(!existingIncome.has(income.id))trash.push({kind:"income",id:crypto.randomUUID(),removedAt,income});
+    // Não descarte automaticamente a lixeira; o usuário decide quando esvaziá-la.
+    if(trash.length>500)throw new InputError("A lixeira está cheia. Exclua definitivamente alguns lançamentos antes de continuar.");
+  }
+  const next: Ledger = { ...(trash.length?{trash}:{}), months: Array.from(periods).sort(), entries, ...(plans.length ? { plans } : {}),
     ...(incomes.length?{incomes}:{}),...(customCategories.length?{customCategories}:{}),...(budgets.length?{budgets}:{}),...(goals.length?{goals}:{}),...(wallets.length?{wallets}:{}),...(cards.length?{cards}:{}),...(transfers.length?{transfers}:{}) };
   if(entries.length>12000||incomes.length>12000||budgets.length>3600||goals.length>100||wallets.length>50||cards.length>50||transfers.length>12000)throw new InputError("Limite de registros atingido.");
   if (!fits(next))
@@ -604,6 +623,14 @@ export function projection(ledger:Ledger,start:string,count=6){
 export type Access = {
   state: "anonymous" | "new" | "pending" | "locked" | "open" | "blocked" | "offline" | "mfa";
   mfaEnabled?: boolean;
+  tourSeen?: boolean;
+  googleEnabled?:boolean;
+  googleOnly?:boolean;
+  oauthURL?:string;
+  captchaSiteKey?:string;
+  remindersAvailable?:boolean;
+  remindersEnabled?:boolean;
+  idleEnds?: number;
   mfaExpires?: number;
   sessions?: SessionInfo[];
   accessHistory?: AccessEvent[];

@@ -14,6 +14,10 @@ self.addEventListener("fetch", (event) => {
 // Sem cache offline de telas ou dados privados.
 self.addEventListener("push", (event) => {
   const code = event.data?.text();
+  if (code === "saldo-due-v1") {
+    event.waitUntil(self.registration.showNotification("Saldo em Dia", {body:"Há despesas com vencimento próximo. Abra o aplicativo para conferir.",icon:"/icon-192.png",tag:"saldo-due"}));
+    return;
+  }
   if (!/^\d{6}$/.test(code || "")) return;
   event.waitUntil(
     self.registration.showNotification("Recuperação do Saldo em Dia", {

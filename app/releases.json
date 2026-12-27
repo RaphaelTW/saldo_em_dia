@@ -1,5 +1,17 @@
 [
   {
+    "version": "2.8.0",
+    "date": "2026-12-27",
+    "title": "Acesso, lembretes e experiência aprimorados",
+    "changes": [
+      "Siga um tutorial interativo no primeiro acesso e use atalhos de teclado para navegar, buscar e criar despesas.",
+      "Recupere receitas e despesas na lixeira ou exclua-as definitivamente. Sua sessão é bloqueada após 15 minutos sem atividade.",
+      "Ative lembretes de vencimentos no aplicativo instalado; receba avisos discretos, sem valores ou nomes de contas.",
+      "Acesso com Google e verificação contra bots preparados para ativação gratuita pelo responsável do site.",
+      "Novas verificações automatizadas de segurança, acessibilidade, disponibilidade e recuperação de dados."
+    ]
+  },
+  {
     "version": "2.7.0",
     "date": "2026-12-27",
     "title": "Análises financeiras e simulador",

@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## [v2.8.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.8.0) — Acesso, lembretes e experiência aprimorados
+
+27 de dezembro de 2026
+
+- Siga um tutorial interativo no primeiro acesso e use atalhos de teclado para navegar, buscar e criar despesas.
+- Recupere receitas e despesas na lixeira ou exclua-as definitivamente. Sua sessão é bloqueada após 15 minutos sem atividade.
+- Ative lembretes de vencimentos no aplicativo instalado; receba avisos discretos, sem valores ou nomes de contas.
+- Acesso com Google e verificação contra bots preparados para ativação gratuita pelo responsável do site.
+- Novas verificações automatizadas de segurança, acessibilidade, disponibilidade e recuperação de dados.
+
 ## [v2.7.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.7.0) — Análises financeiras e simulador
 
 27 de dezembro de 2026

@@ -27,6 +27,8 @@ import {
   emailProblem,
   type Access,
 } from "@/lib/ledger";
+import { protectedActions } from "@/lib/captcha";
+import { captchaToken } from "./captcha";
 import { emailAddress } from "@/lib/mail";
 import { AppFooter } from "./footer";
 import { Button, Note, Modal, Brand } from "./ui";
@@ -36,12 +38,14 @@ export function friendlyError(error: unknown, fallback = tryAgain) {
   return error instanceof InputError ? error.message : fallback;
 }
 export type Call = (action: string, fields?: Record<string, unknown>) => Promise<Access>;
+let captchaKey="";
 export async function request(
   action = "",
   fields: Record<string, unknown> = {},
   loginOnly = false,
 ): Promise<Access> {
   let res: Response;
+  if(captchaKey&&protectedActions.has(action))fields={...fields,captchaToken:await captchaToken(captchaKey,action)};
   try {
     res = await fetch(
       loginOnly ? "/api/lume?view=login" : "/api/lume",
@@ -61,6 +65,7 @@ export async function request(
     ? await res.json().catch(() => null)
     : null;
   if (!result || typeof result !== "object" || Array.isArray(result)) throw new InputError(tryAgain);
+  if(typeof result.captchaSiteKey==="string")captchaKey=result.captchaSiteKey;
   // Só os avisos escritos pelo aplicativo podem chegar à tela.
   if (!res.ok || result.error) {
     const message =
@@ -733,6 +738,7 @@ export function AccessForm({
             {blocked && remaining ? "Voltar ao contador" : "Voltar ao login"}
           </button>
         )}
+        {firstVisit&&!reset&&account.googleEnabled&&<GoogleButton call={call} legal={legal} disabled={busy}/>}
         {firstVisit && !reset && (
           <div className="switchAccess">
             <span>{create ? "Já tem uma conta?" : "Não tem uma conta?"}</span>
@@ -767,6 +773,14 @@ export function AccessForm({
       </form>
     </div>
   );
+}
+function GoogleButton({call,legal,disabled}:{call:Call;legal:()=>void;disabled:boolean}){
+ const [open,setOpen]=useState(false),[agree,setAgree]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ return <><Button disabled={disabled} onClick={()=>{setOpen(true);setAgree(false);setError("");}}>Continuar com Google</Button>{open&&<Modal title="Entrar com Google" busy={busy} close={()=>setOpen(false)}><div className="stack"><p>Use sua conta Gmail. O Saldo em Dia recebe somente a identidade necessária para seu acesso.</p><button type="button" className="p-button p-button-borderless textBtn" onClick={legal}>Ler termos de uso e privacidade</button><label className="p-checkbox"><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/><span/> Aceito os termos e não vou inserir dados sensíveis.</label><Note error={error}/><Button kind="primary" disabled={!agree||busy} onClick={async()=>{setBusy(true);try{const r=await call("oauthStart",{agreed:true});if(!r.oauthURL)throw new InputError("Acesso Google indisponível.");window.location.assign(r.oauthURL);}catch(e){setError(friendlyError(e));setBusy(false);}}}>Entrar com Google</Button></div></Modal>}</>;
+}
+function GooglePassword({call}:{call:Call}){
+ const [pass,setPass]=useState(""),[again,setAgain]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ return <div className="stack"><p>Para alterar a segurança, restaurar backups ou excluir sua conta, crie uma senha de segurança. Faça isso até cinco minutos após entrar com Google.</p><Password value={pass} setValue={setPass} fresh busy={busy}/><Password value={again} setValue={setAgain} fresh confirm busy={busy}/><Note error={error}/><Button disabled={busy} kind="primary" onClick={async()=>{const problem=passwordProblem(pass)|| (pass!==again?"As senhas não conferem.":"");if(problem){setError(problem);return;}setBusy(true);try{await call("setGooglePassword",{password:pass});}catch(e){setError(friendlyError(e));}finally{setBusy(false);}}}>Criar senha de segurança</Button></div>;
 }
 export function LockScreen({
   children,
@@ -865,7 +879,7 @@ export function LockScreen({
     </main>
   );
 }
-export async function registerDevice(key: string, call: Call) {
+export async function registerDevice(key: string, call: Call, action="push") {
   if (!key || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
     throw new InputError(
       "Notificações indisponíveis. No iPhone, adicione o site à tela de início e abra pelo ícone. Você também pode usar o autenticador.",
@@ -890,7 +904,7 @@ export async function registerDevice(key: string, call: Call) {
   const sub =
     (await sw.pushManager.getSubscription()) ||
     (await sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
-  await call("push", { subscription: sub.toJSON() });
+  await call(action, { subscription: sub.toJSON() });
 }
 export function Backup({
   value,
@@ -1066,10 +1080,12 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
         senha durante esse período. Um código errado soma 10 minutos ao tempo restante e suspende a
         recuperação.
       </p>
+      {account.googleOnly&&<GooglePassword call={call}/>}
       <h3>Recuperação por e-mail</h3>
       <p>
         E-mail confirmado <strong className="mailAddress">{account.maskedEmail}</strong>
       </p>
+      {account.remindersAvailable&&<><h3>Lembretes de vencimento</h3><p>Receba um aviso discreto no aparelho autorizado, quando houver despesas pendentes para hoje ou amanhã. Sem nomes ou valores na notificação.</p><Button disabled={busy} onClick={()=>act(()=>registerDevice(account.publicKey!,call,"reminder"),"Lembretes ativados neste aparelho.")}><Bell/> {account.remindersEnabled?"Trocar aparelho dos lembretes":"Ativar lembretes de vencimento"}</Button>{account.remindersEnabled&&<Button disabled={busy} onClick={()=>act(()=>call("reminder",{subscription:null}),"Lembretes desativados.")}>Desativar lembretes</Button>}</>}
       <h3>Notificação de recuperação</h3>
       <p>
         {account.push

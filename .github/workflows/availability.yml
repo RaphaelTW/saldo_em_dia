@@ -1,0 +1,17 @@
+name: Disponibilidade
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verificar página e API pública
+        run: |
+          curl --fail --silent --show-error --max-time 20 --retry 2 https://saldo-em-dia-raphaeltw.vercel.app/ -o pagina.html
+          grep -q 'Saldo em Dia' pagina.html
+          curl --fail --silent --show-error --max-time 20 --retry 2 https://saldo-em-dia-raphaeltw.vercel.app/api/lume | jq -e '.state == "new"'

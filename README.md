@@ -196,3 +196,39 @@ Cada mudança tem um commit, uma tag e uma release próprios. As notas em `app/r
 ## Licença
 
 [MIT](LICENSE) · [RaphaelTW](https://github.com/RaphaelTW)
+
+## Evolução da experiência e qualidade
+
+- O tutorial Driver.js apresenta as telas no primeiro acesso da conta e pode ser reaberto em Ajustes. O menu de atalhos lista Alt + 1 a 5, Alt + B, Alt + N e Alt + H.
+- A lixeira mantém até 500 receitas e despesas excluídas; restaurar recupera um lançamento avulso, sem reativar séries. A lixeira faz parte do backup. Remover definitivamente exige confirmação.
+- A sessão expira após 15 minutos sem interação real; consultas automáticas não renovam o limite. O servidor verifica a validade independentemente da tela.
+- Lembretes PWA são opcionais, em um aparelho de confiança por conta. O job das 09h (São Paulo) envia um aviso genérico quando existe alguma despesa pendente hoje ou amanhã. Depende de permissão do navegador e Web Push; no iPhone, instale o PWA. Não se garante entrega pontual por parte do navegador ou do sistema operacional. O job processa até 500 contas com lembretes por partição hexadecimal, com até 16 partições.
+- A auditoria diária de permissões do banco confere RLS e privilégios de anon/authenticated sem consultar informações pessoais. Consulte o histórico de execução do Supabase Cron. As migrações de lembretes usam a URL do projeto dedicado; altere essa URL antes de aplicar em outro projeto.
+
+### Configurar acesso pelo Google (opcional, gratuito)
+
+1. No [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure um cliente OAuth do tipo Web e audiência externa. Use apenas os escopos de identidade, nunca Gmail API. Adicione a origem HTTPS oficial e o URI de retorno do provedor Supabase (mostrado em Authentication → Sign In / Providers → Google).
+2. No Supabase, configure o Client ID e Client Secret no provedor Google. Permita exatamente `https://saldo-em-dia-raphaeltw.vercel.app/oauth` nas URLs de redirecionamento. Publique o cliente OAuth quando estiver pronto, conforme a configuração de consentimento.
+3. Nas Edge Function Secrets do Supabase, defina `GOOGLE_OAUTH_ENABLED=true`. O botão é exibido somente quando ativado pelo servidor. O fluxo usa PKCE, código de uso único e cookie HttpOnly; somente uma identidade Gmail verificada pode criar a conta ou vinculá-la pelo endereço confirmado. O 2FA do aplicativo continua obrigatório quando ativo.
+4. Teste com uma conta de demonstração autorizada. Para operações que exigem senha de segurança, usuários exclusivamente Google podem criá-la em Ajustes até cinco minutos após o login Google. A senha não é solicitada para acessar o painel.
+
+### Configurar Cloudflare Turnstile Free
+
+Crie um widget gerenciado em [Cloudflare Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile) e permita somente o hostname oficial. Não habilite produto pago nem vincule domínio novo.
+Defina `TURNSTILE_SITE_KEY` e `TURNSTILE_SECRET_KEY` nos segredos da Edge Function. Não coloque o segredo em variáveis VITE, no código do navegador ou no GitHub. A validação Siteverify exige sucesso, hostname e ação correspondentes; cada token é descartável. O CAPTCHA protege login, cadastro, recuperação, reenvio, início de login Google e exclusão de conta. O backend mantém os controles de tentativas existentes. Não habilite o CAPTCHA nativo de Auth sem adaptar também os envios de OTP (tokens são descartáveis).
+
+O acesso Google e a verificação Turnstile ficam desativados enquanto as credenciais não forem configuradas. A aplicação não solicita acesso à caixa de e-mail. Verifique os limites gratuitos em [Supabase](https://supabase.com/pricing), [Vercel](https://vercel.com/docs/plans/hobby) e [Turnstile](https://developers.cloudflare.com/turnstile/plans/).
+
+### Testes e automação
+
+```sh
+npm ci
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+npm run audit:a11y
+npm audit --omit=dev --audit-level=high
+```
+
+Os testes Playwright usam a demonstração e respostas simuladas, sem criar contas ou utilizar dados reais. Testes unitários incluem recuperação, backup e restauração, bloqueio, lixeira, OAuth e CAPTCHA. Lighthouse verifica acessibilidade do login e demonstração; abaixo de 90% gera aviso para revisão. Relatórios locais não são publicados com o site. GitHub Actions executa CI, CodeQL e verificação horária de disponibilidade, com permissões mínimas. Dependabot abre propostas semanais de atualização para revisão humana. Os workflows de repositório público usam runners padrão gratuitos; não contratar runners pagos.

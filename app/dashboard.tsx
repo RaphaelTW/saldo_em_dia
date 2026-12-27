@@ -43,6 +43,9 @@ import { BalanceCard, CategoryTools, FinanceWorkspace, type FinanceTab } from ".
 import { GlobalSearch } from "./search";
 import type { SearchResult } from "@/lib/search";
 import { BudgetNotices } from "./budget-alerts";
+import { TrashPanel } from "./trash";
+import { idleMs, activityInterval } from "@/lib/inactivity";
+import { shortcut } from "@/lib/shortcuts";
 import { newBudgetAlerts } from "@/lib/insights";
 const ImportPanel=lazy(()=>import("./import").then(m=>({default:m.ImportPanel})));
 import { Privacy } from "./privacy";
@@ -76,6 +79,8 @@ export default function Dashboard() {
     [draft, draftSet] = useState<Saved>(none),
     [notice, noticeSet] = useState(false);
   const [searchOpen,setSearchOpen]=useState(false);
+  const [shortcutHelp,setShortcutHelp]=useState(false);
+  const tourLaunched=useRef(false), tourStop=useRef<(()=>void)|null>(null);
   const [searchIncome,setSearchIncome]=useState<Income|null>(null);
   const [financeTab,setFinanceTab]=useState<FinanceTab>(()=>typeof window==="undefined"?"reports":financeSection(window.location.search));
   const [view, setView] = useState(0),
@@ -324,6 +329,25 @@ export default function Dashboard() {
       document.removeEventListener("visibilitychange", check);
     };
   }, [open, account.ends, account.revision, process, refresh, popup, announce, clearDeletion]);
+  useEffect(()=>{
+    if(!open)return;
+    let timer:ReturnType<typeof setTimeout>,lastSent=Date.now(),deadline=account.idleEnds??Date.now()+idleMs,locked=false;
+    const lock=()=>{
+      if(locked)return;locked=true;++authEpoch.current;clearDeletion();process({state:"new"});announce("Sessão bloqueada por inatividade. Entre novamente para continuar.",true);
+      void request("logout").catch(()=>{});
+    };
+    const check=()=>{clearTimeout(timer);const left=deadline-Date.now();if(left<=0){lock();return;}timer=setTimeout(check,left);};
+    const activity=()=>{
+      if(locked||document.hidden)return;
+      if(Date.now()>=deadline){lock();return;}
+      deadline=Date.now()+idleMs;check();
+      if(Date.now()-lastSent>=activityInterval&&!pause.current){lastSent=Date.now();const epoch=authEpoch.current;void request("activity").then(res=>{if(epoch!==authEpoch.current||locked)return;if(res.state&&res.state!=="open"){process(res);locked=true;}else if(res.idleEnds){deadline=Math.min(deadline,res.idleEnds);check();}}).catch(()=>{});}
+    };
+    check();
+    for(const ev of ["pointerdown","keydown","wheel","touchstart"])window.addEventListener(ev,activity,{passive:true});
+    document.addEventListener("visibilitychange",check);
+    return ()=>{locked=true;clearTimeout(timer);for(const ev of ["pointerdown","keydown","wheel","touchstart"])window.removeEventListener(ev,activity);document.removeEventListener("visibilitychange",check);};
+  },[open,account.idleEnds,process,announce,clearDeletion]);
   const call: Call = async (action, fields) => {
     if (["backupData","restoreBackup","deleteAccount"].includes(action) && (deletionRef.current || pause.current)) throw new InputError("Aguarde a alteração em andamento antes de continuar.");
     if (deletionRef.current) clearDeletion();
@@ -340,6 +364,33 @@ export default function Dashboard() {
     if (action === "login" && res.state === "open") announce("Você entrou na sua conta.");
     return res;
   };
+  function tutorial(){
+    if(tourStop.current)return;
+    navigate(0);
+    setTimeout(()=>{void import("./tutorial").then(({startTutorial})=>{
+      tourStop.current=startTutorial(()=>{tourStop.current=null;if(open)void call("completeTour").catch(()=>{});});
+    }).catch(()=>announce("Não foi possível abrir o tutorial. Tente novamente.",true));},200);
+  }
+  useEffect(()=>{
+    if(!open){tourLaunched.current=false;return;}
+    if(account.tourSeen===false&&!tourLaunched.current&&!notice&&!popup){
+      tourLaunched.current=true;tutorial();
+    }
+  },[open,account.tourSeen,notice,popup]);
+  useEffect(()=>{
+    if(showAccess){tourStop.current?.();setShortcutHelp(false);return;}
+    const listener=(e:KeyboardEvent)=>{
+      const target=e.target as HTMLElement|null;
+      if(popup||searchOpen||shortcutHelp||document.querySelector("dialog[open],.driver-active"))return;
+      const action=shortcut(e,!!target?.closest("input,textarea,select,[contenteditable=true]"));
+      if(action===null)return;e.preventDefault();
+      if(action==="search")setSearchOpen(true);
+      else if(action==="new")dialog({type:"edit"});
+      else if(action==="help")setShortcutHelp(true);
+      else navigate(action);
+    };
+    window.addEventListener("keydown",listener);return ()=>window.removeEventListener("keydown",listener);
+  },[showAccess,popup,searchOpen,shortcutHelp,view,month,demo]);
   async function finishDeletion(pending: PendingDeletion) {
     if (deletionRef.current !== pending) return;
     clearTimeout(deletionTimer.current);
@@ -668,6 +719,10 @@ export default function Dashboard() {
                         <CircleHelp />
                         Como usar o Saldo em Dia
                       </Button>
+                      <TrashPanel ledger={ledger} busy={busy} show={show} submit={submit}/>
+                      <Button onClick={tutorial}>Iniciar tutorial interativo</Button>
+                      <Button onClick={()=>setShortcutHelp(true)}>Atalhos de teclado</Button>
+                      {open&&<p className="helper">Sua sessão é bloqueada após 15 minutos de inatividade.</p>}
                     </article>
                   </div>
                   {open ? (
@@ -696,6 +751,7 @@ export default function Dashboard() {
           </main>
         </>
       )}
+      {!showAccess&&shortcutHelp&&<Modal title="Atalhos de teclado" close={()=>setShortcutHelp(false)}><div className="stack"><p>Use os atalhos fora dos campos de edição.</p><ul className="p-list p-list-touch p-list-inset">{["Alt + 1 — Início","Alt + 2 — Despesas","Alt + 3 — Categorias","Alt + 4 — Relatórios","Alt + 5 — Ajustes","Alt + B — Buscar","Alt + N — Nova despesa","Alt + H — Atalhos"].map(x=><li className="p-list-row" key={x}>{x}</li>)}</ul><Button onClick={()=>setShortcutHelp(false)}>Fechar</Button></div></Modal>}
       {!showAccess && searchOpen && <GlobalSearch ledger={ledger} show={show} close={()=>setSearchOpen(false)} choose={chooseResult}/>}
       {pwa.help && <InstallHelp close={pwa.close} />}
       {popup && (
@@ -907,6 +963,7 @@ export default function Dashboard() {
               Proteja os arquivos baixados.
             </p>
             <h3>Cookies e notificações</h3>
+            <p>Quando ativados, o Google autentica sua identidade e o Cloudflare Turnstile realiza a verificação contra automação. Esses provedores recebem dados técnicos necessários à operação; não enviamos seus lançamentos a eles. Lembretes opcionais enviam somente um aviso genérico ao aparelho autorizado.</p>
             <p>
               Cookies essenciais mantêm as sessões. Com sua autorização, este aparelho lembra o tema e o menu.
               Não usamos anúncios nem rastreadores. Ao ativar notificações, o serviço do navegador recebe

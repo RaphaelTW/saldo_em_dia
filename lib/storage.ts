@@ -1,11 +1,12 @@
 // O navegador nunca recebe as credenciais do PostgREST nem a chave do Vault.
-export type Row = { owner: string; version: number; account: string; book?: string; active: boolean };
+export type Row = { owner: string; version: number; account: string; book?: string; active: boolean; reminder_enabled?:boolean };
 export interface Storage {
   key(): Promise<string>;
   limit(bucket: string, seconds: number, cap: number): Promise<boolean>;
   load(owner: string, book: boolean): Promise<Row | null>;
   put(row: Row): Promise<boolean>;
   remove(owner:string, version:number, email:string):Promise<boolean>;
+  reminderRows?(shard:string,after:string):Promise<Row[]>;
 }
 export function postgres(url: string, secret: string): Storage {
   const headers = {
@@ -48,6 +49,7 @@ export function postgres(url: string, secret: string): Storage {
       );
       return results[0] || null;
     },
+    async reminderRows(shard,after) {return api("saldo_accounts?active=eq.true&reminder_enabled=eq.true&owner=like."+shard+"*&owner=gt."+encodeURIComponent(after)+"&select=owner,version,account,book,active&order=owner.asc&limit=100");},
     async remove(p_owner,p_version,p_email) {
       return (await api("rpc/saldo_delete_account","POST",{p_owner,p_version,p_email}))===true;
     },

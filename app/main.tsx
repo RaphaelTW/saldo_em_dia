@@ -11,11 +11,13 @@ import { AuthSkeleton } from "./skeleton";
 import { Button, Note } from "./ui";
 const params = new URLSearchParams(location.search);
 const code = params.get("code") || "";
-const link =
+const googleReturn=location.pathname==="/oauth";
+const link = !googleReturn && (
   !!code ||
   location.pathname === "/confirmar" ||
   !!params.get("error") ||
-  location.hash.includes("access_token=");
+  location.hash.includes("access_token="));
+if(googleReturn)history.replaceState(null,"","/oauth");
 if (link) history.replaceState(null, "", "/confirmar");
 function Verification() {
   const [purpose,setPurpose]=useState("");
@@ -75,10 +77,15 @@ function Verification() {
     </div>
   );
 }
+function GoogleReturn(){
+ const [error,setError]=useState(""),[reserve,setReserve]=useState("");
+ useEffect(()=>{if(!code){setError("Não foi possível entrar com o Google. Volte ao login e tente novamente.");return;}request("oauthComplete",{code}).then(r=>{if(r.error){setError(r.error);return;}if(r.backup)setReserve(r.backup);else if(r.state==="open"||r.state==="mfa")location.replace("/");else setError("Não foi possível confirmar sua conta.");}).catch(()=>setError("Não foi possível entrar com o Google. Volte ao login e tente novamente."));},[]);
+ return <div className={"app "+themeClasses(initialTheme())}><LockScreen theme={null} privacy={()=>location.replace("/")} cookies={()=>location.replace("/")}><div className="stack centered"><h1>{reserve?"Seu código de reserva":error?"Acesso indisponível":"Confirmando seu acesso"}</h1>{error?<Note error={error}/>:reserve?<><p>Guarde este código em local seguro. Ele serve para recuperação de acesso.</p><strong className="code">{reserve}</strong></>:<AuthSkeleton verification/>}{(error||reserve)&&<Button kind="primary" onClick={()=>location.replace("/")}>{reserve?"Continuar":"Voltar ao login"}</Button>}</div></LockScreen></div>;
+}
 // Registro único, sem solicitação de notificações nem cache de dados pessoais.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }, { once: true });
 }
-createRoot(document.getElementById("root")!).render(link ? <Verification /> : <Dashboard />);
+createRoot(document.getElementById("root")!).render(googleReturn?<GoogleReturn/>:link ? <Verification /> : <Dashboard />);
