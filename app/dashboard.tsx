@@ -29,6 +29,7 @@ import {
 } from "@/lib/ledger";
 import { prepareDeletion, remainingSeconds, undoSeconds, type PendingDeletion } from "@/lib/undo";
 import { initialTheme, nextTheme, themeClasses, themes, themeLabels, type Theme } from "@/lib/theme";
+import { AuthSkeleton, WorkspaceSkeleton } from "./skeleton";
 import { InstallButton, InstallHelp, useInstall } from "./install";
 import { AppFooter } from "./footer";
 import { readWorkspace, workspaceURL } from "@/lib/navigation";
@@ -463,6 +464,8 @@ export default function Dashboard() {
       len={current.length}
     />
   );
+  const initialRoute = typeof window !== "undefined" && window.location.pathname !== "/login" ? readWorkspace(window.location.search) : null;
+  const loadingWorkspace = !ready && initialRoute && (initialRoute.month || initialRoute.demo);
   const accountTitle = open
     ? "Minha conta"
     : account.state === "new"
@@ -472,15 +475,12 @@ export default function Dashboard() {
         : "Entrar";
   return (
     <div className={"app " + themeClasses(appearance) + (mini ? " mini" : "")}>
-      {showAccess ? (
+      {loadingWorkspace ? <WorkspaceSkeleton view={initialRoute.view} /> : showAccess ? (
         <LockScreen privacy={() => showDetails(true)} cookies={cookies} theme={<>{!pwa.installed && <InstallButton compact install={pwa.install} />}{toggleTheme}</>}>
           {ready ? (
             auth
           ) : (
-            <div className="authLoading" role="status">
-              <h1>Acesse sua conta</h1>
-              <p>Verificando seu acesso…</p>
-            </div>
+            <AuthSkeleton />
           )}
         </LockScreen>
       ) : (

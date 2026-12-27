@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.17.0",
+    "date": "2026-12-27",
+    "title": "Carregamento mais claro e suave",
+    "changes": [
+      "Ao abrir o sistema, cartões e linhas de carregamento mostram que a tela está sendo preparada.",
+      "O acesso, as despesas, as categorias, os relatórios e os ajustes exibem formas neutras enquanto a sessão é verificada, sem mostrar dados da conta.",
+      "O carregamento respeita o alto contraste e a preferência de reduzir movimentos."
+    ]
+  },
+  {
     "version": "1.16.0",
     "date": "2026-12-27",
     "title": "Desfaça exclusões acidentais",

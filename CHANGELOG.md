@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v1.17.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.17.0) — Carregamento mais claro e suave
+
+27 de dezembro de 2026
+
+- Ao abrir o sistema, cartões e linhas de carregamento mostram que a tela está sendo preparada.
+- O acesso, as despesas, as categorias, os relatórios e os ajustes exibem formas neutras enquanto a sessão é verificada, sem mostrar dados da conta.
+- O carregamento respeita o alto contraste e a preferência de reduzir movimentos.
+
 ## [v1.16.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v1.16.0) — Desfaça exclusões acidentais
 
 27 de dezembro de 2026

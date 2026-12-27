@@ -7,6 +7,7 @@ import "./globals.css";
 import Dashboard from "./dashboard";
 import { initialTheme, themeClasses } from "@/lib/theme";
 import { request, LockScreen } from "./access";
+import { AuthSkeleton } from "./skeleton";
 import { Button, Note } from "./ui";
 const params = new URLSearchParams(location.search);
 const code = params.get("code") || "";
@@ -34,7 +35,7 @@ function Verification() {
     <div className={"app " + themeClasses(initialTheme())}>
       <LockScreen theme={null} privacy={back} cookies={back}>
         <div className="stack centered">
-          <h1>{failed ? "Link indisponível" : digits ? "Código de verificação" : "Verificando o e-mail…"}</h1>
+          {failed || digits ? <h1>{failed ? "Link indisponível" : "Código de verificação"}</h1> : <AuthSkeleton verification />}
           {failed ? (
             <p>
               Abra o link mais recente no mesmo navegador em que você pediu o código. Se já usou o link ou
