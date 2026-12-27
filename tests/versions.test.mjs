@@ -38,6 +38,14 @@ test("O histórico do aplicativo está sincronizado com o pacote e o texto do Gi
 });
 
 test("A versão da área pessoal fica no rodapé e não no título da página", () => {
-  assert.match(read("app/footer.tsx"), /!login && <VersionLink \/>/);
+  assert.match(read("app/footer.tsx"), /<VersionLink \/>/);
   assert.doesNotMatch(read("app/dashboard.tsx"), /<VersionLink/);
+});
+
+test("No login a versão é apresentada no rodapé, não no cabeçalho", () => {
+  const html=render(Dashboard);
+  const header=html.split("<header")[1].split("</header>")[0];
+  const footer=html.split("<footer")[1].split("</footer>")[0];
+  assert.doesNotMatch(header,/class="versionLink"/);
+  assert.match(footer,/class="versionLink"/);
 });

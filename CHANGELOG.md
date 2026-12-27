@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.0.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.0.1) — Versão no rodapé do acesso
+
+27 de dezembro de 2026
+
+- O número da versão passou do cabeçalho para o rodapé da tela de login, ao lado dos demais links do sistema.
+- O link continua abrindo o histórico de novidades.
+
 ## [v2.0.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.0.0) — Gestão financeira completa
 
 27 de dezembro de 2026

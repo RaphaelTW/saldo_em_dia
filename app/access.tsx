@@ -29,7 +29,6 @@ import {
 } from "@/lib/ledger";
 import { emailAddress } from "@/lib/mail";
 import { AppFooter } from "./footer";
-import { VersionLink } from "./versions";
 import { Button, Note, Modal, Brand } from "./ui";
 
 const tryAgain = "Não conseguimos concluir agora. Aguarde um pouco e tente de novo.";
@@ -841,7 +840,6 @@ export function LockScreen({
       <header>
         <div className="brandVersion">
           <Brand />
-          <VersionLink />
         </div>
         <div className="p-nav-bar__group accessTools">
           <button

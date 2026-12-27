@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.0.1",
+    "date": "2026-12-27",
+    "title": "Versão no rodapé do acesso",
+    "changes": [
+      "O número da versão passou do cabeçalho para o rodapé da tela de login, ao lado dos demais links do sistema.",
+      "O link continua abrindo o histórico de novidades."
+    ]
+  },
+  {
     "version": "2.0.0",
     "date": "2026-12-27",
     "title": "Gestão financeira completa",
