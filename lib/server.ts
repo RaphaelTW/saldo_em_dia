@@ -14,7 +14,7 @@ import {
 import { Buffer } from "node:buffer";
 import { TOTP, Secret } from "otpauth";
 import {dueSoon,saoPauloDay} from "./reminders.ts";
-import { githubAuthorize, exchangeGithub, type GithubClient, googleAuthorize, exchangeSocial, providersFor, type Provider, type GoogleSettings } from "./oauth.ts";
+import { githubAuthorize, exchangeGithubIdentity, type GithubClient, googleAuthorize, exchangeSocial, providersFor, type Provider, type SocialIdentity, type GoogleSettings } from "./oauth.ts";
 import { verifyCaptcha, protectedActions, type CaptchaSettings } from "./captcha.ts";
 import { idleDeadline, activityInterval } from "./inactivity.ts";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
@@ -291,40 +291,48 @@ export async function handle(req: Request, { db, mail, origin, google, github, c
       ?.slice(cookieName.length + 1);
     const key = await db.key(),
       index = secureStore(key, "index:v1");
-    const providers=google&&(!post||action==="oauthStart"||action==="oauthComplete"||action==="logout")?await providersFor(google):undefined;
+    const providers=google&&(!post||["login","verifyMfa","securityOverview","oauthStart","linkStart","oauthComplete","logout"].includes(String(action)))?await providersFor(google):undefined;
     if(github&&providers&&!providers.includes("github"))providers.push("github");
     const options={providers,googleEnabled:!!google,captchaSiteKey:captcha?.siteKey||"",remindersAvailable:!!reminders};
     const guest = { state: "new", viaLink: mail.viaLink,...options };
     const oauthCookie="__Host-saldo-oauth";
     const oauthHeader=(value:string,maxAge:number)=>oauthCookie+"="+value+"; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age="+maxAge;
     if(post&&captcha&&protectedActions.has(String(action))){if(!(await db.limit(index.pin("captcha:global","all"),60,900)))return slow();if(!(await verifyCaptcha(captcha,d.captchaToken,origin,String(action))))return problem("Não foi possível confirmar que você é uma pessoa. Faça a verificação e tente novamente.",403);}
+    const startSocial=(provider:Provider,link?:{owner:string;session:string})=>{
+      const verifier=random(),state=provider==="github"&&github?random():undefined;
+      const oauthURL=state&&github?githubAuthorize(github,origin,verifier,state):googleAuthorize(google!,origin,verifier,provider);
+      const r=json({oauthURL});
+      r.headers.append("set-cookie",oauthHeader(index.seal("oauth",{provider,verifier,state,link,exp:Date.now()+10*MIN}),600));return r;
+    };
     if(action==="oauthStart"){
       const provider=(d.provider===undefined?"google":d.provider) as Provider;
       if(!google||!providers?.includes(provider)||d.agreed!==true)return problem("Confira os termos e escolha uma opção de acesso disponível.");
       if(!(await db.limit(index.pin("oauth:start","all"),60,120)))return slow();
-      const verifier=random();
-      const state=provider==="github"&&github?random():undefined;
-      const oauthURL=state&&github?githubAuthorize(github,origin,verifier,state):googleAuthorize(google,origin,verifier,provider);
-      const r=json({oauthURL});
-      r.headers.append("set-cookie",oauthHeader(index.seal("oauth",{provider,verifier,state,exp:Date.now()+10*MIN}),600));return r;
+      return startSocial(provider);
     }
-    let socialEmail="";
+    let identity:SocialIdentity|null=null, socialProvider:Provider|undefined, linkFlow:{owner:string;session:string}|undefined;
     if(action==="oauthComplete"){
       if(!google||!(await db.limit(index.pin("oauth:complete","all"),60,120)))return slow();
       const raw=req.headers.get("cookie")?.split(/;\s*/).find(v=>v.startsWith(oauthCookie+"="))?.slice(oauthCookie.length+1);
       try{
-        const flow=index.open<{verifier:string;exp:number;provider?:Provider;state?:string}>("oauth",raw||"");
+        const flow=index.open<{verifier:string;exp:number;provider?:Provider;state?:string;link?:{owner:string;session:string}}>("oauth",raw||"");
         const provider=flow.provider??"google";
         if(flow.exp>Date.now()&&typeof d.code==="string"&&providers?.includes(provider)){
+          socialProvider=provider;linkFlow=flow.link;
           if(provider==="github"&&flow.state){
-            if(github)socialEmail=await exchangeGithub(github,origin,d.code,flow.verifier,flow.state,d.state);
+            if(github)identity=await exchangeGithubIdentity(github,origin,d.code,flow.verifier,flow.state,d.state);
           }else if(!flow.state){
-            socialEmail=await exchangeSocial(google,d.code,flow.verifier,provider);
+            identity=await exchangeSocial(google,d.code,flow.verifier,provider);
           }
         }
       }catch{ /* Nunca registrar códigos, tokens ou dados recebidos dos provedores. */ }
-      if(!socialEmail)return problem("Não conseguimos confirmar sua conta. Confira se o e-mail principal está verificado e tente novamente.",403);
+      if(!identity||!socialProvider)return problem("Não conseguimos confirmar sua conta. Confira se o e-mail principal está verificado e tente novamente.",403);
     }
+    const socialEmail=identity?.email||"";
+    const identityHash=identity&&socialProvider?index.pin("social:"+socialProvider,identity.subject):"";
+    const emailHash=identity?index.pin("social-email",identity.email):"";
+    const linked=identityHash?await db.socialLink(identityHash):null;
+    if(linked&&linked.email_hash!==emailHash)return problem("O e-mail desta conta vinculada mudou. Entre com sua senha para obter ajuda.",403);
     let ticket: Ticket | undefined;
     if (cookie) {
       try {
@@ -346,7 +354,8 @@ export async function handle(req: Request, { db, mail, origin, google, github, c
       action === "requestCode" ||
       (action === "reset" && d.method !== "email");
     if (byAddress && !address && !(ticket?.flow && action === "requestEmail")) return problem(emailProblem);
-    const owner = byAddress && address ? index.pin("owner", address) : ticket?.owner;
+    if(linkFlow&&(!ticket?.token||ticket.owner!==linkFlow.owner||tokenHash(ticket.token)!==linkFlow.session))return problem("Sua sessão mudou. Entre na conta principal e tente vincular novamente.",403);
+    const owner = linkFlow?linkFlow.owner:linked?linked.owner:byAddress && address ? index.pin("owner", address) : ticket?.owner;
     if (!owner) return action === "logout" ? json(guest, 200, "") : expired();
     const same = ticket?.owner === owner ? ticket : undefined;
     const store = secureStore(key, owner);
@@ -408,7 +417,7 @@ export async function handle(req: Request, { db, mail, origin, google, github, c
           store.open<Ledger>("entries", cipher),
           new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7),
         );
-      const opened = (book: string, ends: number, token?: string, backup?: string) =>
+      const opened = (book: string, ends: number, token?: string, backup?: string, linkedProviders?:Provider[]) =>
         json(
           {
             ...access(),
@@ -418,6 +427,7 @@ export async function handle(req: Request, { db, mail, origin, google, github, c
             ledger: readBook(book),
             ends,
             ...(backup ? { backup } : {}),
+            ...(linkedProviders ? {linkedProviders} : {}),
           },
           200,
           token ? index.seal("session", { owner, token, exp: ends }) : undefined,
@@ -501,8 +511,12 @@ export async function handle(req: Request, { db, mail, origin, google, github, c
       }
       if (!post) {
         if (!row) return json(guest, 200, "");
-        if (session && a.active)
-          return needsBook ? opened(row.book!, session.ends) : json({ ...guest, canResume: true });
+        if (session && a.active) {
+          if(needsBook){
+            return opened(row.book!,session.ends,undefined,undefined,(await db.socialLinks(owner)).map(l=>l.provider));
+          }
+          return json({ ...guest, canResume: true });
+        }
         if (a.active && a.mfaEnabled && same?.flow && a.loginChallenge?.id === same.flow && a.loginChallenge.expires > now)
           return json({ state: "mfa", maskedEmail: maskEmail(a.email), serverTime: now, mfaExpires: a.loginChallenge.expires });
         if (same?.flow && a.attempt?.id === same.flow && a.attempt.expires > now) {
@@ -517,8 +531,33 @@ export async function handle(req: Request, { db, mail, origin, google, github, c
         }
         return json(guest, 200, "");
       }
+      if(linkFlow&&action==="oauthComplete"){
+        if(!session||!a.active||!row||!identity||!socialProvider)return expired();
+        if(linked&&linked.owner!==owner)return problem("Esta conta já está vinculada a outro perfil.",409);
+        const alternate=index.pin("owner",identity.email);
+        if(alternate!==owner){
+          const other=await db.load(alternate,false);
+          if(other?.active){
+            const previous=secureStore(key,alternate).open<Account>("account",other.account);
+            if(previous.password||previous.mfaEnabled||previous.revision>0)return problem("Essa conta já possui dados ou uma senha própria. Faça um backup e mantenha as contas separadas até resolver o vínculo.",409);
+          }
+        }
+        const current=(await db.socialLinks(owner)).find(l=>l.provider===socialProvider);
+        if(current&&current.identity!==identityHash)return problem("Já existe outra conta deste provedor vinculada ao perfil.",409);
+        if(!linked&&!(await db.addSocialLink({provider:socialProvider,identity:identityHash,email_hash:emailHash,owner})))return conflict();
+        const response=json({linked:true});
+        response.headers.append("set-cookie",oauthHeader("",0));return response;
+      }
       if (action === "login" || action==="oauthComplete") {
         if(action==="oauthComplete"&&socialEmail){
+          if(linked&&(!row||!a.active))return expired();
+          if(!linked&&a.active&&socialProvider){
+            const current=(await db.socialLinks(owner)).find(l=>l.provider===socialProvider);
+            if(current&&current.identity!==identityHash)return problem("Existe outra conta deste provedor vinculada ao perfil. Entre com sua senha.",403);
+            // E-mail exatamente igual e confirmado: preserva o perfil existente.
+            // Contas somente sociais ficam disponíveis para vínculo explícito a outro perfil.
+            if(a.password&&!current&&!(await db.addSocialLink({provider:socialProvider,identity:identityHash,email_hash:emailHash,owner})))return conflict();
+          }
           if(!a.active){
             // Não aproveitar a senha de um cadastro por e-mail ainda não confirmado.
             a.active=true;a.password="";delete a.attempt;a.failures=0;a.codeFailures=0;
@@ -792,7 +831,7 @@ export async function handle(req: Request, { db, mail, origin, google, github, c
         id: s.id || store.pin("session-id", s.token), device: s.device || "Aparelho anterior",
         started: s.started, ends: s.ends, current: s === session,
       }));
-      if (action === "securityOverview") return json({ sessions: publicSessions(), accessHistory: [...(a.accessHistory || [])].reverse(), financialHistory:[...(a.financialHistory || [])].reverse() });
+      if (action === "securityOverview") return json({ providers, linkedProviders:(await db.socialLinks(owner)).map(l=>l.provider), sessions: publicSessions(), accessHistory: [...(a.accessHistory || [])].reverse(), financialHistory:[...(a.financialHistory || [])].reverse() });
       if (action === "revokeSession" || action === "revokeOthers") {
         if (action === "revokeSession" && !publicSessions().some(s => !s.current && s.id === d.id)) return problem("Esta sessão não está mais ativa.");
         a.sessions = a.sessions.filter(s => s === session || (action === "revokeSession" && (s.id || store.pin("session-id", s.token)) !== d.id && s.ends > now));
@@ -812,6 +851,14 @@ export async function handle(req: Request, { db, mail, origin, google, github, c
         a.lastStep = step;
         return true;
       };
+      if(action==="linkStart"){
+        const provider=d.provider as Provider;
+        if(!google||!providers?.includes(provider))return problem("Escolha uma opção de acesso disponível.");
+        if(!a.password)return problem("Crie uma senha de segurança antes de vincular uma conta.");
+        if(!(await reauth())){const r=await fail("code");if(r)return r.status===403?problem("Confira a senha atual e o código do autenticador, se estiver ativo.",403):r;continue;}
+        if(!(await write()))continue;
+        return startSocial(provider,{owner,session:session.token});
+      }
       if (action === "requestDeletion") {
         if (!pass || Buffer.byteLength(pass)>72 || !(await compare(pass,a.password))) {
           const r=await fail("code");if(r)return r.status===403?problem("A senha atual não confere. Confira e tente novamente.",403):r;continue;

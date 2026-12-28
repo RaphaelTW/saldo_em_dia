@@ -1,6 +1,11 @@
+import type { Provider } from "./oauth.ts";
 // O navegador nunca recebe as credenciais do PostgREST nem a chave do Vault.
 export type Row = { owner: string; version: number; account: string; book?: string; active: boolean; reminder_enabled?:boolean };
+export type SocialLink = {provider:Provider; identity:string; email_hash:string; owner:string};
 export interface Storage {
+  socialLink(identity:string):Promise<SocialLink|null>;
+  socialLinks(owner:string):Promise<SocialLink[]>;
+  addSocialLink(link:SocialLink):Promise<boolean>;
   key(): Promise<string>;
   limit(bucket: string, seconds: number, cap: number): Promise<boolean>;
   load(owner: string, book: boolean): Promise<Row | null>;
@@ -49,6 +54,9 @@ export function postgres(url: string, secret: string): Storage {
       );
       return results[0] || null;
     },
+    async socialLink(identity) {return (await api("saldo_social_links?identity=eq."+encodeURIComponent(identity)+"&limit=1"))[0]||null;},
+    async socialLinks(owner) {return api("saldo_social_links?owner=eq."+encodeURIComponent(owner));},
+    async addSocialLink(link) {return (await api("saldo_social_links","POST",link)).length===1;},
     async reminderRows(shard,after) {return api("saldo_accounts?active=eq.true&reminder_enabled=eq.true&owner=like."+shard+"*&owner=gt."+encodeURIComponent(after)+"&select=owner,version,account,book,active&order=owner.asc&limit=100");},
     async remove(p_owner,p_version,p_email) {
       return (await api("rpc/saldo_delete_account","POST",{p_owner,p_version,p_email}))===true;

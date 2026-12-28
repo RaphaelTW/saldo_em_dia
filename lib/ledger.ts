@@ -628,6 +628,8 @@ export type Access = {
   providers?:("google"|"discord"|"github")[];
   googleOnly?:boolean;
   oauthURL?:string;
+  linked?:boolean;
+  linkedProviders?:("google"|"discord"|"github")[];
   captchaSiteKey?:string;
   remindersAvailable?:boolean;
   remindersEnabled?:boolean;

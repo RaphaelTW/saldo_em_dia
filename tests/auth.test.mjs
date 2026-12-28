@@ -8,11 +8,15 @@ const email = "cadastro@example.invalid";
 const password = "Ficticia!8#" + randomBytes(9).toString("hex");
 const next = "Outra!8#" + randomBytes(10).toString("hex");
 const wrong = (n) => (n === "000000" ? "000001" : "000000");
-function harness(viaLink = false) {
+function harness(viaLink = false, social = {}) {
   const data = new Map(),
     mails = [],
     key = randomBytes(32).toString("base64");
+  const links=new Map();
   const db = {
+    async socialLink(id){return links.get(id)||null;},
+    async socialLinks(owner){return [...links.values()].filter(l=>l.owner===owner);},
+    async addSocialLink(link){if(links.has(link.identity)||[...links.values()].some(l=>l.owner===link.owner&&l.provider===link.provider))return false;links.set(link.identity,link);return true;},
     async key() {
       return key;
     },
@@ -51,11 +55,13 @@ function harness(viaLink = false) {
         headers: { "x-lume": "1", "content-type": "application/json", origin, cookie, ...extra },
         ...(action ? { body: JSON.stringify({ action, ...fields }) } : {}),
       });
-      const res = await handle(req, { db, mail, origin });
+      const res = await handle(req, { db, mail, origin, ...social });
       const header = res.headers.get("set-cookie");
       if (header) {
         assert.match(header, /Secure; HttpOnly; SameSite=Strict/);
-        cookie = header.split(";")[0];
+        const saved=new Map(cookie.split("; ").filter(Boolean).map(v=>[v.split("=")[0],v]));
+        for(const h of res.headers.getSetCookie()){const v=h.split(";")[0];saved.set(v.split("=")[0],v);}
+        cookie=[...saved.values()].join("; ");
       }
       return { status: res.status, ...(await res.json()) };
     };
@@ -364,4 +370,67 @@ test("Sessão inativa expira no servidor mesmo quando o navegador consulta o pai
  assert.equal((await api()).state,"open"); // consultas automáticas não prolongam a sessão
  t.mock.method(Date,"now",()=>now+16*60000);
  assert.equal((await api()).state,"new");
+});
+
+test("vínculo OAuth preserva o livro principal, exige senha e sessão, e não mistura contas existentes",async t=>{
+ const social={google:{url:"https://link-test.example.invalid",key:"test-only"},github:{id:"fake",secret:"fake"}};
+ const {api,browser,signup,login,data}=harness(false,social);
+ const principal="principal@example.invalid",alternate="alternativo@example.invalid";
+ let socialAddress=alternate,subject=123;
+ t.mock.method(globalThis,"fetch",async url=>{
+  url=String(url);
+  if(url.endsWith("/auth/v1/settings"))return Response.json({external:{github:true}});
+  if(url==="https://github.com/login/oauth/access_token")return Response.json({access_token:"fake",token_type:"bearer"});
+  if(url==="https://api.github.com/user/emails")return Response.json([{email:socialAddress,verified:true,primary:true}]);
+  if(url==="https://api.github.com/user")return Response.json({id:subject});
+  throw Error("unexpected fetch");
+ });
+ await signup(principal);const initial=await login(principal);assert.ok(initial.providers.includes("github"));
+ await api("change",{revision:initial.revision,change:{op:"save",entry:{name:"Conta teste",category:"Outros",cents:400,paid:false,date:"2026-12-09",split:1}}});
+ const complete=(b,start)=>b("oauthComplete",{code:"fictitiouscode123456",state:new URL(start.oauthURL).searchParams.get("state")});
+ const duplicate=browser();const initialSocial=await duplicate("oauthStart",{agreed:true,provider:"github"});
+ assert.equal((await complete(duplicate,initialSocial)).ledger.entries.length,0);
+ assert.equal((await browser()("linkStart",{provider:"github",password})).status,401);
+ assert.equal((await api("linkStart",{provider:"github",password:"wrong"})).status,403);
+ const start=await api("linkStart",{provider:"github",password});
+ assert.ok(start.oauthURL);
+ assert.equal((await complete(browser(),start)).status,403);
+ assert.equal((await complete(api,start)).linked,true);
+ assert.deepEqual((await api()).linkedProviders,["github"]);
+ assert.equal((await api()).ledger.entries.length,1);
+ assert.equal(data.size,2);
+ const other=browser(),access=await other("oauthStart",{agreed:true,provider:"github"});
+ const linked=await complete(other,access);
+ assert.equal(linked.ledger.entries[0].name,"Conta teste");
+ assert.equal((await duplicate()).ledger.entries.length,0);
+ // Mesmo vínculo não aceita e-mail alterado no provedor sem confirmação.
+ socialAddress="changed@example.invalid";
+ assert.equal((await complete(other,await other("oauthStart",{agreed:true,provider:"github"}))).status,403);
+ // Outra identidade com conta própria não pode ser vinculada/movida.
+ subject=456;socialAddress="another@example.invalid";
+ const separate=browser();await signup(socialAddress,separate);await login(socialAddress,separate);
+ const second=await api("linkStart",{provider:"github",password});
+ assert.equal((await complete(api,second)).status,409);
+ assert.equal((await api()).ledger.entries.length,1);
+});
+
+test("Google e Discord confirmados com e-mail idêntico abrem o perfil existente",async t=>{
+ const address="teste@gmail.com",google={url:"https://same-mail.example.invalid",key:"fake"};
+ const {api,browser,signup,login}=harness(false,{google});
+ let provider="google";
+ t.mock.method(globalThis,"fetch",async url=>{
+  url=String(url);
+  if(url.endsWith("/auth/v1/settings"))return Response.json({external:{discord:true}});
+  if(url.includes("/auth/v1/token"))return Response.json({provider_token:"fake",user:{email:address,email_confirmed_at:"2026",identities:[{id:"123",provider,identity_data:{email:address,email_verified:true}}]}});
+  if(url==="https://discord.com/api/v10/users/@me")return Response.json({id:"123",email:address,verified:true});
+  throw Error("unexpected fetch");
+ });
+ await signup(address);const initial=await login(address);
+ await api("change",{revision:initial.revision,change:{op:"save",entry:{name:"Conta principal",category:"Outros",cents:400,paid:false,date:"2026-12-09",split:1}}});
+ for(provider of ["google","discord"]){
+  const visitor=browser();assert.ok((await visitor("oauthStart",{provider,agreed:true})).oauthURL);
+  const result=await visitor("oauthComplete",{code:"fictitiouscode123456"});
+  assert.equal(result.ledger.entries[0].name,"Conta principal");
+ }
+ assert.deepEqual((await api()).linkedProviders,["google","discord"]);
 });

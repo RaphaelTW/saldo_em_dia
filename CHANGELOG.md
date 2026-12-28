@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.10.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.10.0) — Todos os acessos no mesmo perfil
+
+28 de dezembro de 2026
+
+- Entre no perfil que contém seus lançamentos e vincule Google, Discord e GitHub em Ajustes → Perfil.
+- Ao usar o mesmo e-mail confirmado, o acesso mantém os dados existentes. Uma conta vinculada também pode usar outro endereço confirmado, sem apagar seu histórico.
+- Para vincular, confirme sua senha e, se estiver ativo, o código do autenticador. Contas distintas que já possuem dados não são reunidas automaticamente.
+
 ## [v2.9.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.9.1) — Acesso com GitHub e vários e-mails
 
 28 de dezembro de 2026

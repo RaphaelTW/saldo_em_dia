@@ -49,7 +49,7 @@ import { shortcut } from "@/lib/shortcuts";
 import { newBudgetAlerts } from "@/lib/insights";
 const ImportPanel=lazy(()=>import("./import").then(m=>({default:m.ImportPanel})));
 import { Privacy } from "./privacy";
-import { AccessForm, LockScreen, Backup, Security, request, friendlyError, type Call } from "./access";
+import { AccessForm, LockScreen, Backup, Security, LinkedAccounts, request, friendlyError, type Call } from "./access";
 import {
   Donut,
   Summary,
@@ -743,7 +743,7 @@ export default function Dashboard() {
                     </article>
                   </div>
                   {open ? (
-                    <div className="stack"><Security account={account} call={call} logout={leave} /><Privacy account={account} call={call} /></div>
+                    <div className="stack"><LinkedAccounts account={account} call={call}/><Security account={account} call={call} logout={leave} /><Privacy account={account} call={call} /></div>
                   ) : (
                     <article className="panel setting stack">
                       <h2>

@@ -4080,3 +4080,10 @@ input.p-field.p-field-touch.code {
 @media(hover:hover){.app .socialRow .socialIcon:hover {filter:brightness(.93)}}
 @media(prefers-reduced-motion:no-preference){.socialIcon:active {transform:scale(.94)}}
 @media(max-height:750px){.lockedCard .socialAccess > span{margin-bottom:3px;font-size:.8rem}}
+
+.linkedProvider {gap:12px;min-height:56px}
+.linkedProvider .p-list-title {display:flex;gap:10px;align-items:center}
+.providerMark {width:30px;height:30px;padding:5px;object-fit:contain;border-radius:50%;background:white}
+.providerMark.discord {background:#5865f2}
+.providerMark.github {background:#181717}
+.linkedStatus {display:inline-flex;align-items:center;gap:5px;font-size:.85rem;color:var(--sub)}

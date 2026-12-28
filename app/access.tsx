@@ -785,6 +785,7 @@ function SocialButtons({providers,call,legal,disabled}:{providers:SocialProvider
   try{
    const result=await call("oauthStart",{agreed:true,provider:selected});
    if(!result.oauthURL)throw new InputError("Não foi possível iniciar o acesso. Tente novamente.");
+   try{sessionStorage.removeItem("saldo-link-return");}catch{}
    window.location.assign(result.oauthURL);
   }catch(e){setError(friendlyError(e));setBusy(false);}
  }
@@ -797,7 +798,7 @@ function SocialButtons({providers,call,legal,disabled}:{providers:SocialProvider
    </Button>)}</div>
   {selected&&<Modal title={"Entrar com "+socialNames[selected]} busy={busy} close={()=>select(null)}>
    <div className="stack">
-    <p>{selected==="google"?"Use sua conta Gmail.":"Use uma conta com e-mail principal verificado."} Se o e-mail for o mesmo, você acessará seus lançamentos existentes.</p>
+    <p>{selected==="google"?"Use sua conta Gmail.":"Use uma conta com e-mail principal verificado."} Se você já tem uma conta, entre primeiro com sua senha e vincule este acesso em Ajustes → Perfil, para usar os mesmos lançamentos.</p>
     <button type="button" className="p-button p-button-borderless textBtn" onClick={legal}>Ler termos de uso e privacidade</button>
     <label className="p-checkbox"><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/><span/> Aceito os termos e não vou inserir dados sensíveis.</label>
     <Note error={error}/>
@@ -805,6 +806,42 @@ function SocialButtons({providers,call,legal,disabled}:{providers:SocialProvider
    </div>
   </Modal>}
  </div>;
+}
+export function LinkedAccounts({account,call}:{account:Access;call:Call}){
+ const [selected,select]=useState<SocialProvider|null>(null),[password,setPassword]=useState(""),[code,setCode]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const providers=account.providers??[];
+ const linked=account.linkedProviders??[];
+ async function start(e:React.FormEvent){
+  e.preventDefault();if(!selected||busy)return;
+  setBusy(true);setError("");
+  try{
+   const res=await call("linkStart",{provider:selected,password,code});
+   if(!res.oauthURL)throw new InputError("Não foi possível iniciar o vínculo. Tente novamente.");
+   try{sessionStorage.setItem("saldo-link-return","1");}catch{}
+   window.location.assign(res.oauthURL);
+  }catch(e){setError(friendlyError(e));setBusy(false);}
+ }
+ return <article className="panel setting stack">
+  <h2><ShieldCheck/> Perfil · Contas vinculadas</h2>
+  <p>Entre com qualquer conta vinculada e continue usando seus mesmos lançamentos. Vincule a partir do perfil onde estão seus dados.</p>
+  {account.maskedEmail&&<p className="helper">Conta principal: <strong>{account.maskedEmail}</strong></p>}
+  <ul className="p-list p-list-touch p-list-inset">
+  {(["google","discord","github"] as const).map(p=><li key={p} className="p-list-row spread lineRow linkedProvider">
+   <span className="p-list-title"><img src={"/"+p+"-mark."+(p==="google"?"png":"svg")} alt="" className={"providerMark "+p}/>{socialNames[p]}</span>
+   {linked.includes(p)?<span className="linkedStatus"><Check size={16}/> Vinculada</span>:<Button disabled={!providers.includes(p)||account.googleOnly} onClick={()=>{select(p);setPassword("");setCode("");setError("");}}>Vincular</Button>}
+  </li>)}
+  </ul>
+  {account.googleOnly&&<p className="helper">Crie primeiro uma senha de segurança na seção Segurança.</p>}
+  {selected&&<Modal title={"Vincular "+socialNames[selected]} busy={busy} close={()=>select(null)}>
+   <form className="stack" onSubmit={start}>
+    <p>Confirme sua senha atual e escolha a conta que deseja vincular. Nenhum lançamento será apagado ou movido.</p>
+    <Password value={password} setValue={setPassword} busy={busy}/>
+    {account.mfaEnabled&&<CodeField code={code} set={setCode}/>}
+    <Note error={error}/>
+    <Button kind="primary" type="submit" disabled={busy||!password||(account.mfaEnabled&&code.length!==6)}>{busy?"Aguarde…":"Confirmar e vincular"}</Button>
+   </form>
+  </Modal>}
+ </article>;
 }
 function GooglePassword({call}:{call:Call}){
  const [pass,setPass]=useState(""),[again,setAgain]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);

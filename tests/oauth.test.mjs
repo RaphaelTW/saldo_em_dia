@@ -61,6 +61,7 @@ test("GitHub direto vincula o retorno à sessão e ignora e-mails secundários",
    assert.equal(opts.body.get("code_verifier"),verifier);assert.equal(opts.body.get("redirect_uri"),origin+"/oauth");
    return Response.json({access_token:"mock",token_type:"bearer"});
   }
+  if(endpoint==="https://api.github.com/user")return Response.json({id:123});
   assert.equal(endpoint,"https://api.github.com/user/emails");
   return Response.json(emails);
  });
