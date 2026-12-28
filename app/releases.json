@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.9.1",
+    "date": "2026-12-28",
+    "title": "Acesso com GitHub e vários e-mails",
+    "changes": [
+      "O acesso direto pelo GitHub usa apenas o e-mail principal verificado. Endereços secundários não são usados para reunir contas."
+    ]
+  },
+  {
     "version": "2.9.0",
     "date": "2026-12-28",
     "title": "Acesso por ícones",

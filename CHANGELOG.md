@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [v2.9.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.9.1) — Acesso com GitHub e vários e-mails
+
+28 de dezembro de 2026
+
+- O acesso direto pelo GitHub usa apenas o e-mail principal verificado. Endereços secundários não são usados para reunir contas.
+
 ## [v2.9.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.9.0) — Acesso por ícones
 
 28 de dezembro de 2026

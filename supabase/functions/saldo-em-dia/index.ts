@@ -9,5 +9,7 @@ const db = postgres(url, secret);
 const origin = get("SALDO_ORIGIN") || "https://saldo-em-dia-raphaeltw.vercel.app";
 const mail = delivery(url, key, origin, get("MAIL_FROM"), get("BREVO_API_KEY"));
 const google=get("GOOGLE_OAUTH_ENABLED")==="true"?{url,key}:undefined;
+const id=get("SALDO_GITHUB_ID").trim(),clientSecret=get("SALDO_GITHUB_SECRET").trim();
+const github=id&&clientSecret?{id,secret:clientSecret}:undefined;
 const captcha=get("TURNSTILE_SITE_KEY")||get("TURNSTILE_SECRET_KEY")?{siteKey:get("TURNSTILE_SITE_KEY"),secret:get("TURNSTILE_SECRET_KEY")}:undefined;
-Deno.serve((request: Request) => handle(request, { db, origin, mail, google, captcha, reminders:get("REMINDERS_ENABLED")!=="false" }));
+Deno.serve((request: Request) => handle(request, { db, origin, mail, google, github, captcha, reminders:get("REMINDERS_ENABLED")!=="false" }));

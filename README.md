@@ -240,3 +240,7 @@ Os testes Playwright usam a demonstração e respostas simuladas, sem criar cont
 Com o acesso social habilitado por `GOOGLE_OAUTH_ENABLED=true`, o servidor consulta os provedores disponíveis no Supabase a cada minuto. Cadastre um aplicativo OAuth em [Discord](https://discord.com/developers/applications) e em [GitHub](https://github.com/settings/developers). Em cada um, use a URL de callback exibida pelo Supabase em Authentication → Providers. Insira o ID e o segredo diretamente no painel do respectivo provedor do Supabase e ative-o. Preserve a URL de retorno do site terminada em /oauth. Não publique segredos no repositório.
 
 O Google continua restrito ao Gmail. Discord e GitHub exigem e-mail principal verificado. O endereço confirmado identifica a conta no Saldo em Dia. A verificação adicional de duas etapas permanece ativa. Os ícones de Discord e GitHub são do Simple Icons e pertencem às respectivas marcas.
+
+### GitHub direto (v2.9.1)
+
+Para evitar conflitos com e-mails secundários, registre o retorno do aplicativo OAuth GitHub em `https://saldo-em-dia-raphaeltw.vercel.app/oauth` e configure `SALDO_GITHUB_ID` e `SALDO_GITHUB_SECRET` nos segredos da função saldo-em-dia. Os dois valores juntos ativam o fluxo direto, que tem prioridade sobre o provedor GitHub do Supabase. Nunca coloque o segredo no Vite ou no Git. O fluxo usa state, PKCE e somente o e-mail principal verificado. Google e Discord continuam usando o retorno do Supabase.

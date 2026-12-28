@@ -59,3 +59,30 @@ export async function exchangeSocial(config:GoogleSettings,code:string,verifier:
  try{return await verifiedSocialEmail(auth,provider);}
  finally{if(auth.access_token)await fetch(config.url+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:config.key,authorization:"Bearer "+auth.access_token},redirect:"error",signal:AbortSignal.timeout(3500)}).catch(()=>{});}
 }
+
+export type GithubClient = {id:string; secret:string};
+export function githubAuthorize(client:GithubClient,origin:string,verifier:string,state:string){
+ const url=new URL("https://github.com/login/oauth/authorize");
+ url.search=new URLSearchParams({
+  client_id:client.id,redirect_uri:origin+"/oauth",scope:"user:email",state,
+  code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"S256",
+ }).toString();
+ return url.toString();
+}
+
+export async function exchangeGithub(client:GithubClient,origin:string,code:string,verifier:string,expected:string,returned:unknown){
+ if(!expected||returned!==expected||!/^[-_A-Za-z0-9]{16,200}$/.test(code))return "";
+ const res=await fetch("https://github.com/login/oauth/access_token",{
+  method:"POST",headers:{Accept:"application/json","User-Agent":"Saldo-em-Dia"},
+  body:new URLSearchParams({client_id:client.id,client_secret:client.secret,code,redirect_uri:origin+"/oauth",code_verifier:verifier}),
+  redirect:"error",signal:AbortSignal.timeout(10000)
+ });
+ if(!res.ok)return "";
+ const token=await res.json();
+ if(typeof token.access_token!=="string"||!token.access_token||token.token_type?.toLowerCase()!=="bearer")return "";
+ // Um endereço secundário jamais seleciona uma conta financeira.
+ const emails=await profile("https://api.github.com/user/emails",token.access_token);
+ if(!Array.isArray(emails))return "";
+ const primary=emails.filter(e=>e?.primary===true);
+ return primary.length===1&&primary[0].verified===true?emailAddress(primary[0].email):"";
+}

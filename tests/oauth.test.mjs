@@ -45,3 +45,28 @@ for(const provider of ["github","discord"])test(provider+" exige titular e e-mai
  verified=false;assert.equal(await verifiedSocialEmail(auth,provider),"");
  verified=true;auth.user.identities[0].id="456";assert.equal(await verifiedSocialEmail(auth,provider),"");
 });
+
+import {githubAuthorize,exchangeGithub} from "../lib/oauth.ts";
+test("GitHub direto vincula o retorno à sessão e ignora e-mails secundários",async t=>{
+ const client={id:"example",secret:"fake-only"},state="state-example",code="examplecode12345678",verifier="a".repeat(43);
+ const url=new URL(githubAuthorize(client,origin,verifier,state));
+ assert.equal(url.origin,"https://github.com");assert.equal(url.searchParams.get("redirect_uri"),origin+"/oauth");
+ assert.equal(url.searchParams.get("scope"),"user:email");assert.equal(url.searchParams.get("state"),state);
+ assert.equal(url.searchParams.get("code_challenge_method"),"S256");assert.ok(!url.href.includes(client.secret));
+ let calls=0;
+ const emails=[{email:"secondary@example.org",verified:true,primary:false},{email:"main@example.org",verified:true,primary:true}];
+ t.mock.method(globalThis,"fetch",async (endpoint,opts)=>{
+  calls++;
+  if(endpoint==="https://github.com/login/oauth/access_token"){
+   assert.equal(opts.body.get("code_verifier"),verifier);assert.equal(opts.body.get("redirect_uri"),origin+"/oauth");
+   return Response.json({access_token:"mock",token_type:"bearer"});
+  }
+  assert.equal(endpoint,"https://api.github.com/user/emails");
+  return Response.json(emails);
+ });
+ const run=s=>exchangeGithub(client,origin,code,verifier,state,s);
+ assert.equal(await run("wrong"),"");assert.equal(calls,0);
+ assert.equal(await run(state),"main@example.org");
+ emails[1].verified=false;assert.equal(await run(state),"");
+ emails[1].verified=true;emails[0].primary=true;assert.equal(await run(state),"");
+});

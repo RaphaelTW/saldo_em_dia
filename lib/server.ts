@@ -14,7 +14,7 @@ import {
 import { Buffer } from "node:buffer";
 import { TOTP, Secret } from "otpauth";
 import {dueSoon,saoPauloDay} from "./reminders.ts";
-import { googleAuthorize, exchangeSocial, providersFor, type Provider, type GoogleSettings } from "./oauth.ts";
+import { githubAuthorize, exchangeGithub, type GithubClient, googleAuthorize, exchangeSocial, providersFor, type Provider, type GoogleSettings } from "./oauth.ts";
 import { verifyCaptcha, protectedActions, type CaptchaSettings } from "./captcha.ts";
 import { idleDeadline, activityInterval } from "./inactivity.ts";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
@@ -175,7 +175,7 @@ type Account = {
   lastPush: number;
 };
 type Ticket = { owner: string; token?: string; flow?: string; exp: number };
-type Settings = { db: Storage; mail: Mail; origin: string; google?:GoogleSettings; captcha?:CaptchaSettings; reminders?:boolean };
+type Settings = { db: Storage; mail: Mail; origin: string; google?:GoogleSettings; github?:GithubClient; captcha?:CaptchaSettings; reminders?:boolean };
 const random = () => randomBytes(32).toString("base64url");
 const expired = () => json({ state: "new", error: "A sessão expirou. Entre novamente." }, 401, "");
 const slow = () => problem("Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.", 429);
@@ -225,7 +225,7 @@ function vapid(key: string) {
     publicKey: ec.getPublicKey().toString("base64url"),
   };
 }
-export async function handle(req: Request, { db, mail, origin, google, captcha, reminders }: Settings): Promise<Response> {
+export async function handle(req: Request, { db, mail, origin, google, github, captcha, reminders }: Settings): Promise<Response> {
   try {
     const post = req.method === "POST";
     const job=req.headers.get("x-saldo-reminder");
@@ -292,6 +292,7 @@ export async function handle(req: Request, { db, mail, origin, google, captcha, 
     const key = await db.key(),
       index = secureStore(key, "index:v1");
     const providers=google&&(!post||action==="oauthStart"||action==="oauthComplete"||action==="logout")?await providersFor(google):undefined;
+    if(github&&providers&&!providers.includes("github"))providers.push("github");
     const options={providers,googleEnabled:!!google,captchaSiteKey:captcha?.siteKey||"",remindersAvailable:!!reminders};
     const guest = { state: "new", viaLink: mail.viaLink,...options };
     const oauthCookie="__Host-saldo-oauth";
@@ -301,14 +302,27 @@ export async function handle(req: Request, { db, mail, origin, google, captcha, 
       const provider=(d.provider===undefined?"google":d.provider) as Provider;
       if(!google||!providers?.includes(provider)||d.agreed!==true)return problem("Confira os termos e escolha uma opção de acesso disponível.");
       if(!(await db.limit(index.pin("oauth:start","all"),60,120)))return slow();
-      const verifier=random(),r=json({oauthURL:googleAuthorize(google,origin,verifier,provider)});
-      r.headers.append("set-cookie",oauthHeader(index.seal("oauth",{provider,verifier,exp:Date.now()+10*MIN}),600));return r;
+      const verifier=random();
+      const state=provider==="github"&&github?random():undefined;
+      const oauthURL=state&&github?githubAuthorize(github,origin,verifier,state):googleAuthorize(google,origin,verifier,provider);
+      const r=json({oauthURL});
+      r.headers.append("set-cookie",oauthHeader(index.seal("oauth",{provider,verifier,state,exp:Date.now()+10*MIN}),600));return r;
     }
     let socialEmail="";
     if(action==="oauthComplete"){
       if(!google||!(await db.limit(index.pin("oauth:complete","all"),60,120)))return slow();
       const raw=req.headers.get("cookie")?.split(/;\s*/).find(v=>v.startsWith(oauthCookie+"="))?.slice(oauthCookie.length+1);
-      try{const flow=index.open<{verifier:string;exp:number;provider?:Provider}>("oauth",raw||"");const provider=flow.provider??"google";if(flow.exp>Date.now()&&typeof d.code==="string"&&providers?.includes(provider))socialEmail=await exchangeSocial(google,d.code,flow.verifier,provider);}catch{}
+      try{
+        const flow=index.open<{verifier:string;exp:number;provider?:Provider;state?:string}>("oauth",raw||"");
+        const provider=flow.provider??"google";
+        if(flow.exp>Date.now()&&typeof d.code==="string"&&providers?.includes(provider)){
+          if(provider==="github"&&flow.state){
+            if(github)socialEmail=await exchangeGithub(github,origin,d.code,flow.verifier,flow.state,d.state);
+          }else if(!flow.state){
+            socialEmail=await exchangeSocial(google,d.code,flow.verifier,provider);
+          }
+        }
+      }catch{ /* Nunca registrar códigos, tokens ou dados recebidos dos provedores. */ }
       if(!socialEmail)return problem("Não conseguimos confirmar sua conta. Confira se o e-mail principal está verificado e tente novamente.",403);
     }
     let ticket: Ticket | undefined;
