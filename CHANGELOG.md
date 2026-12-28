@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.10.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.10.1) — Histórico de acessos com paginação
+
+28 de dezembro de 2026
+
+- O histórico de acessos mostra até 10 registros por página, com botões para avançar e voltar.
+- A quantidade de registros e a página atual ficam visíveis, facilitando a consulta pelo celular e computador.
+
 ## [v2.10.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.10.0) — Todos os acessos no mesmo perfil
 
 28 de dezembro de 2026

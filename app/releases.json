@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.10.1",
+    "date": "2026-12-28",
+    "title": "Histórico de acessos com paginação",
+    "changes": [
+      "O histórico de acessos mostra até 10 registros por página, com botões para avançar e voltar.",
+      "A quantidade de registros e a página atual ficam visíveis, facilitando a consulta pelo celular e computador."
+    ]
+  },
+  {
     "version": "2.10.0",
     "date": "2026-12-28",
     "title": "Todos os acessos no mesmo perfil",

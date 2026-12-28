@@ -95,3 +95,26 @@ test("acesso social em uma linha, com termos e provedor correto",async({page})=>
   await page.keyboard.press("Escape");
  }
 });
+
+test("histórico de acesso com páginas, limites e atualização",async({page})=>{
+ let count=23;
+ await page.route("**/api/lume**",async route=>{
+  const action=route.request().method()==="POST"?route.request().postDataJSON()?.action:"";
+  if(action==="securityOverview")return route.fulfill({json:{sessions:[],accessHistory:Array.from({length:count},(_,i)=>({at:Date.now()-i*60000,event:"login",device:"Aparelho fictício "+(i+1)}))}});
+  return route.fulfill({json:{state:"open",tourSeen:true,ledger:empty(),ends:Date.now()+86400000,idleEnds:Date.now()+900000,serverTime:Date.now(),maskedEmail:"t•••@example.invalid"}});
+ });
+ await page.goto("/?tela=ajustes");
+ const cookies=page.getByRole("button",{name:"Só essenciais"});if(await cookies.isVisible())await cookies.click();
+ const list=page.getByRole("list",{name:"Registros do histórico de acessos"});
+ const prev=page.getByRole("button",{name:"Página anterior"}),next=page.getByRole("button",{name:"Próxima página"});
+ await expect(list.getByRole("listitem")).toHaveCount(10);
+ await expect(prev).toBeDisabled();
+ await expect(page.getByText("Mostrando 1–10 de 23 registros")).toBeVisible();
+ await next.click();await expect(list).toContainText("Aparelho fictício 11");
+ await next.click();await expect(list.getByRole("listitem")).toHaveCount(3);
+ await expect(next).toBeDisabled();await expect(page.getByText("Página 3 de 3")).toBeVisible();
+ await prev.click();await expect(list.getByRole("listitem")).toHaveCount(10);
+ count=5;await page.getByRole("button",{name:"Atualizar sessões e histórico"}).click();
+ await expect(list.getByRole("listitem")).toHaveCount(5);
+ await expect(page.getByRole("navigation",{name:"Paginação do histórico de acessos"})).toHaveCount(0);
+});

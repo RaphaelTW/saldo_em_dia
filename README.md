@@ -113,7 +113,7 @@ Na visão geral e nas análises, avisos sinalizam categorias a partir de 80% do 
 1. Crie uma conta com e-mail e senha de 12 caracteres ou mais, com maiúscula, minúscula, número e símbolo. O limite da senha no bcrypt é de 72 bytes.
 2. Confirme o endereço com o código. No modo de envio padrão, abra o link recebido no mesmo navegador para ver os seis números; com remetente Brevo configurado, o código chega diretamente na mensagem.
 3. Guarde o código de reserva em local privado. Contas não confirmadas não acessam o painel.
-4. Ative a autenticação de dois fatores em **Ajustes**, usando um aplicativo autenticador. Consulte sessões ativas, histórico de acessos e encerre acessos de outros dispositivos.
+4. Ative a autenticação de dois fatores em **Ajustes**, usando um aplicativo autenticador. Consulte sessões ativas, histórico de acessos (10 registros por página, com os últimos 45 eventos) e encerre acessos de outros dispositivos.
 5. Se esquecer a senha, solicite a recuperação e escolha uma senha diferente. A troca encerra as sessões; o código de reserva é renovado conforme o método de recuperação e a proteção da conta.
 
 As confirmações do aplicativo valem por 10 minutos. Aguarde ao menos um minuto entre pedidos. Três erros de login ou de código provocam bloqueio de 10 minutos. Quando o bloqueio é por senha, a recuperação por e-mail pode permitir o desbloqueio; um erro no código durante aquele bloqueio acrescenta 10 minutos de espera.
