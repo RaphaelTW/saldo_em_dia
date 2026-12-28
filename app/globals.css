@@ -4064,29 +4064,19 @@ input.p-field.p-field-touch.code {
 .captchaDialog button{margin-top:12px;width:100%}
 @media(prefers-color-scheme:dark){.captchaDialog{background:#262038;color:#fff}}
 
-
-/* Google official sign-in branding, with Puppertino button behavior. */
-.app .btn.p-button.googleSignIn, .popover .btn.p-button.googleSignIn {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  background: #fff; color: #1f1f1f; border: 1px solid #747775;
+.socialAccess > span {display:block;text-align:center;font-size:.86rem;color:var(--sub);margin-bottom:7px}
+.socialRow {display:flex;align-items:center;justify-content:center;gap:16px}
+.app .socialRow .btn.p-button.socialIcon {
+  --p-button-radius:50%;--p-button-padding-x:0;
+  display:grid;place-items:center;flex:0 0 46px;width:46px;min-width:46px;height:46px;padding:0;
+  border-radius:50%;border:1px solid #ffffff55;box-shadow:0 2px 6px #16093117;
 }
-.app .btn.p-button.googleSignIn:hover:not(:disabled), .popover .btn.p-button.googleSignIn:hover:not(:disabled) {
-  background: #f2f5fa; border-color: #747775;
-}
-.app.dark .btn.p-button.googleSignIn, .popover.dark .btn.p-button.googleSignIn {
-  background: #202124; color: #e8eaed; border-color: #8e918f;
-}
-.app.dark .btn.p-button.googleSignIn:hover:not(:disabled), .popover.dark .btn.p-button.googleSignIn:hover:not(:disabled) {
-  background: #303134; border-color: #8e918f;
-}
-.app.contrast .btn.p-button.googleSignIn, .popover.contrast .btn.p-button.googleSignIn {
-  background: #000; color: #fff; border: 2px solid #fff;
-}
-.app.contrast .btn.p-button.googleSignIn:hover:not(:disabled), .popover.contrast .btn.p-button.googleSignIn:hover:not(:disabled) {
-  background: #222; color: #fff;
-}
-.googleMark {
-  display: inline-flex; align-items: center; justify-content: center;
-  flex: none; width: 24px; height: 24px; background: #fff; border-radius: 50%;
-}
-.googleMark img { display: block; width: 18px; height: 18px; object-fit: contain; }
+.app .socialRow .socialIcon.google {background:#fff;border-color:#747775}
+.app .socialRow .socialIcon.discord {background:#5865f2}
+.app .socialRow .socialIcon.github {background:#181717}
+.socialIcon img {display:block;object-fit:contain}
+.app.contrast .socialRow .socialIcon {outline:1px solid white}
+.app .socialRow .socialIcon:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+@media(hover:hover){.app .socialRow .socialIcon:hover {filter:brightness(.93)}}
+@media(prefers-reduced-motion:no-preference){.socialIcon:active {transform:scale(.94)}}
+@media(max-height:750px){.lockedCard .socialAccess > span{margin-bottom:3px;font-size:.8rem}}

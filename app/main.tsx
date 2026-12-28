@@ -79,7 +79,7 @@ function Verification() {
 }
 function GoogleReturn(){
  const [error,setError]=useState(""),[reserve,setReserve]=useState("");
- useEffect(()=>{if(!code){setError("Não foi possível entrar com o Google. Volte ao login e tente novamente.");return;}request("oauthComplete",{code}).then(r=>{if(r.error){setError(r.error);return;}if(r.backup)setReserve(r.backup);else if(r.state==="open"||r.state==="mfa")location.replace("/");else setError("Não foi possível confirmar sua conta.");}).catch(()=>setError("Não foi possível entrar com o Google. Volte ao login e tente novamente."));},[]);
+ useEffect(()=>{if(!code){setError("Não foi possível entrar com essa conta. Volte ao login e tente novamente.");return;}request("oauthComplete",{code}).then(r=>{if(r.error){setError(r.error);return;}if(r.backup)setReserve(r.backup);else if(r.state==="open"||r.state==="mfa")location.replace("/");else setError("Não foi possível confirmar sua conta.");}).catch(()=>setError("Não foi possível entrar com essa conta. Volte ao login e tente novamente."));},[]);
  return <div className={"app "+themeClasses(initialTheme())}><LockScreen theme={null} privacy={()=>location.replace("/")} cookies={()=>location.replace("/")}><div className="stack centered"><h1>{reserve?"Seu código de reserva":error?"Acesso indisponível":"Confirmando seu acesso"}</h1>{error?<Note error={error}/>:reserve?<><p>Guarde este código em local seguro. Ele serve para recuperação de acesso.</p><strong className="code">{reserve}</strong></>:<AuthSkeleton verification/>}{(error||reserve)&&<Button kind="primary" onClick={()=>location.replace("/")}>{reserve?"Continuar":"Voltar ao login"}</Button>}</div></LockScreen></div>;
 }
 // Registro único, sem solicitação de notificações nem cache de dados pessoais.

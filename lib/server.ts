@@ -14,7 +14,7 @@ import {
 import { Buffer } from "node:buffer";
 import { TOTP, Secret } from "otpauth";
 import {dueSoon,saoPauloDay} from "./reminders.ts";
-import { googleAuthorize, exchangeGoogle, type GoogleSettings } from "./oauth.ts";
+import { googleAuthorize, exchangeSocial, providersFor, type Provider, type GoogleSettings } from "./oauth.ts";
 import { verifyCaptcha, protectedActions, type CaptchaSettings } from "./captcha.ts";
 import { idleDeadline, activityInterval } from "./inactivity.ts";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
@@ -291,23 +291,25 @@ export async function handle(req: Request, { db, mail, origin, google, captcha, 
       ?.slice(cookieName.length + 1);
     const key = await db.key(),
       index = secureStore(key, "index:v1");
-    const options={googleEnabled:!!google,captchaSiteKey:captcha?.siteKey||"",remindersAvailable:!!reminders};
+    const providers=google&&(!post||action==="oauthStart"||action==="oauthComplete"||action==="logout")?await providersFor(google):undefined;
+    const options={providers,googleEnabled:!!google,captchaSiteKey:captcha?.siteKey||"",remindersAvailable:!!reminders};
     const guest = { state: "new", viaLink: mail.viaLink,...options };
     const oauthCookie="__Host-saldo-oauth";
     const oauthHeader=(value:string,maxAge:number)=>oauthCookie+"="+value+"; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age="+maxAge;
     if(post&&captcha&&protectedActions.has(String(action))){if(!(await db.limit(index.pin("captcha:global","all"),60,900)))return slow();if(!(await verifyCaptcha(captcha,d.captchaToken,origin,String(action))))return problem("Não foi possível confirmar que você é uma pessoa. Faça a verificação e tente novamente.",403);}
     if(action==="oauthStart"){
-      if(!google||d.agreed!==true)return problem("O acesso pelo Google não está disponível ou falta aceitar os termos.");
+      const provider=(d.provider===undefined?"google":d.provider) as Provider;
+      if(!google||!providers?.includes(provider)||d.agreed!==true)return problem("Confira os termos e escolha uma opção de acesso disponível.");
       if(!(await db.limit(index.pin("oauth:start","all"),60,120)))return slow();
-      const verifier=random(),r=json({oauthURL:googleAuthorize(google,origin,verifier)});
-      r.headers.append("set-cookie",oauthHeader(index.seal("oauth",{verifier,exp:Date.now()+10*MIN}),600));return r;
+      const verifier=random(),r=json({oauthURL:googleAuthorize(google,origin,verifier,provider)});
+      r.headers.append("set-cookie",oauthHeader(index.seal("oauth",{provider,verifier,exp:Date.now()+10*MIN}),600));return r;
     }
-    let googleEmail="";
+    let socialEmail="";
     if(action==="oauthComplete"){
       if(!google||!(await db.limit(index.pin("oauth:complete","all"),60,120)))return slow();
       const raw=req.headers.get("cookie")?.split(/;\s*/).find(v=>v.startsWith(oauthCookie+"="))?.slice(oauthCookie.length+1);
-      try{const flow=index.open<{verifier:string;exp:number}>("oauth",raw||"");if(flow.exp>Date.now()&&typeof d.code==="string")googleEmail=await exchangeGoogle(google,d.code,flow.verifier);}catch{}
-      if(!googleEmail)return problem("Não foi possível confirmar sua conta Google. Volte ao login e tente novamente.",403);
+      try{const flow=index.open<{verifier:string;exp:number;provider?:Provider}>("oauth",raw||"");const provider=flow.provider??"google";if(flow.exp>Date.now()&&typeof d.code==="string"&&providers?.includes(provider))socialEmail=await exchangeSocial(google,d.code,flow.verifier,provider);}catch{}
+      if(!socialEmail)return problem("Não conseguimos confirmar sua conta. Confira se o e-mail principal está verificado e tente novamente.",403);
     }
     let ticket: Ticket | undefined;
     if (cookie) {
@@ -321,7 +323,7 @@ export async function handle(req: Request, { db, mail, origin, google, captcha, 
     if (!post && !ticket) return json(guest, 200, cookie ? "" : undefined);
     const pass = typeof d.password === "string" ? d.password : "";
     const code = typeof d.code === "string" ? d.code : "";
-    const address = googleEmail||emailAddress(d.email);
+    const address = socialEmail||emailAddress(d.email);
     const byAddress =
       action === "oauthComplete" ||
       action === "login" ||
@@ -502,7 +504,7 @@ export async function handle(req: Request, { db, mail, origin, google, captcha, 
         return json(guest, 200, "");
       }
       if (action === "login" || action==="oauthComplete") {
-        if(action==="oauthComplete"&&googleEmail){
+        if(action==="oauthComplete"&&socialEmail){
           if(!a.active){
             // Não aproveitar a senha de um cadastro por e-mail ainda não confirmado.
             a.active=true;a.password="";delete a.attempt;a.failures=0;a.codeFailures=0;
@@ -758,7 +760,7 @@ export async function handle(req: Request, { db, mail, origin, google, captcha, 
       if (!session || !a.active || !row) return expired();
       if(action==="activity"){if(now-(session.lastActive??session.started??0)>activityInterval){session.lastActive=now;if(!(await write()))continue;}return json({idleEnds:idleDeadline(session)});}
       if(action==="setGooglePassword"){
-        if(a.password||!session.google||!session.started||now-session.started>5*MIN)return problem("Entre novamente com o Google para criar sua senha de segurança.",403);
+        if(a.password||!session.google||!session.started||now-session.started>5*MIN)return problem("Entre novamente com a conta usada no cadastro para criar sua senha de segurança.",403);
         const hint=passwordProblem(pass);if(hint)return problem(hint);
         a.password=await hash(pass,COST);a.sessions=[session];event("password");if(!(await write()))continue;return json({googleOnly:false});
       }

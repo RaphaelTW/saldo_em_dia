@@ -67,19 +67,31 @@ test("tutorial automático no primeiro acesso, concluído e disponível em Ajust
  await expect(page.locator(".driver-popover")).toContainText("Bem-vindo ao Saldo em Dia!");
 });
 
-test("botões Google apresentam o símbolo oficial e mantêm o aceite de termos",async({page})=>{
- await page.route("**/api/lume**",r=>r.fulfill({json:{state:"new",viaLink:true,googleEnabled:true}}));
+test("acesso social em uma linha, com termos e provedor correto",async({page})=>{
+ const providers=["google","discord","github"];
+ let chosen="";
+ await page.route("**/api/lume**",r=>{
+  if(r.request().method()==="POST"){chosen=r.request().postDataJSON().provider;return r.fulfill({json:{error:"Teste local"}});}
+  return r.fulfill({json:{state:"new",viaLink:true,googleEnabled:true,providers}});
+ });
  await page.goto("/");
- const google=page.getByRole("button",{name:"Continuar com Google",exact:true});
- await expect(google).toBeVisible();
- await expect(google.locator("img")).toBeVisible();
- await expect.poll(()=>google.locator("img").evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
- await google.click();
- const modal=page.getByRole("dialog",{name:"Entrar com Google"});
- const confirm=modal.getByRole("button",{name:"Entrar com Google",exact:true});
- await expect(confirm.locator("img")).toBeVisible();
- await expect(confirm).toBeDisabled();
- await modal.getByText("Aceito os termos e não vou inserir dados sensíveis.",{exact:true}).click();
- await expect(modal.getByRole("checkbox")).toBeChecked();
- await expect(confirm).toBeEnabled();
+ const cookies=page.getByRole("button",{name:"Só essenciais"});if(await cookies.isVisible())await cookies.click();
+ const buttons=page.locator(".socialRow button");
+ await expect(buttons).toHaveCount(3);
+ const boxes=await buttons.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
+ expect(new Set(boxes).size).toBe(1);
+ for(const name of ["Google","Discord","GitHub"]){
+  const button=page.getByRole("button",{name:"Continuar com "+name,exact:true});
+  await expect(button).toBeInViewport();
+  await expect.poll(()=>button.locator("img").evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
+  await button.click();
+  const modal=page.getByRole("dialog",{name:"Entrar com "+name});
+  const confirm=modal.getByRole("button",{name:"Entrar com "+name,exact:true});
+  await expect(confirm).toBeDisabled();
+  await modal.getByText("Aceito os termos e não vou inserir dados sensíveis.",{exact:true}).click();
+  await confirm.click();
+  await expect.poll(()=>chosen).toBe(name.toLowerCase());
+  await expect(modal.getByRole("button",{name:"Fechar"})).toBeEnabled();
+  await page.keyboard.press("Escape");
+ }
 });

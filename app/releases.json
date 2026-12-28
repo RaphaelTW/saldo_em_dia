@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.9.0",
+    "date": "2026-12-28",
+    "title": "Acesso por ícones",
+    "changes": [
+      "Escolha uma conta em Continuar com. Google, Discord e GitHub aparecem lado a lado conforme forem ativados.",
+      "Confira o provedor e os termos antes de continuar. Use o mesmo e-mail verificado para acessar seus lançamentos."
+    ]
+  },
+  {
     "version": "2.8.3",
     "date": "2026-12-27",
     "title": "Login com Google mais reconhecível",

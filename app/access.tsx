@@ -738,7 +738,7 @@ export function AccessForm({
             {blocked && remaining ? "Voltar ao contador" : "Voltar ao login"}
           </button>
         )}
-        {firstVisit&&!reset&&account.googleEnabled&&<GoogleButton call={call} legal={legal} disabled={busy}/>}
+        {firstVisit&&!reset&&account.googleEnabled&&<SocialButtons providers={account.providers??["google"]} call={call} legal={legal} disabled={busy}/>}
         {firstVisit && !reset && (
           <div className="switchAccess">
             <span>{create ? "Já tem uma conta?" : "Não tem uma conta?"}</span>
@@ -774,16 +774,41 @@ export function AccessForm({
     </div>
   );
 }
-function GoogleMark(){
- return <span className="googleMark" aria-hidden="true"><img src="/google-mark.png" alt="" width={18} height={18}/></span>;
-}
-function GoogleButton({call,legal,disabled}:{call:Call;legal:()=>void;disabled:boolean}){
- const [open,setOpen]=useState(false),[agree,setAgree]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
- return <><Button className="googleSignIn" disabled={disabled} onClick={()=>{setOpen(true);setAgree(false);setError("");}}><GoogleMark/>Continuar com Google</Button>{open&&<Modal title="Entrar com Google" busy={busy} close={()=>setOpen(false)}><div className="stack"><p>Use sua conta Gmail. O Saldo em Dia recebe somente a identidade necessária para seu acesso.</p><button type="button" className="p-button p-button-borderless textBtn" onClick={legal}>Ler termos de uso e privacidade</button><label className="p-checkbox"><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/><span/> Aceito os termos e não vou inserir dados sensíveis.</label><Note error={error}/><Button className="googleSignIn" disabled={!agree||busy} onClick={async()=>{setBusy(true);try{const r=await call("oauthStart",{agreed:true});if(!r.oauthURL)throw new InputError("Acesso Google indisponível.");window.location.assign(r.oauthURL);}catch(e){setError(friendlyError(e));setBusy(false);}}}><GoogleMark/>Entrar com Google</Button></div></Modal>}</>;
+const socialNames={google:"Google",discord:"Discord",github:"GitHub"};
+type SocialProvider=keyof typeof socialNames;
+function SocialButtons({providers,call,legal,disabled}:{providers:SocialProvider[];call:Call;legal:()=>void;disabled:boolean}){
+ const [selected,select]=useState<SocialProvider|null>(null);
+ const [agree,setAgree]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ async function start(){
+  if(!selected||!agree||busy)return;
+  setBusy(true);
+  try{
+   const result=await call("oauthStart",{agreed:true,provider:selected});
+   if(!result.oauthURL)throw new InputError("Não foi possível iniciar o acesso. Tente novamente.");
+   window.location.assign(result.oauthURL);
+  }catch(e){setError(friendlyError(e));setBusy(false);}
+ }
+ return <div className="socialAccess" role="group" aria-label="Continuar com">
+  <span aria-hidden="true">Continuar com</span>
+  <div className="socialRow">{(["google","discord","github"] as const).filter(p=>providers.includes(p)).map(p=>
+   <Button key={p} className={"socialIcon "+p} title={socialNames[p]} aria-label={"Continuar com "+socialNames[p]} disabled={disabled}
+    onClick={()=>{select(p);setAgree(false);setError("");}}>
+    <img src={"/"+p+"-mark."+(p==="google"?"png":"svg")} width={22} height={22} alt=""/>
+   </Button>)}</div>
+  {selected&&<Modal title={"Entrar com "+socialNames[selected]} busy={busy} close={()=>select(null)}>
+   <div className="stack">
+    <p>{selected==="google"?"Use sua conta Gmail.":"Use uma conta com e-mail principal verificado."} Se o e-mail for o mesmo, você acessará seus lançamentos existentes.</p>
+    <button type="button" className="p-button p-button-borderless textBtn" onClick={legal}>Ler termos de uso e privacidade</button>
+    <label className="p-checkbox"><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/><span/> Aceito os termos e não vou inserir dados sensíveis.</label>
+    <Note error={error}/>
+    <Button kind="primary" disabled={!agree||busy} onClick={start}>{busy?"Aguarde…":"Entrar com "+socialNames[selected]}</Button>
+   </div>
+  </Modal>}
+ </div>;
 }
 function GooglePassword({call}:{call:Call}){
  const [pass,setPass]=useState(""),[again,setAgain]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
- return <div className="stack"><p>Para alterar a segurança, restaurar backups ou excluir sua conta, crie uma senha de segurança. Faça isso até cinco minutos após entrar com Google.</p><Password value={pass} setValue={setPass} fresh busy={busy}/><Password value={again} setValue={setAgain} fresh confirm busy={busy}/><Note error={error}/><Button disabled={busy} kind="primary" onClick={async()=>{const problem=passwordProblem(pass)|| (pass!==again?"As senhas não conferem.":"");if(problem){setError(problem);return;}setBusy(true);try{await call("setGooglePassword",{password:pass});}catch(e){setError(friendlyError(e));}finally{setBusy(false);}}}>Criar senha de segurança</Button></div>;
+ return <div className="stack"><p>Para alterar a segurança, restaurar backups ou excluir sua conta, crie uma senha de segurança. Faça isso até cinco minutos após entrar com a conta vinculada.</p><Password value={pass} setValue={setPass} fresh busy={busy}/><Password value={again} setValue={setAgain} fresh confirm busy={busy}/><Note error={error}/><Button disabled={busy} kind="primary" onClick={async()=>{const problem=passwordProblem(pass)|| (pass!==again?"As senhas não conferem.":"");if(problem){setError(problem);return;}setBusy(true);try{await call("setGooglePassword",{password:pass});}catch(e){setError(friendlyError(e));}finally{setBusy(false);}}}>Criar senha de segurança</Button></div>;
 }
 export function LockScreen({
   children,

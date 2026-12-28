@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.9.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.9.0) — Acesso por ícones
+
+28 de dezembro de 2026
+
+- Escolha uma conta em Continuar com. Google, Discord e GitHub aparecem lado a lado conforme forem ativados.
+- Confira o provedor e os termos antes de continuar. Use o mesmo e-mail verificado para acessar seus lançamentos.
+
 ## [v2.8.3](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.8.3) — Login com Google mais reconhecível
 
 27 de dezembro de 2026

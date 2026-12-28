@@ -625,6 +625,7 @@ export type Access = {
   mfaEnabled?: boolean;
   tourSeen?: boolean;
   googleEnabled?:boolean;
+  providers?:("google"|"discord"|"github")[];
   googleOnly?:boolean;
   oauthURL?:string;
   captchaSiteKey?:string;

@@ -24,3 +24,24 @@ test("Turnstile falha fechado, valida ação e domínio, protege cadastro, login
  data.hostname="other.example.invalid";assert.equal(await verifyCaptcha(c,"fake-token",origin,"login"),false);
  data.hostname="app.example.invalid";data.success=false;assert.equal(await verifyCaptcha(c,"fake-token",origin,"login"),false);
 });
+
+import {verifiedSocialEmail,providersFor} from "../lib/oauth.ts";
+test("somente provedores ativos, retorno fixo e escopos limitados",async t=>{
+ t.mock.method(globalThis,"fetch",async()=>Response.json({external:{discord:true,github:false,azure:true}}));
+ assert.deepEqual(await providersFor(config),["google","discord"]);
+ for(const p of ["github","discord"]){
+  const url=new URL(googleAuthorize(config,origin,"test",p));
+  assert.equal(url.searchParams.get("provider"),p);
+  assert.equal(url.searchParams.get("redirect_to"),origin+"/oauth");
+  assert.equal(url.searchParams.get("scopes"),p==="discord"?"identify email":"user:email");
+ }
+});
+for(const provider of ["github","discord"])test(provider+" exige titular e e-mail principal verificado",async t=>{
+ const email="qa@example.invalid";
+ const auth={provider_token:"fake",user:{email,email_confirmed_at:"2026",identities:[{id:"123",provider,identity_data:{email}}]}};
+ let verified=true;
+ t.mock.method(globalThis,"fetch",async url=>Response.json(url.endsWith("/emails")?[{primary:true,verified,email}]:{id:"123",verified,email}));
+ assert.equal(await verifiedSocialEmail(auth,provider),email);
+ verified=false;assert.equal(await verifiedSocialEmail(auth,provider),"");
+ verified=true;auth.user.identities[0].id="456";assert.equal(await verifiedSocialEmail(auth,provider),"");
+});

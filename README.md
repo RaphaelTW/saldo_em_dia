@@ -234,3 +234,9 @@ npm audit --omit=dev --audit-level=high
 ```
 
 Os testes Playwright usam a demonstração e respostas simuladas, sem criar contas ou utilizar dados reais. Testes unitários incluem recuperação, backup e restauração, bloqueio, lixeira, OAuth e CAPTCHA. Lighthouse verifica acessibilidade do login e demonstração; abaixo de 90% gera aviso para revisão. Relatórios locais não são publicados com o site. GitHub Actions executa CI, CodeQL e verificação horária de disponibilidade, com permissões mínimas. Dependabot abre propostas semanais de atualização para revisão humana. Os workflows de repositório público usam runners padrão gratuitos; não contratar runners pagos.
+
+### Discord e GitHub
+
+Com o acesso social habilitado por `GOOGLE_OAUTH_ENABLED=true`, o servidor consulta os provedores disponíveis no Supabase a cada minuto. Cadastre um aplicativo OAuth em [Discord](https://discord.com/developers/applications) e em [GitHub](https://github.com/settings/developers). Em cada um, use a URL de callback exibida pelo Supabase em Authentication → Providers. Insira o ID e o segredo diretamente no painel do respectivo provedor do Supabase e ative-o. Preserve a URL de retorno do site terminada em /oauth. Não publique segredos no repositório.
+
+O Google continua restrito ao Gmail. Discord e GitHub exigem e-mail principal verificado. O endereço confirmado identifica a conta no Saldo em Dia. A verificação adicional de duas etapas permanece ativa. Os ícones de Discord e GitHub são do Simple Icons e pertencem às respectivas marcas.
