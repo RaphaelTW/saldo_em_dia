@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.13.2",
+    "date": "2026-12-29",
+    "title": "Mais espaço nas telas do celular",
+    "changes": [
+      "Os nomes das telas não ocupam mais espaço no cabeçalho do celular, pois a aba selecionada no menu inferior já identifica onde você está.",
+      "A busca, os controles e os títulos no computador continuam disponíveis."
+    ]
+  },
+  {
     "version": "2.13.1",
     "date": "2026-12-29",
     "title": "Contas vinculadas com visual mais organizado",

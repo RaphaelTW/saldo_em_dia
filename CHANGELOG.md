@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.13.2](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.13.2) — Mais espaço nas telas do celular
+
+29 de dezembro de 2026
+
+- Os nomes das telas não ocupam mais espaço no cabeçalho do celular, pois a aba selecionada no menu inferior já identifica onde você está.
+- A busca, os controles e os títulos no computador continuam disponíveis.
+
 ## [v2.13.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.13.1) — Contas vinculadas com visual mais organizado
 
 29 de dezembro de 2026

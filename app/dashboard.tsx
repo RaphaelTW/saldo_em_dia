@@ -606,7 +606,7 @@ export default function Dashboard() {
             <div className="workspace">
               <div className="pageHead">
                 <div className="pageTitle">
-                  <h1 key={view} aria-live="polite">
+                  <h1 className="workspaceScreenTitle" key={view} aria-live="polite">
                     {views[view][0]}
                   </h1>
                   <button type="button" className="p-button p-button-borderless p-button-icon-only iconBtn" title="Buscar lançamentos" aria-label="Buscar lançamentos em todos os meses" onClick={()=>setSearchOpen(true)}><Search/></button>

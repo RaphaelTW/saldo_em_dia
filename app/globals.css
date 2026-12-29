@@ -4183,3 +4183,31 @@ input.p-field.p-field-touch.code {
 .socialRow {gap:clamp(6px,2vw,16px);flex-wrap:wrap}
 .app .socialRow .socialIcon.facebook,.providerMark.facebook{background:#1877f2}
 .app .socialRow .socialIcon.linkedin,.providerMark.linkedin{background:#0a66c2}
+
+/* No layout móvel, a aba selecionada identifica a tela. O título permanece acessível. */
+@media (max-width: 960px) {
+  .workspace .workspaceScreenTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+    animation: none;
+  }
+  .workspace .pageTitle {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .workspace .pageTitle > .badge {
+    order: -1;
+    margin-right: auto;
+  }
+}
+@media (max-width: 760px) {
+  .workspace .pageHead { gap: 8px; margin-bottom: 14px; }
+}

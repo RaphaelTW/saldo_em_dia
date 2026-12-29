@@ -42,7 +42,7 @@ export function WorkspaceSkeleton({ view = 0 }: { view?: number }) {
         <div className="workspace">
           <div className="pageHead">
             <div>
-              <h1>{views[view]?.[0] || "Visão geral"}</h1>
+              <h1 className="workspaceScreenTitle">{views[view]?.[0] || "Visão geral"}</h1>
               <p className="skeletonStatus">Verificando seu acesso e carregando a lista…</p>
             </div>
             <div className="skeletonActions" aria-hidden="true"><Bar size="medium" tall /><Bar size="short" tall /></div>

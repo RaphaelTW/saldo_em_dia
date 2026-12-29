@@ -212,3 +212,24 @@ test("contas sociais agrupadas cabem em telas estreitas e exigem confirmação",
  await list.getByRole("button",{name:"Vincular Discord"}).click();
  await expect(page.getByRole("dialog",{name:"Vincular Discord"}).getByRole("button",{name:"Confirmar e vincular"})).toBeDisabled();
 });
+
+test("títulos das telas ficam apenas no desktop, mantendo controles e menu acessíveis",async({page})=>{
+ await page.goto("/?demonstracao=1&tela=despesas&mes=2026-12");
+ const cookies=page.getByRole("button",{name:"Só essenciais"});if(await cookies.isVisible())await cookies.click();
+ for(const width of [390,960,1280]){
+  await page.setViewportSize({width,height:850});
+  const nav=page.locator(width<=960?".mobileNav":".sideNav");
+  for(const name of ["Visão geral","Despesas","Categorias","Relatórios","Ajustes"]){
+   await nav.getByRole("button",{name,exact:true}).click();
+   const heading=page.getByRole("heading",{name,level:1,exact:true});
+   await expect(heading).toHaveCount(1);
+   await expect.poll(()=>heading.evaluate(n=>n.getBoundingClientRect().width)).toBeGreaterThan(0);
+   const size=await heading.evaluate(n=>({width:n.getBoundingClientRect().width,clip:getComputedStyle(n).clipPath}));
+   if(width<=960){expect(size.width).toBe(1);expect(size.clip).toBe("inset(50%)");}
+   else{expect(size.width).toBeGreaterThan(1);expect(size.clip).toBe("none");}
+   await expect(nav.getByRole("button",{name,exact:true})).toHaveAttribute("aria-current","page");
+   await expect(page.getByRole("button",{name:"Buscar lançamentos em todos os meses"})).toBeVisible();
+   if(name!=="Ajustes")await expect(page.getByRole("button",{name:"Nova despesa",exact:true})).toBeVisible();
+  }
+ }
+});
