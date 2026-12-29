@@ -132,7 +132,7 @@ As confirmações do aplicativo valem por 10 minutos. Aguarde ao menos um minuto
 
 Em **Despesas → Importar planilha**, selecione CSV ou Excel (.xlsx), com cabeçalho Data, Objeto (ou Descrição) e Valor. Tipo (Receita ou Despesa), Categoria, Divisão e Situação são opcionais. O arquivo é lido no navegador; confira as linhas inválidas e duplicidades antes de selecionar até 200 lançamentos para gravar. O importador Excel lê a primeira aba visível, não avalia fórmulas. A categoria não reconhecida é sinalizada e convertida em Outros.
 
-Exporte as despesas para CSV simples, Excel com cabeçalho roxo e linhas alternadas, PDF com campos editáveis ou JSON. O CSV não preserva formatação; edições no PDF não recalculam os totais nem retornam ao sistema. Em **Ajustes**, baixe o backup completo (meses, despesas, receitas, recorrências, categorias, limites, metas, carteiras, cartões e transferências) ou restaure um arquivo de backup. A restauração substitui os dados existentes e exige confirmação. O histórico financeiro registra alterações confirmadas sem expor valores ou senhas.
+Exporte as despesas para CSV simples, Excel com cabeçalho roxo e linhas alternadas, PDF com campos editáveis ou JSON. O CSV não preserva formatação; edições no PDF não recalculam os totais nem retornam ao sistema. Em **Ajustes**, baixe o backup completo (meses, despesas, receitas, recorrências, categorias, limites, metas, carteiras, cartões e transferências) ou restaure um arquivo de backup com **Escolher arquivo**. A restauração substitui os dados existentes e exige confirmação. O histórico financeiro registra alterações confirmadas sem expor valores ou senhas.
 
 A demonstração usa dados fictícios e perde alterações ao recarregar.
 

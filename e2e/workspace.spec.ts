@@ -1,5 +1,5 @@
 import {test,expect} from "@playwright/test";
-import {empty} from "../lib/ledger";
+import {empty,backupArchive} from "../lib/ledger";
 test.beforeEach(async({page})=>{
  await page.route("**/api/lume**",r=>r.fulfill({json:{state:"new",viaLink:true}}));
 });
@@ -150,4 +150,30 @@ test("abas dos relatórios não sobrepõem rótulos e mantêm a seção ao atual
  await expect(nav.getByRole("button",{name:"Calendário",exact:true})).toHaveAttribute("aria-current","page");
  await page.reload();if(await cookies.isVisible())await cookies.click();
  await expect(nav.getByRole("button",{name:"Calendário",exact:true})).toHaveAttribute("aria-current","page");
+});
+
+test("restaurar backup utiliza botão do sistema e preserva confirmação de segurança",async({page})=>{
+ let restored=false;
+ await page.route("**/api/lume**",async route=>{
+  const action=route.request().method()==="POST"?route.request().postDataJSON()?.action:"";
+  if(action==="restoreBackup")restored=true;
+  if(action==="securityOverview")return route.fulfill({json:{sessions:[],accessHistory:[],financialHistory:[]}});
+  return route.fulfill({json:{state:"open",tourSeen:true,ledger:empty(),revision:1,ends:Date.now()+86400000,idleEnds:Date.now()+900000,serverTime:Date.now(),maskedEmail:"t•••@example.invalid"}});
+ });
+ await page.goto("/?tela=ajustes");
+ const cookies=page.getByRole("button",{name:"Só essenciais"});if(await cookies.isVisible())await cookies.click();
+ const pick=page.getByRole("button",{name:"Escolher arquivo",exact:true});
+ await expect(pick).toBeVisible();
+ await expect(pick).toHaveClass(/p-button-touch/);
+ const chooseFile=async(name:string,buffer:Buffer)=>{
+  const chooser=page.waitForEvent("filechooser");await pick.click();await (await chooser).setFiles({name,mimeType:"application/json",buffer});
+ };
+ await chooseFile("invalido.json",Buffer.from("arquivo inválido"));
+ await expect(page.getByText("Escolha um arquivo JSON de backup do Saldo em Dia.")).toBeVisible();
+ await chooseFile("backup.json",Buffer.from(JSON.stringify(backupArchive(empty()))));
+ const verify=page.getByRole("dialog",{name:"Restaurar backup"});
+ await expect(verify).toBeVisible();
+ await expect(verify.getByRole("button",{name:"Substituir meus dados financeiros"})).toBeDisabled();
+ await verify.getByRole("button",{name:"Cancelar",exact:true}).click();
+ expect(restored).toBeFalsy();
 });

@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.11.2",
+    "date": "2026-12-29",
+    "title": "Seleção de backup no visual do sistema",
+    "changes": [
+      "O botão Escolher arquivo agora segue as cores e os controles do Saldo em Dia, também no celular.",
+      "A prévia do backup e as confirmações de segurança continuam obrigatórias antes de restaurar os dados."
+    ]
+  },
+  {
     "version": "2.11.1",
     "date": "2026-12-29",
     "title": "Históricos mais organizados nos Ajustes",

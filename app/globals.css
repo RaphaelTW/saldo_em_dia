@@ -4126,3 +4126,11 @@ input.p-field.p-field-touch.code {
 .historyEmpty {margin:0;padding:13px 10px;border:1px dashed var(--line);border-radius:12px;color:var(--sub);font-size:.88rem;text-align:center}
 @media(max-width:650px){.historyCards {grid-template-columns:1fr}}
 @media(max-width:350px){.historyDates {grid-template-columns:1fr}}
+
+
+/* Abertura do seletor nativo pelo botão Puppertino do sistema. */
+.backupFileChoice {gap:8px;min-width:0}
+.backupFileChoice .p-label {font-weight:600}
+.app .backupFileChoice .btn {width:100%;min-height:44px;justify-content:center;gap:8px;white-space:normal}
+.backupFileChoice input[hidden] {display:none!important}
+.backupFileChoice .helper {margin:0}

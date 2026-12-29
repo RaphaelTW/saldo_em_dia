@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.11.2](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.11.2) — Seleção de backup no visual do sistema
+
+29 de dezembro de 2026
+
+- O botão Escolher arquivo agora segue as cores e os controles do Saldo em Dia, também no celular.
+- A prévia do backup e as confirmações de segurança continuam obrigatórias antes de restaurar os dados.
+
 ## [v2.11.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.11.1) — Históricos mais organizados nos Ajustes
 
 29 de dezembro de 2026

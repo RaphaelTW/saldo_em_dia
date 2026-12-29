@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Archive, Download, Trash2 } from "lucide-react";
+import { useState, useEffect, useRef, useId } from "react";
+import { Archive, Download, FileUp, Trash2 } from "lucide-react";
 import { backupArchive, parseBackup, InputError, type Access, type BackupArchive } from "@/lib/ledger";
 import { type Call, friendlyError } from "./access";
 import { Button, Modal, Note } from "./ui";
@@ -7,6 +7,7 @@ import { Button, Modal, Note } from "./ui";
 export function Privacy({account,call}:{account:Access;call:Call}) {
   const [removing,setRemoving]=useState(false),[archive,setArchive]=useState<BackupArchive|null>(null),[restoreRevision,setRestoreRevision]=useState<number|undefined>(),[password,setPassword]=useState(""),[code,setCode]=useState(""),[confirmation,setConfirmation]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
   const [emailCode,setEmailCode]=useState("");
+  const fileInput=useRef<HTMLInputElement>(null), fileHint=useId();
   const [now,setNow]=useState(Date.now());
   useEffect(()=>{if(!removing)return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[removing]);
   const sent=!!account.deletionExpires&&account.deletionExpires>now;
@@ -54,7 +55,12 @@ export function Privacy({account,call}:{account:Access;call:Call}) {
     <h2><Archive/> Backup e privacidade</h2>
     <p>Baixe uma cópia dos meses, despesas, receitas, categorias, limites, metas, carteiras, cartões, transferências, lixeira e repetições. O arquivo contém seus dados financeiros, sem senha, sessões ou códigos de segurança. Guarde-o em local privado.</p>
     <Button onClick={download} disabled={busy}><Download/> Baixar backup completo</Button>
-    <label className="stack"><span>Restaurar backup (.json)</span><input type="file" accept=".json,application/json" className="p-field p-field-touch" disabled={busy} onChange={e=>{void choose(e.target.files?.[0]);e.target.value="";}}/></label>
+    <div className="backupFileChoice stack">
+      <span className="p-label">Restaurar backup (.json)</span>
+      <input ref={fileInput} type="file" accept=".json,application/json" hidden disabled={busy} onChange={e=>{void choose(e.target.files?.[0]);e.target.value="";}}/>
+      <Button kind="primary" disabled={busy} aria-describedby={fileHint} onClick={()=>fileInput.current?.click()}><FileUp size={19} aria-hidden="true"/> Escolher arquivo</Button>
+      <small id={fileHint} className="helper">Selecione um backup JSON do Saldo em Dia. Confira os dados antes de confirmar a restauração.</small>
+    </div>
     <Note error={!archive&&!removing?error:""} success={success}/>
     <h3>Excluir minha conta</h3>
     <p>Apague os lançamentos, o histórico e o cadastro da sua conta. Todos os dispositivos serão desconectados. Guarde um backup antes de excluir.</p>
