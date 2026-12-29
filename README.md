@@ -254,3 +254,9 @@ Para evitar conflitos com e-mails secundários, registre o retorno do aplicativo
 A página pública [Conheça o Saldo em Dia](https://saldo-em-dia-raphaeltw.vercel.app/conheca.html) contém conteúdo HTML estático, título, descrição e dados estruturados. Somente a apresentação é indicada no [sitemap](https://saldo-em-dia-raphaeltw.vercel.app/sitemap.xml); a área de acesso e as rotas de autenticação continuam com `noindex`, sem alterações de segurança ou de permissões do banco.
 
 Para solicitar a indexação, confirme a propriedade da URL no [Google Search Console](https://search.google.com/search-console) e no [Bing Webmaster Tools](https://www.bing.com/webmasters/), depois envie `https://saldo-em-dia-raphaeltw.vercel.app/sitemap.xml`. A verificação e o envio não garantem posição ou prazo de indexação.
+
+### Facebook e LinkedIn
+
+O código aceita ambos os provedores, mas os botões só aparecem quando o servidor confirma que estão habilitados. Antes da ativação pública, crie as aplicações nos portais oficiais, configure o retorno do Supabase, forneça a política em `https://saldo-em-dia-raphaeltw.vercel.app/privacidade.html` e cumpra as aprovações exigidas. Não habilite um provedor que esteja restrito a testadores. Configure os segredos somente em Authentication → Providers no Supabase.
+
+O LinkedIn usa OpenID Connect (`linkedin_oidc`) e exige e-mail principal verificado pela API UserInfo. O Facebook não oferece confirmação explícita do endereço; portanto, requer que a pessoa já tenha uma conta confirmada e vincule o acesso em Ajustes → Perfil com senha e 2FA, se ativo. Não abre perfis por coincidência de e-mail. Nenhum provedor recebe lançamentos financeiros.

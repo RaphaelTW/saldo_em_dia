@@ -625,11 +625,11 @@ export type Access = {
   mfaEnabled?: boolean;
   tourSeen?: boolean;
   googleEnabled?:boolean;
-  providers?:("google"|"discord"|"github")[];
+  providers?:("google"|"discord"|"github"|"facebook"|"linkedin")[];
   googleOnly?:boolean;
   oauthURL?:string;
   linked?:boolean;
-  linkedProviders?:("google"|"discord"|"github")[];
+  linkedProviders?:("google"|"discord"|"github"|"facebook"|"linkedin")[];
   captchaSiteKey?:string;
   remindersAvailable?:boolean;
   remindersEnabled?:boolean;

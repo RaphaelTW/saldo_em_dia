@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.13.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.13.0) — Preparação para novos acessos sociais
+
+29 de dezembro de 2026
+
+- O Saldo em Dia está preparado para conectar Facebook e LinkedIn. Os novos botões serão exibidos somente após a aprovação e ativação de cada plataforma.
+- O perfil continua protegendo os vínculos, a desvinculação e os lançamentos. Para usar Facebook, vincule a conta antes do primeiro acesso.
+- A política de privacidade e as instruções para excluir dados agora podem ser consultadas sem entrar na conta.
+
 ## [v2.12.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.12.0) — Controle dos métodos de acesso
 
 29 de dezembro de 2026

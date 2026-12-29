@@ -336,6 +336,9 @@ export async function handle(req: Request, { db, mail, origin, google, github, c
     const identityHash=identity&&socialProvider?index.pin("social:"+socialProvider,identity.subject):"";
     const emailHash=identity?index.pin("social-email",identity.email):"";
     const linked=identityHash?await db.socialLink(identityHash):null;
+    // Facebook não comprova a posse do e-mail: só o identificador já vinculado
+    // ou uma autorização explícita da conta principal pode abrir o perfil.
+    if(socialProvider==="facebook"&&!linked&&!linkFlow)return problem("Para entrar com Facebook, crie ou acesse sua conta com e-mail confirmado e vincule em Ajustes → Perfil.",403);
     if(linked&&linked.email_hash!==emailHash)return problem("O e-mail desta conta vinculada mudou. Entre com sua senha para obter ajuda.",403);
     let ticket: Ticket | undefined;
     if (cookie) {

@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.13.0",
+    "date": "2026-12-29",
+    "title": "Preparação para novos acessos sociais",
+    "changes": [
+      "O Saldo em Dia está preparado para conectar Facebook e LinkedIn. Os novos botões serão exibidos somente após a aprovação e ativação de cada plataforma.",
+      "O perfil continua protegendo os vínculos, a desvinculação e os lançamentos. Para usar Facebook, vincule a conta antes do primeiro acesso.",
+      "A política de privacidade e as instruções para excluir dados agora podem ser consultadas sem entrar na conta."
+    ]
+  },
+  {
     "version": "2.12.0",
     "date": "2026-12-29",
     "title": "Controle dos métodos de acesso",

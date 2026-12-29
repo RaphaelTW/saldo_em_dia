@@ -494,3 +494,24 @@ test("Desvincular exige senha, remove o acesso, preserva dados e exige vínculo 
  await social("oauthStart",{provider:"google",agreed:true});
  assert.equal((await social("oauthComplete",{code:"fictitiouscode123456"})).ledger.entries.length,1);
 });
+
+test("Facebook nunca associa automaticamente por e-mail, exige vínculo consciente na conta principal",async t=>{
+ const google={url:"https://facebook-qa.example.invalid",key:"test"},address="facebook@example.invalid";
+ const {api,browser,signup,login}=harness(false,{google});
+ t.mock.method(globalThis,"fetch",async url=>{
+  url=String(url);
+  if(url.endsWith("/auth/v1/settings"))return Response.json({external:{facebook:true}});
+  if(url.includes("/auth/v1/token"))return Response.json({provider_token:"test",user:{email:address,email_confirmed_at:"2026",identities:[{id:"123",provider:"facebook",identity_data:{email:address}}]}});
+  if(url==="https://graph.facebook.com/me?fields=id,email")return Response.json({id:"123",email:address});
+  throw Error("unexpected");
+ });
+ const social=browser();
+ const access=async()=>{await social("oauthStart",{provider:"facebook",agreed:true});return social("oauthComplete",{code:"fictitiouscode123456"});};
+ assert.equal((await access()).status,403);
+ await signup(address);await login(address);assert.equal((await access()).status,403);
+ assert.ok((await api("linkStart",{provider:"facebook",password})).oauthURL);
+ assert.equal((await api("oauthComplete",{code:"fictitiouscode123456"})).linked,true);
+ assert.equal((await access()).state,"open");
+ assert.equal((await api("unlinkSocial",{provider:"facebook",password})).status,200);
+ assert.equal((await access()).status,403);
+});

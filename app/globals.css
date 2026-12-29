@@ -4147,3 +4147,8 @@ input.p-field.p-field-touch.code {
 .linkedActions {display:flex;gap:9px;align-items:center;justify-content:flex-end;flex-wrap:wrap;min-width:0}
 .linkedProvider .linkedActions .btn {min-height:40px;white-space:normal}
 @media(max-width:420px){.linkedProvider {flex-wrap:wrap}.linkedActions {width:100%;justify-content:space-between}}
+
+/* Cinco acessos cabem na mesma linha quando há espaço; em telas estreitas, quebram sem cortar. */
+.socialRow {gap:clamp(6px,2vw,16px);flex-wrap:wrap}
+.app .socialRow .socialIcon.facebook,.providerMark.facebook{background:#1877f2}
+.app .socialRow .socialIcon.linkedin,.providerMark.linkedin{background:#0a66c2}

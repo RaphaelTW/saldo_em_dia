@@ -71,3 +71,27 @@ test("GitHub direto vincula o retorno à sessão e ignora e-mails secundários",
  emails[1].verified=false;assert.equal(await run(state),"");
  emails[1].verified=true;emails[0].primary=true;assert.equal(await run(state),"");
 });
+
+test("LinkedIn usa OIDC e exige o e-mail principal verificado diretamente",async t=>{
+ const config={url:"https://linked-qa.example.invalid",key:"test"};
+ let response={sub:"member-id",email:"user@example.invalid",email_verified:true};
+ t.mock.method(globalThis,"fetch",async url=>String(url).endsWith("/settings")?Response.json({external:{linkedin_oidc:true,facebook:true}}):Response.json(response));
+ assert.deepEqual(await providersFor(config),["google","facebook","linkedin"]);
+ const url=new URL(googleAuthorize(config,origin,"verifier","linkedin"));
+ assert.equal(url.searchParams.get("provider"),"linkedin_oidc");
+ assert.equal(url.searchParams.get("scopes"),"openid profile email");
+ const auth={provider_token:"test",user:{email:response.email,email_confirmed_at:"2026",identities:[{provider:"linkedin_oidc",provider_id:"member-id",identity_data:{email:response.email}}]}};
+ assert.equal(await verifiedSocialEmail(auth,"linkedin"),response.email);
+ response.email_verified=false;assert.equal(await verifiedSocialEmail(auth,"linkedin"),"");
+ response.email_verified=true;response.sub="other";assert.equal(await verifiedSocialEmail(auth,"linkedin"),"");
+});
+
+test("Facebook solicita e-mail e compara identificador com Graph API",async t=>{
+ const url=new URL(googleAuthorize(config,origin,"verifier","facebook"));
+ assert.equal(url.searchParams.get("scopes"),"email");
+ let profile={id:"123",email:"user@example.invalid"};
+ t.mock.method(globalThis,"fetch",async url=>{assert.equal(url,"https://graph.facebook.com/me?fields=id,email");return Response.json(profile);});
+ const auth={provider_token:"test",user:{email:profile.email,email_confirmed_at:"2026",identities:[{provider:"facebook",id:"123",identity_data:{email:profile.email}}]}};
+ assert.equal(await verifiedSocialEmail(auth,"facebook"),profile.email);
+ profile.id="456";assert.equal(await verifiedSocialEmail(auth,"facebook"),"");
+});

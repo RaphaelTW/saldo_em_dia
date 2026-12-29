@@ -1,6 +1,6 @@
 import {createHash} from "node:crypto";
 import {emailAddress} from "./mail.ts";
-export type Provider="google"|"discord"|"github";
+export type Provider="google"|"discord"|"github"|"facebook"|"linkedin";
 export type SocialIdentity={email:string;subject:string};
 export type GoogleSettings={url:string;key:string};
 let cache:{url:string;expires:number;providers:Provider[]}|undefined;
@@ -11,16 +11,17 @@ export async function providersFor(config:GoogleSettings):Promise<Provider[]>{
   const r=await fetch(config.url+"/auth/v1/settings",{headers:{apikey:config.key},redirect:"error",signal:AbortSignal.timeout(2000)});
   if(!r.ok)throw Error();
   const {external}=await r.json();
-  for(const p of ["discord","github"] as const)if(external?.[p]===true)providers.push(p);
+  for(const p of ["discord","github","facebook"] as const)if(external?.[p]===true)providers.push(p);
+  if(external?.linkedin_oidc===true)providers.push("linkedin");
  }catch{ return providers; }
  cache={url:config.url,expires:Date.now()+60000,providers};
  return providers;
 }
 export function googleAuthorize(config:GoogleSettings,origin:string,verifier:string,provider:Provider="google"){
  const url=new URL("/auth/v1/authorize",config.url);
- url.search=new URLSearchParams({provider,redirect_to:origin+"/oauth",code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"s256"}).toString();
+ url.search=new URLSearchParams({provider:provider==="linkedin"?"linkedin_oidc":provider,redirect_to:origin+"/oauth",code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"s256"}).toString();
  if(provider==="google")url.searchParams.set("prompt","select_account");
- else url.searchParams.set("scopes",provider==="discord"?"identify email":"user:email");
+ else url.searchParams.set("scopes",({discord:"identify email",github:"user:email",facebook:"email",linkedin:"openid profile email"} as const)[provider]);
  return url.toString();
 }
 export function verifiedGoogleEmail(user:any):string{
@@ -37,7 +38,7 @@ async function profile(url:string,token:string){
 export async function verifiedSocialIdentity(auth:any,provider:Provider):Promise<SocialIdentity|null>{
  const user=auth.user,token=auth.provider_token,email=emailAddress(user?.email);
  if(!email||!user?.email_confirmed_at||!Array.isArray(user.identities))return null;
- const identity=user.identities.find((i:any)=>i.provider===provider&&emailAddress(i.identity_data?.email)===email);
+ const identity=user.identities.find((i:any)=>i.provider===(provider==="linkedin"?"linkedin_oidc":provider)&&emailAddress(i.identity_data?.email)===email);
  const subject=String(identity?.provider_id??identity?.identity_data?.sub??identity?.id??"");
  if(!subject||subject.length>256)return null;
  if(provider==="google")return verifiedGoogleEmail(user)?{email,subject}:null;
@@ -45,6 +46,16 @@ export async function verifiedSocialIdentity(auth:any,provider:Provider):Promise
  if(provider==="discord"){
   const me=await profile("https://discord.com/api/v10/users/@me",token);
   return String(me.id)===subject&&me.verified===true&&emailAddress(me.email)===email?{email,subject}:null;
+ }
+ if(provider==="linkedin"){
+  const me=await profile("https://api.linkedin.com/v2/userinfo",token);
+  return String(me.sub)===subject&&me.email_verified===true&&emailAddress(me.email)===email?{email,subject}:null;
+ }
+ if(provider==="facebook"){
+  // A Graph API não oferece um indicador confiável de e-mail confirmado.
+  // O servidor aceita esta identidade somente após um vínculo explícito.
+  const me=await profile("https://graph.facebook.com/me?fields=id,email",token);
+  return String(me.id)===subject&&emailAddress(me.email)===email?{email,subject}:null;
  }
  if(provider!=="github")return null;
  const me=await profile("https://api.github.com/user",token);

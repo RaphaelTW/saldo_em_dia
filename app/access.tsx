@@ -774,7 +774,8 @@ export function AccessForm({
     </div>
   );
 }
-const socialNames={google:"Google",discord:"Discord",github:"GitHub"};
+const socialNames={google:"Google",discord:"Discord",github:"GitHub",facebook:"Facebook",linkedin:"LinkedIn"};
+const socialOrder=["google","discord","github","facebook","linkedin"] as const;
 type SocialProvider=keyof typeof socialNames;
 function SocialButtons({providers,call,legal,disabled}:{providers:SocialProvider[];call:Call;legal:()=>void;disabled:boolean}){
  const [selected,select]=useState<SocialProvider|null>(null);
@@ -791,14 +792,14 @@ function SocialButtons({providers,call,legal,disabled}:{providers:SocialProvider
  }
  return <div className="socialAccess" role="group" aria-label="Continuar com">
   <span aria-hidden="true">Continuar com</span>
-  <div className="socialRow">{(["google","discord","github"] as const).filter(p=>providers.includes(p)).map(p=>
+  <div className="socialRow">{socialOrder.filter(p=>providers.includes(p)).map(p=>
    <Button key={p} className={"socialIcon "+p} title={socialNames[p]} aria-label={"Continuar com "+socialNames[p]} disabled={disabled}
     onClick={()=>{select(p);setAgree(false);setError("");}}>
     <img src={"/"+p+"-mark."+(p==="google"?"png":"svg")} width={22} height={22} alt=""/>
    </Button>)}</div>
   {selected&&<Modal title={"Entrar com "+socialNames[selected]} busy={busy} close={()=>select(null)}>
    <div className="stack">
-    <p>{selected==="google"?"Use sua conta Gmail.":"Use uma conta com e-mail principal verificado."} Se você já tem uma conta, entre primeiro com sua senha e vincule este acesso em Ajustes → Perfil, para usar os mesmos lançamentos.</p>
+    <p>{selected==="google"?"Use sua conta Gmail.":selected==="facebook"?"Por segurança, vincule o Facebook antes do primeiro acesso por ele.":"Use uma conta com e-mail principal verificado."} Se você já tem uma conta, entre primeiro com sua senha e vincule este acesso em Ajustes → Perfil, para usar os mesmos lançamentos.</p>
     <button type="button" className="p-button p-button-borderless textBtn" onClick={legal}>Ler termos de uso e privacidade</button>
     <label className="p-checkbox"><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/><span/> Aceito os termos e não vou inserir dados sensíveis.</label>
     <Note error={error}/>
@@ -832,7 +833,7 @@ export function LinkedAccounts({account,call}:{account:Access;call:Call}){
   <p>Entre com qualquer conta vinculada e continue usando seus mesmos lançamentos. Vincule a partir do perfil onde estão seus dados.</p>
   {account.maskedEmail&&<p className="helper">Conta principal: <strong>{account.maskedEmail}</strong></p>}
   <ul className="p-list p-list-touch p-list-inset">
-  {(["google","discord","github"] as const).map(p=><li key={p} className="p-list-row spread lineRow linkedProvider">
+  {socialOrder.filter(p=>providers.includes(p)||linked.includes(p)||p==="google"||p==="discord"||p==="github").map(p=><li key={p} className="p-list-row spread lineRow linkedProvider">
    <span className="p-list-title"><img src={"/"+p+"-mark."+(p==="google"?"png":"svg")} alt="" className={"providerMark "+p}/>{socialNames[p]}</span>
    {linked.includes(p)?<div className="linkedActions"><span className="linkedStatus"><Check size={16}/> Vinculada</span><Button kind="danger" disabled={account.googleOnly} onClick={()=>{select(p);setUnlink(true);setPassword("");setCode("");setError("");setSuccess("");}}>Desvincular</Button></div>:<Button disabled={!providers.includes(p)||account.googleOnly} onClick={()=>{select(p);setUnlink(false);setPassword("");setCode("");setError("");setSuccess("");}}>Vincular</Button>}
   </li>)}
