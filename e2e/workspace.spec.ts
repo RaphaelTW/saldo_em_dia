@@ -233,3 +233,23 @@ test("títulos das telas ficam apenas no desktop, mantendo controles e menu aces
   }
  }
 });
+
+test("importação fica abaixo do mês no celular e o Excel exportado é reconhecido",async({page,isMobile})=>{
+ if(isMobile)await page.setViewportSize({width:390,height:844});
+ await page.goto("/?demonstracao=1&tela=despesas&mes=2026-12");
+ const cookies=page.getByRole("button",{name:"Só essenciais"});if(await cookies.isVisible())await cookies.click();
+ const month=page.getByRole("button",{name:/Selecionar mês/});
+ await expect(month).toBeVisible();
+ const picker=page.locator(".monthPicker"),importButton=page.getByRole("button",{name:"Importar planilha",exact:true});
+ if(isMobile){
+  expect(await month.evaluate(el=>getComputedStyle(el).whiteSpace)).toBe("nowrap");
+  const a=await picker.boundingBox(),b=await importButton.boundingBox();expect(b!.y).toBeGreaterThanOrEqual(a!.y+a!.height);
+ }
+ await importButton.click();
+ await expect(page.getByRole("button",{name:"Baixar modelo Excel"})).toBeVisible();
+ const {xlsx}=await import("../lib/export");
+ const data=xlsx([{id:"teste",series:"teste",date:"2026-12-12",name:"Conta exemplo importação",category:"Outros",cents:1299,split:1,paid:false}]);
+ await page.locator('input[type=file]').setInputFiles({name:"despesas.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from(data)});
+ await expect(page.getByText("Conta exemplo importação",{exact:true})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Confirmar importação de 1 lançamento(s)"})).toBeEnabled();
+});

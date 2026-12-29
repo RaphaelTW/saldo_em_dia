@@ -630,14 +630,14 @@ export default function Dashboard() {
                   )}
                 </div>
                 {view !== 4 && (
-                  <div className="headingActions">
+                  <div className={"headingActions"+(view===1?" expenseActions":"")}>
                     <MonthPicker
                       month={month}
                       months={ledger.months}
                       pick={setMonthView}
                       add={() => dialog({ type: "month" })}
                     />
-                    {view===1&&<Suspense fallback={<span className="helper">Preparando importação…</span>}><ImportPanel ledger={ledger} show={show} busy={busy} submit={submit}/></Suspense>}
+                    {view===1&&<div className="importAction"><Suspense fallback={<span className="helper">Preparando importação…</span>}><ImportPanel ledger={ledger} show={show} busy={busy} submit={submit}/></Suspense></div>}
                     <Button kind="primary" className="newButton" onClick={() => dialog({ type: "edit" })}>
                       <Plus />
                       Nova despesa

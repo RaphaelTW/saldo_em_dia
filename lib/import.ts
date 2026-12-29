@@ -2,6 +2,7 @@ import { unzipSync,strFromU8 } from "fflate";
 import { allCategories, importRowSchema, importKey, knownImportKeys, isDate, parseMoney, type Ledger, type ImportedRow, InputError } from "./ledger.ts";
 const header=(v:unknown)=>String(v??"").trim().normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 export function csvRows(text:string):string[][] {
+  if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text))throw new InputError("Escolha um CSV de texto válido, em UTF-8.");
   const source=text.replace(/^\uFEFF/,"");
   const first=source.split(/\r?\n/,1)[0];
   const sep=first.includes(";")?";":first.includes("\t")?"\t":",";
@@ -32,13 +33,22 @@ function xml(s:string){
   return doc;
 }
 export function xlsxRows(data:Uint8Array):Cell[][] {
-  let size=0;
+  if(data.length<22||data[0]!==0x50||data[1]!==0x4b||data[2]!==3||data[3]!==4)throw new InputError("Escolha uma pasta de trabalho Excel .xlsx válida.");
+  let size=0,count=0,total=0;
+  const names=new Set<string>();
   const files=unzipSync(data,{filter:f=>{
-    const allowed=/^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(f.name);
+    if(++count>512||names.has(f.name)||!Number.isSafeInteger(f.originalSize)||f.originalSize<0||f.size>data.length)throw new InputError("A estrutura da planilha não é compatível.");
+    names.add(f.name);
+    total+=f.originalSize;
+    if(total>20_000_000)throw new InputError("Planilha muito grande. Use um arquivo menor.");
+    if(/(?:^|\/)(?:vbaProject[^/]*|activeX|embeddings|externalLinks|macrosheets)(?:\/|\.|$)/i.test(f.name))throw new InputError("Use um Excel .xlsx sem macros, objetos incorporados ou vínculos externos.");
+    const allowed=f.name==="[Content_Types].xml"||/^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(f.name);
     if(allowed){size+=f.originalSize;if(size>8_000_000)throw new InputError("Planilha muito grande. Use um arquivo menor.");}
     return allowed;
   }});
   const get=(path:string)=>files[path]?xml(strFromU8(files[path])):null;
+  const types=get("[Content_Types].xml");
+  if(!types||!nodes(types,"Override").some(e=>e.getAttribute("PartName")==="/xl/workbook.xml"&&e.getAttribute("ContentType")==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml")||nodes(types,"Override").some(e=>/macroenabled|vba|activex|oleobject/i.test(e.getAttribute("ContentType")||"")))throw new InputError("Escolha um Excel .xlsx sem macros.");
   const book=get("xl/workbook.xml"),rels=get("xl/_rels/workbook.xml.rels");
   if(!book||!rels)throw new InputError("Escolha uma pasta de trabalho Excel .xlsx válida.");
   if(nodes(book,"workbookPr")[0]?.getAttribute("date1904")==="1"||nodes(book,"workbookPr")[0]?.getAttribute("date1904")==="true")throw new InputError("A planilha utiliza calendário de 1904. Exporte como CSV antes de importar.");

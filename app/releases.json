@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.13.3",
+    "date": "2026-12-29",
+    "title": "Importação de planilhas mais fácil e segura",
+    "changes": [
+      "Na tela de despesas do celular, o seletor de mês e o botão de importar têm espaço próprio, sem quebrar o texto.",
+      "A importação aceita Excel e CSV exportados pelo Saldo em Dia e oferece um modelo Excel vazio para preencher.",
+      "Os arquivos passam por verificações de formato, tamanho e conteúdo antes da prévia. A restauração continua exigindo um backup JSON válido e sua confirmação."
+    ]
+  },
+  {
     "version": "2.13.2",
     "date": "2026-12-29",
     "title": "Mais espaço nas telas do celular",

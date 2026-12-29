@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.13.3](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.13.3) — Importação de planilhas mais fácil e segura
+
+29 de dezembro de 2026
+
+- Na tela de despesas do celular, o seletor de mês e o botão de importar têm espaço próprio, sem quebrar o texto.
+- A importação aceita Excel e CSV exportados pelo Saldo em Dia e oferece um modelo Excel vazio para preencher.
+- Os arquivos passam por verificações de formato, tamanho e conteúdo antes da prévia. A restauração continua exigindo um backup JSON válido e sua confirmação.
+
 ## [v2.13.2](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.13.2) — Mais espaço nas telas do celular
 
 29 de dezembro de 2026

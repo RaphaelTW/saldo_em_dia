@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useId } from "react";
 import { Archive, Download, FileUp, Trash2 } from "lucide-react";
-import { backupArchive, parseBackup, InputError, type Access, type BackupArchive } from "@/lib/ledger";
+import { backupArchive, InputError, type Access, type BackupArchive } from "@/lib/ledger";
+import { readBackup } from "@/lib/upload";
 import { type Call, friendlyError } from "./access";
 import { Button, Modal, Note } from "./ui";
 
@@ -28,9 +29,7 @@ export function Privacy({account,call}:{account:Access;call:Call}) {
   async function choose(file?:File) {
     if(!file)return;
     await act(async()=>{
-      if(file.size>1400000)throw new InputError("Este arquivo é grande demais para restaurar.");
-      let raw:unknown;try{raw=JSON.parse(await file.text());}catch{throw new InputError("Escolha um arquivo JSON de backup do Saldo em Dia.");}
-      const valid=parseBackup(raw);reset();setRestoreRevision(account.revision);setArchive(valid);
+      const valid=await readBackup(file);reset();setRestoreRevision(account.revision);setArchive(valid);
     });
   }
   async function restore(e:React.FormEvent) {

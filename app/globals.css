@@ -4211,3 +4211,25 @@ input.p-field.p-field-touch.code {
 @media (max-width: 760px) {
   .workspace .pageHead { gap: 8px; margin-bottom: 14px; }
 }
+
+/* O mês e a ação principal não competem com a importação em telas estreitas. */
+.monthPicker .middle { white-space: nowrap; }
+.monthPicker .middle svg { flex-shrink: 0; }
+.expenseActions .importAction { flex: none; }
+@media (max-width: 960px) {
+  .workspace .pageHead:has(.expenseActions) { flex-direction: column; align-items: stretch; }
+  .headingActions.expenseActions { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: stretch; }
+  .expenseActions .monthPicker { grid-column: 1; grid-row: 1; min-width: 0; justify-content: space-between; }
+  .expenseActions .newButton { grid-column: 2; grid-row: 1; white-space: nowrap; }
+  .expenseActions .importAction { grid-column: 1 / -1; grid-row: 2; justify-self: end; }
+  .expenseActions .monthPicker .middle { flex: 1; min-width: 0; padding-inline: 0; gap: 4px; }
+}
+@media (max-width: 535px) {
+  .expenseActions .monthPicker .middle svg { display: none; }
+}
+@media (max-width: 360px) {
+  .headingActions.expenseActions { grid-template-columns: minmax(0,1fr); }
+  .expenseActions .monthPicker { grid-column: 1; grid-row: 1; }
+  .expenseActions .newButton { grid-column: 1; grid-row: 2; }
+  .expenseActions .importAction { grid-column: 1; grid-row: 3; }
+}
