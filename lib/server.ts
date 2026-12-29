@@ -13,7 +13,7 @@ import {
 } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { TOTP, Secret } from "otpauth";
-import {dueSoon,saoPauloDay} from "./reminders.ts";
+import {reminderCode,saoPauloDay} from "./reminders.ts";
 import { githubAuthorize, exchangeGithubIdentity, type GithubClient, googleAuthorize, exchangeSocial, providersFor, type Provider, type SocialIdentity, type GoogleSettings } from "./oauth.ts";
 import { verifyCaptcha, protectedActions, type CaptchaSettings } from "./captcha.ts";
 import { idleDeadline, activityInterval } from "./inactivity.ts";
@@ -242,9 +242,11 @@ export async function handle(req: Request, { db, mail, origin, google, github, c
         for(let i=0;i<rows.length;i+=10)await Promise.all(rows.slice(i,i+10).map(async row=>{
           try{
             const store=secureStore(key,row.owner),a=store.open<Account>("account",row.account);
-            if(!a.active||!a.reminder||!row.book||!dueSoon(withCurrentMonth(store.open<Ledger>("entries",row.book),new Date(Date.parse(day+"T12:00:00Z")+86400000).toISOString().slice(0,7)),day))return;
+            if(!a.active||!a.reminder||!row.book)return;
+            const code=reminderCode(withCurrentMonth(store.open<Ledger>("entries",row.book),new Date(Date.parse(day+"T12:00:00Z")+86400000).toISOString().slice(0,7)),day);
+            if(!code)return;
             if(!(await db.limit("due:"+day+":"+row.owner,86400,1)))return;
-            const payload=await buildPushPayload({data:"saldo-due-v1",options:{ttl:3600,urgency:"normal"}},a.reminder,{...vapid(key),subject:origin});
+            const payload=await buildPushPayload({data:code,options:{ttl:3600,urgency:"normal"}},a.reminder,{...vapid(key),subject:origin});
             const res=await fetch(a.reminder.endpoint,{...payload,signal:AbortSignal.timeout(5000),redirect:"error"});if(res.ok)sent++;
           }catch{/* Não registrar informações de contas ou dispositivos. */}
         }));

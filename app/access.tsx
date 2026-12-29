@@ -1158,7 +1158,7 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
       <p>
         E-mail confirmado <strong className="mailAddress">{account.maskedEmail}</strong>
       </p>
-      {account.remindersAvailable&&<><h3>Lembretes de vencimento</h3><p>Receba um aviso discreto no aparelho autorizado, quando houver despesas pendentes para hoje ou amanhã. Sem nomes ou valores na notificação.</p><Button disabled={busy} onClick={()=>act(()=>registerDevice(account.publicKey!,call,"reminder"),"Lembretes ativados neste aparelho.")}><Bell/> {account.remindersEnabled?"Trocar aparelho dos lembretes":"Ativar lembretes de vencimento"}</Button>{account.remindersEnabled&&<Button disabled={busy} onClick={()=>act(()=>call("reminder",{subscription:null}),"Lembretes desativados.")}>Desativar lembretes</Button>}</>}
+      {account.remindersAvailable&&<><h3>Lembretes de vencimento</h3><p>Receba um aviso discreto no aparelho autorizado, quando houver contas vencidas ainda não pagas ou contas a vencer hoje ou amanhã. Sem nomes ou valores na notificação.</p><Button disabled={busy} onClick={()=>act(()=>registerDevice(account.publicKey!,call,"reminder"),"Lembretes ativados neste aparelho.")}><Bell/> {account.remindersEnabled?"Trocar aparelho dos lembretes":"Ativar lembretes de vencimento"}</Button>{account.remindersEnabled&&<Button disabled={busy} onClick={()=>act(()=>call("reminder",{subscription:null}),"Lembretes desativados.")}>Desativar lembretes</Button>}</>}
       <h3>Notificação de recuperação</h3>
       <p>
         {account.push

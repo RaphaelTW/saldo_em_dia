@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.10.3](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.10.3) — Lembretes de contas pendentes e vencimentos
+
+29 de dezembro de 2026
+
+- Receba um lembrete quando uma conta vencer hoje, amanhã ou estiver atrasada e ainda não marcada como paga.
+- Contas já marcadas como pagas não geram esses lembretes. As notificações são opcionais e não mostram nomes ou valores.
+
 ## [v2.10.2](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.10.2) — Relatórios mais confortáveis no celular
 
 29 de dezembro de 2026

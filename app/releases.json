@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.10.3",
+    "date": "2026-12-29",
+    "title": "Lembretes de contas pendentes e vencimentos",
+    "changes": [
+      "Receba um lembrete quando uma conta vencer hoje, amanhã ou estiver atrasada e ainda não marcada como paga.",
+      "Contas já marcadas como pagas não geram esses lembretes. As notificações são opcionais e não mostram nomes ou valores."
+    ]
+  },
+  {
     "version": "2.10.2",
     "date": "2026-12-29",
     "title": "Relatórios mais confortáveis no celular",

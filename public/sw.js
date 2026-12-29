@@ -18,6 +18,16 @@ self.addEventListener("push", (event) => {
     event.waitUntil(self.registration.showNotification("Saldo em Dia", {body:"Há despesas com vencimento próximo. Abra o aplicativo para conferir.",icon:"/icon-192.png",tag:"saldo-due"}));
     return;
   }
+  const reminder = /^saldo-due-v2:([1-7])$/.exec(code || "");
+  if (reminder) {
+    const flags = Number(reminder[1]);
+    const messages = [];
+    if (flags & 1) messages.push("Há contas que vencem hoje.");
+    if (flags & 2) messages.push("Há contas vencidas ainda não marcadas como pagas.");
+    if (flags & 4) messages.push("Há contas que vencem amanhã.");
+    event.waitUntil(self.registration.showNotification("Saldo em Dia", {body:messages.join(" ")+" Abra o aplicativo para conferir.",icon:"/icon-192.png",tag:"saldo-due"}));
+    return;
+  }
   if (!/^\d{6}$/.test(code || "")) return;
   event.waitUntil(
     self.registration.showNotification("Recuperação do Saldo em Dia", {
