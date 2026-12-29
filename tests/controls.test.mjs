@@ -45,3 +45,14 @@ test("A exportação apresenta quatro formatos e começa com Excel selecionado",
   assert.equal(view.match(/name="formato"[^>]*checked=""/g).length, 1);
   assert.match(view, /name="formato"[^>]*value="xlsx"/);
 });
+
+
+import { FinanceTabs } from "../app/finance.tsx";
+test("Relatórios oferecem oito botões Puppertino independentes, com uma seção atual",()=>{
+  const markup=html(FinanceTabs,{tab:"calendar",setTab(){}});
+  assert.equal((markup.match(/<button/g)||[]).length,8);
+  assert.equal((markup.match(/aria-current="page"/g)||[]).length,1);
+  assert.match(markup,/aria-current="page"[^>]*>Calendário<\/button>/);
+  assert.match(markup,/p-button p-button-touch/);
+  assert.doesNotMatch(markup,/p-segmented/);
+});

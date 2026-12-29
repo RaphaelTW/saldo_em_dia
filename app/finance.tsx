@@ -78,6 +78,13 @@ const tabs: [FinanceTab, string][] = [
   ["accounts","Carteiras e cartões"],
   ["insights","Análises"],
 ];
+// Os segmentos deslizantes do Puppertino são de uma linha. Para oito opções,
+ // os botões de toque individuais permitem várias linhas sem sobrepor os rótulos.
+export function FinanceTabs({tab,setTab}:{tab:FinanceTab;setTab:(tab:FinanceTab)=>void}){
+  return <nav className="financeTabs" aria-label="Gestão financeira">
+    {tabs.map(([k,label])=><Button key={k} kind={tab===k?"primary":""} aria-current={tab===k?"page":undefined} className="financeTab" onClick={()=>setTab(k)}>{label}</Button>)}
+  </nav>;
+}
 const iconsPT = {
   tag: "Etiqueta",
   house: "Casa",
@@ -651,23 +658,7 @@ export function FinanceWorkspace({
     ];
   return (
     <div className="stack financeWorkspace">
-      <div
-        className="financeTabs p-segmented p-segmented-touch"
-        role="group"
-        aria-label="Gestão financeira"
-      >
-        {tabs.map(([k, label]) => (
-          <label className="p-segment" key={k}>
-            <input
-              type="radio"
-              name="finance-tab"
-              checked={tab === k}
-              onChange={() => setTab(k)}
-            />
-            <span>{label}</span>
-          </label>
-        ))}
-      </div>
+      <FinanceTabs tab={tab} setTab={setTab}/>
       {tab === "reports" && (
         <>
           <section className="panel stack financePanel">

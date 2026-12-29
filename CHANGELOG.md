@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.10.2](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.10.2) — Relatórios mais confortáveis no celular
+
+29 de dezembro de 2026
+
+- As oito opções de Relatórios agora se ajustam à largura da tela, sem sobrepor os textos.
+- A seção escolhida fica destacada, com botões maiores para toque e navegação no celular.
+
 ## [v2.10.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.10.1) — Histórico de acessos com paginação
 
 28 de dezembro de 2026

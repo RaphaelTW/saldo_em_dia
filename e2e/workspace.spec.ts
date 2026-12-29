@@ -118,3 +118,20 @@ test("histórico de acesso com páginas, limites e atualização",async({page})=
  await expect(list.getByRole("listitem")).toHaveCount(5);
  await expect(page.getByRole("navigation",{name:"Paginação do histórico de acessos"})).toHaveCount(0);
 });
+
+
+test("abas dos relatórios não sobrepõem rótulos e mantêm a seção ao atualizar",async({page,isMobile})=>{
+ if(isMobile)await page.setViewportSize({width:320,height:700});
+ await page.goto("/?demonstracao=1&tela=relatorios&mes=2026-12");
+ const cookies=page.getByRole("button",{name:"Só essenciais"});if(await cookies.isVisible())await cookies.click();
+ const nav=page.getByRole("navigation",{name:"Gestão financeira"});
+ const buttons=nav.getByRole("button");
+ await expect(buttons).toHaveCount(8);
+ const layout=await buttons.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height,scrollWidth:n.scrollWidth,clientWidth:n.clientWidth}}));
+ for(const r of layout){expect(r.height).toBeGreaterThanOrEqual(44);expect(r.scrollWidth).toBeLessThanOrEqual(r.clientWidth+1);}
+ for(let i=0;i<layout.length;i++)for(let j=i+1;j<layout.length;j++){const a=layout[i],b=layout[j];expect(a.right<=b.x+1||b.right<=a.x+1||a.bottom<=b.y+1||b.bottom<=a.y+1).toBeTruthy();}
+ await nav.getByRole("button",{name:"Calendário",exact:true}).click();
+ await expect(nav.getByRole("button",{name:"Calendário",exact:true})).toHaveAttribute("aria-current","page");
+ await page.reload();if(await cookies.isVisible())await cookies.click();
+ await expect(nav.getByRole("button",{name:"Calendário",exact:true})).toHaveAttribute("aria-current","page");
+});

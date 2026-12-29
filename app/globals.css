@@ -4008,8 +4008,9 @@ input.p-field.p-field-touch.code {
 .financeQuick .btn {flex:1 1 100px}
 .financeTwo,.projectionGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px}
 .financeTwo {margin-bottom:16px}
-.financeTabs {flex-wrap:wrap;display:flex;max-width:100%;gap:3px}
-.financeTabs .p-segment {min-width:75px;flex:1 1 75px}
+.financeTabs {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));gap:7px;max-width:100%;min-width:0}
+.app .financeTabs .financeTab {display:flex;align-items:center;justify-content:center;min-width:0;width:100%;height:auto;min-height:44px;white-space:normal;overflow-wrap:normal;text-align:center;line-height:1.3;padding:8px 10px;font-size:.84rem}
+.app .financeTabs .financeTab:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
 .financeRow {display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:12px 0;min-width:0}
 .financeRow strong,.financeRow b {overflow-wrap:anywhere}
 .financeDescription {flex:1;min-width:0;display:grid;gap:4px;text-align:left}
@@ -4031,7 +4032,9 @@ input.p-field.p-field-touch.code {
 .financeIconPicker {border:1px solid var(--line);border-radius:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px}
 .financeIconPicker button {display:grid;justify-items:center;gap:5px;min-height:54px;border:1px solid var(--line);border-radius:9px;padding:6px;color:inherit}
 .financeIconPicker button[aria-pressed=true] {border:2px solid var(--accent)}
-@media(max-width:600px){.financeRow{gap:8px;flex-wrap:wrap}.financeRow .financeActions{margin-left:auto}.financeCalendar button{min-height:48px}.financeTabs .p-segment{min-width:65px;flex-basis:65px}.financeBalance .balanceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.balanceGrid>div{padding:10px}.financePanel h2{font-size:1.04rem}}
+@media(max-width:600px){.financeRow{gap:8px;flex-wrap:wrap}.financeRow .financeActions{margin-left:auto}.financeCalendar button{min-height:48px}.financeTabs{grid-template-columns:repeat(2,minmax(0,1fr))}.financeBalance .balanceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.balanceGrid>div{padding:10px}.financePanel h2{font-size:1.04rem}}
+
+@media(min-width:420px) and (max-width:600px){.financeTabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* Busca global com os controles Puppertino e resultados adaptáveis. */
 .globalSearch .searchResults { display:grid;gap:8px; }

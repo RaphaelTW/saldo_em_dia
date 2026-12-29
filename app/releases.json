@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.10.2",
+    "date": "2026-12-29",
+    "title": "Relatórios mais confortáveis no celular",
+    "changes": [
+      "As oito opções de Relatórios agora se ajustam à largura da tela, sem sobrepor os textos.",
+      "A seção escolhida fica destacada, com botões maiores para toque e navegação no celular."
+    ]
+  },
+  {
     "version": "2.10.1",
     "date": "2026-12-28",
     "title": "Histórico de acessos com paginação",
