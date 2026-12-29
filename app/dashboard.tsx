@@ -694,7 +694,6 @@ export default function Dashboard() {
               )}
               {view === 4 && (
                 <div className="settings">
-                  <div className="stack">
                     <article className="panel setting stack">
                       <h2>
                         <Settings /> Preferências
@@ -719,6 +718,7 @@ export default function Dashboard() {
                           <Switch label="Ocultar valores" on={hidden} change={() => hide(!hidden)} />
                         </li>
                       </ul>
+                      <div className="settingsActions">
                       <Button onClick={() => dialog({ type: "month" })}>
                         <CalendarPlus />
                         Adicionar mês
@@ -740,11 +740,11 @@ export default function Dashboard() {
                       <Button onClick={tutorial}><CircleHelp />Ver tutorial novamente</Button>
                       <TrashPanel ledger={ledger} busy={busy} show={show} submit={submit}/>
                       <Button onClick={()=>setShortcutHelp(true)}>Atalhos de teclado</Button>
+                      </div>
                       {open&&<p className="helper">Sua sessão é bloqueada após 15 minutos de inatividade.</p>}
                     </article>
-                  </div>
                   {open ? (
-                    <><div className="stack"><LinkedAccounts account={account} call={call}/><Security account={account} call={call} logout={leave} /></div><Histories account={account} call={call}/><div className="settingsWide"><Privacy account={account} call={call}/></div></>
+                    <><LinkedAccounts account={account} call={call}/><Security account={account} call={call} logout={leave} /><Histories account={account} call={call}/><div className="settingsWide"><Privacy account={account} call={call}/></div></>
                   ) : (
                     <article className="panel setting stack">
                       <h2>

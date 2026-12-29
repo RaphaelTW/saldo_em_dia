@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.11.3",
+    "date": "2026-12-29",
+    "title": "Ajustes melhor distribuídos no computador",
+    "changes": [
+      "Eliminado o grande espaço vazio nos Ajustes em telas maiores.",
+      "As preferências usam colunas adaptáveis, e os históricos continuam lado a lado antes do backup."
+    ]
+  },
+  {
     "version": "2.11.2",
     "date": "2026-12-29",
     "title": "Seleção de backup no visual do sistema",

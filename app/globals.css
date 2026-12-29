@@ -1835,9 +1835,18 @@ input.p-field.p-field-touch.code {
   word-break: break-all;
 }
 .settings {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
+.settingsActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+.settingsActions > .btn {min-width:0;white-space:normal}
+.settingsActions > .helper {align-self:center;margin:0}
+@media(max-width:600px){.settingsActions {grid-template-columns:1fr}}
 .setting,
 .groupPanel {
   padding: 25px;

@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.11.3](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.11.3) — Ajustes melhor distribuídos no computador
+
+29 de dezembro de 2026
+
+- Eliminado o grande espaço vazio nos Ajustes em telas maiores.
+- As preferências usam colunas adaptáveis, e os históricos continuam lado a lado antes do backup.
+
 ## [v2.11.2](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.11.2) — Seleção de backup no visual do sistema
 
 29 de dezembro de 2026
