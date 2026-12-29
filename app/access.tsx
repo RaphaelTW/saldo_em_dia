@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   QrCode,
   LogOut,
+  ChevronRight,
 } from "lucide-react";
 import {
   requirements,
@@ -828,17 +829,31 @@ export function LinkedAccounts({account,call}:{account:Access;call:Call}){
    window.location.assign(res.oauthURL);
   }catch(e){setError(friendlyError(e));setBusy(false);}
  }
- return <article className="panel setting stack">
+ return <article className="panel setting stack linkedAccounts">
   <h2><ShieldCheck/> Perfil · Contas vinculadas</h2>
-  <p>Entre com qualquer conta vinculada e continue usando seus mesmos lançamentos. Vincule a partir do perfil onde estão seus dados.</p>
   {account.maskedEmail&&<p className="helper">Conta principal: <strong>{account.maskedEmail}</strong></p>}
-  <ul className="p-list p-list-touch p-list-inset">
-  {socialOrder.filter(p=>providers.includes(p)||linked.includes(p)||p==="google"||p==="discord"||p==="github").map(p=><li key={p} className="p-list-row spread lineRow linkedProvider">
-   <span className="p-list-title"><img src={"/"+p+"-mark."+(p==="google"?"png":"svg")} alt="" className={"providerMark "+p}/>{socialNames[p]}</span>
-   {linked.includes(p)?<div className="linkedActions"><span className="linkedStatus"><Check size={16}/> Vinculada</span><Button kind="danger" disabled={account.googleOnly} onClick={()=>{select(p);setUnlink(true);setPassword("");setCode("");setError("");setSuccess("");}}>Desvincular</Button></div>:<Button disabled={!providers.includes(p)||account.googleOnly} onClick={()=>{select(p);setUnlink(false);setPassword("");setCode("");setError("");setSuccess("");}}>Vincular</Button>}
-  </li>)}
+  <ul className="p-list p-list-touch p-list-inset linkedAccountList" aria-label="Contas sociais">
+   {socialOrder.filter(p=>providers.includes(p)||linked.includes(p)||p==="google"||p==="discord"||p==="github").map(p=>{
+    const connected=linked.includes(p);
+    const available=providers.includes(p);
+    const disabled=!!account.googleOnly||(!connected&&!available);
+    const status=connected?"Vinculada":available?"Não vinculada":"Indisponível";
+    const action=connected?"Desvincular":"Vincular";
+    return <li key={p} className="p-list-row linkedProvider">
+     <button type="button" className="p-button p-button-touch p-button-borderless linkedProviderAction" disabled={disabled}
+      aria-label={action+" "+socialNames[p]} aria-haspopup="dialog"
+      onClick={()=>{select(p);setUnlink(connected);setPassword("");setCode("");setError("");setSuccess("");}}>
+      <span className="p-list-icon"><img src={"/"+p+"-mark."+(p==="google"?"png":"svg")} alt="" className={"providerMark "+p}/></span>
+      <span className="p-list-label">
+       <span className="p-list-title">{socialNames[p]}</span>
+       <span className="p-list-subtitle linkedProviderStatus" data-connected={connected}>{connected&&<Check size={13} aria-hidden="true"/>}{status}</span>
+      </span>
+      {!disabled&&<><span className="p-list-detail linkedProviderDetail">{connected?"Gerenciar":"Vincular"}</span><ChevronRight className="p-list-chevron" size={16} aria-hidden="true"/></>}
+     </button>
+    </li>;
+   })}
   </ul>
-  {account.googleOnly&&<p className="helper">Crie primeiro uma senha de segurança na seção Segurança.</p>}
+  <p className="p-list-touch-footer linkedAccountsHint">{account.googleOnly?"Crie primeiro uma senha de segurança na seção Acesso e recuperação.":"As contas vinculadas dão acesso aos mesmos lançamentos. Selecione uma conta para gerenciar o vínculo."}</p>
   <Note success={success}/>
   {selected&&<Modal title={(unlink?"Desvincular ":"Vincular ")+socialNames[selected]} busy={busy} close={()=>{select(null);setPassword("");setCode("");}}>
    <form className="stack" onSubmit={start}>

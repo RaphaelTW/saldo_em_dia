@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.13.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.13.1) — Contas vinculadas com visual mais organizado
+
+29 de dezembro de 2026
+
+- As contas sociais agora aparecem em uma lista compacta, com ícones, situação e acesso ao gerenciamento ao tocar na linha.
+- A experiência foi adaptada ao celular e ao computador, mantendo a confirmação de segurança ao vincular ou desvincular uma conta.
+
 ## [v2.13.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.13.0) — Preparação para novos acessos sociais
 
 29 de dezembro de 2026

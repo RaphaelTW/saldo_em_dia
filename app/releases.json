@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.13.1",
+    "date": "2026-12-29",
+    "title": "Contas vinculadas com visual mais organizado",
+    "changes": [
+      "As contas sociais agora aparecem em uma lista compacta, com ícones, situação e acesso ao gerenciamento ao tocar na linha.",
+      "A experiência foi adaptada ao celular e ao computador, mantendo a confirmação de segurança ao vincular ou desvincular uma conta."
+    ]
+  },
+  {
     "version": "2.13.0",
     "date": "2026-12-29",
     "title": "Preparação para novos acessos sociais",

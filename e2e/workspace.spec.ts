@@ -177,3 +177,38 @@ test("restaurar backup utiliza botão do sistema e preserva confirmação de seg
  await verify.getByRole("button",{name:"Cancelar",exact:true}).click();
  expect(restored).toBeFalsy();
 });
+
+test("contas sociais agrupadas cabem em telas estreitas e exigem confirmação",async({page,isMobile})=>{
+ if(isMobile)await page.setViewportSize({width:320,height:720});
+ const providers=["google","discord","github"];
+ let linkedProviders=["google","github"]; let attempt:{action?:string;provider?:string;password?:string}|undefined;
+ await page.route("**/api/lume**",async route=>{
+  const data=route.request().method()==="POST"?route.request().postDataJSON():{};
+  if(data?.action==="unlinkSocial"){
+   attempt=data;linkedProviders=linkedProviders.filter(p=>p!==data.provider);
+   return route.fulfill({json:{linkedProviders,sessions:[],accessHistory:[]}});
+  }
+  if(data?.action==="securityOverview")return route.fulfill({json:{providers,linkedProviders,sessions:[],accessHistory:[],financialHistory:[]}});
+  return route.fulfill({json:{state:"open",tourSeen:true,ledger:empty(),ends:Date.now()+86400000,idleEnds:Date.now()+900000,serverTime:Date.now(),maskedEmail:"t•••@example.invalid",providers,linkedProviders}});
+ });
+ await page.goto("/?tela=ajustes");
+ const cookies=page.getByRole("button",{name:"Só essenciais"});if(await cookies.isVisible())await cookies.click();
+ const list=page.getByRole("list",{name:"Contas sociais"});
+ await expect(list.getByRole("listitem")).toHaveCount(3);
+ await expect(list.getByText("Facebook",{exact:true})).toHaveCount(0);
+ await expect(list.getByText("LinkedIn",{exact:true})).toHaveCount(0);
+ const buttons=list.getByRole("button");
+ const dimensions=await buttons.evaluateAll(nodes=>nodes.map(n=>({height:n.getBoundingClientRect().height,scrollWidth:n.scrollWidth,clientWidth:n.clientWidth})));
+ for(const r of dimensions){expect(r.height).toBeGreaterThanOrEqual(44);expect(r.scrollWidth).toBeLessThanOrEqual(r.clientWidth+1);}
+ await list.getByRole("button",{name:"Desvincular Google"}).click();
+ const modal=page.getByRole("dialog",{name:"Desvincular Google"});
+ await expect(modal).toBeVisible();
+ const confirm=modal.getByRole("button",{name:"Confirmar e desvincular"});
+ await expect(confirm).toBeDisabled();expect(attempt).toBeUndefined();
+ await modal.getByLabel("Senha",{exact:true}).fill("SenhaFicticia#123");
+ await confirm.click();
+ await expect(list.getByRole("button",{name:"Vincular Google"})).toBeVisible();
+ expect(attempt?.action).toBe("unlinkSocial");expect(attempt?.provider).toBe("google");
+ await list.getByRole("button",{name:"Vincular Discord"}).click();
+ await expect(page.getByRole("dialog",{name:"Vincular Discord"}).getByRole("button",{name:"Confirmar e vincular"})).toBeDisabled();
+});

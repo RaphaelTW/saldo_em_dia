@@ -4093,12 +4093,46 @@ input.p-field.p-field-touch.code {
 @media(prefers-reduced-motion:no-preference){.socialIcon:active {transform:scale(.94)}}
 @media(max-height:750px){.lockedCard .socialAccess > span{margin-bottom:3px;font-size:.8rem}}
 
-.linkedProvider {gap:12px;min-height:56px}
-.linkedProvider .p-list-title {display:flex;gap:10px;align-items:center}
-.providerMark {width:30px;height:30px;padding:5px;object-fit:contain;border-radius:50%;background:white}
-.providerMark.discord {background:#5865f2}
-.providerMark.github {background:#181717}
-.linkedStatus {display:inline-flex;align-items:center;gap:5px;font-size:.85rem;color:var(--sub)}
+/* Lista agrupada do Puppertino: a linha inteira abre o gerenciamento. */
+.linkedAccountList.p-list-touch {
+  --p-list-touch-bg:var(--field);
+  --p-list-touch-secondary:var(--sub);
+  --p-list-touch-separator:var(--line);
+  --p-list-touch-pressed:var(--tint);
+  --p-list-text:var(--ink);
+  --p-list-touch-pad:clamp(12px,2vw,18px);
+  --p-list-touch-icon:34px;
+  --p-list-touch-gap:12px;
+  border:1px solid var(--line);
+  border-radius:18px;
+}
+.linkedAccountList.p-list-touch .linkedProvider {padding:0;min-height:0}
+.app .linkedAccountList .linkedProviderAction.p-button {
+  display:flex;align-items:center;gap:var(--p-list-touch-gap);width:100%;
+  min-height:64px;padding:10px var(--p-list-touch-pad);
+  background:transparent;box-shadow:none;border:0;border-radius:0;
+  color:var(--ink);text-align:left;white-space:normal;
+  -webkit-tap-highlight-color:transparent;
+}
+.app .linkedAccountList .linkedProviderAction:disabled {cursor:default;opacity:1}
+.app .linkedAccountList .linkedProviderAction:focus-visible {outline:2px solid var(--accent);outline-offset:-3px}
+.app .linkedAccountList .linkedProviderAction:not(:disabled):active {background:var(--tint)}
+.linkedProviderAction .p-list-icon {width:34px;height:34px;margin:0;flex:none}
+.linkedProviderAction .p-list-icon .providerMark {padding:6px;object-fit:contain;border-radius:9px;background:white}
+.linkedProviderAction .p-list-icon .providerMark.discord {background:#5865f2}
+.linkedProviderAction .p-list-icon .providerMark.github {background:#181717}
+.linkedProviderAction .p-list-icon .providerMark.facebook {background:#1877f2}
+.linkedProviderAction .p-list-icon .providerMark.linkedin {background:#0a66c2}
+.linkedProviderAction .p-list-label {flex:1;min-width:0;gap:2px}
+.linkedProviderAction .p-list-title {font-size:.97rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.linkedProviderAction .linkedProviderStatus {display:flex;align-items:center;gap:4px;font-size:.77rem;line-height:1.3}
+.linkedProviderAction .linkedProviderStatus[data-connected="true"] {color:var(--accent)}
+.linkedAccountList .linkedProviderAction .linkedProviderDetail {font-size:.82rem;color:var(--accent);font-weight:550;white-space:nowrap}
+.linkedAccountList .linkedProviderAction .p-list-chevron {flex:none;margin:0;width:16px;height:16px;color:var(--sub)}
+.linkedAccounts .linkedAccountsHint {margin:0;padding:0 4px;color:var(--sub);font-size:.8rem;line-height:1.45}
+@media(hover:hover){.app .linkedAccountList .linkedProviderAction:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}}
+@media(max-width:400px){.linkedAccountList.p-list-touch{--p-list-touch-gap:8px;--p-list-touch-pad:10px}.linkedAccountList .linkedProviderAction .linkedProviderDetail{font-size:.75rem}.linkedAccountList .linkedProviderAction .p-list-chevron{width:13px;height:13px}}
+@media(max-width:340px){.linkedAccountList .linkedProviderAction .linkedProviderDetail{display:none}.linkedAccountList .linkedProviderAction .linkedProviderStatus{font-size:.74rem}}
 
 /* Paginação compacta do histórico, com controles Puppertino e alvos de toque. */
 .historyPagination {display:grid;gap:10px;min-width:0}
@@ -4144,9 +4178,6 @@ input.p-field.p-field-touch.code {
 .backupFileChoice input[hidden] {display:none!important}
 .backupFileChoice .helper {margin:0}
 
-.linkedActions {display:flex;gap:9px;align-items:center;justify-content:flex-end;flex-wrap:wrap;min-width:0}
-.linkedProvider .linkedActions .btn {min-height:40px;white-space:normal}
-@media(max-width:420px){.linkedProvider {flex-wrap:wrap}.linkedActions {width:100%;justify-content:space-between}}
 
 /* Cinco acessos cabem na mesma linha quando há espaço; em telas estreitas, quebram sem cortar. */
 .socialRow {gap:clamp(6px,2vw,16px);flex-wrap:wrap}
