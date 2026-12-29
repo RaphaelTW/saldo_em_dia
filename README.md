@@ -9,7 +9,7 @@
 [![Puppertino](https://img.shields.io/badge/Interface-Puppertino-7548e7)](https://puppertino.com/docs/)
 [![React](https://img.shields.io/badge/React-Vite-7548e7)](https://react.dev/)
 
-[**Abrir o aplicativo**](https://saldo-em-dia-raphaeltw.vercel.app/) · [Demonstração](https://saldo-em-dia-raphaeltw.vercel.app/?demonstracao=1&tela=inicio) · [Novidades e versões](CHANGELOG.md)
+[Conheça o Saldo em Dia](https://saldo-em-dia-raphaeltw.vercel.app/conheca.html) · [**Abrir o aplicativo**](https://saldo-em-dia-raphaeltw.vercel.app/) · [Demonstração](https://saldo-em-dia-raphaeltw.vercel.app/?demonstracao=1&tela=inicio) · [Novidades e versões](CHANGELOG.md)
 
 </div>
 
@@ -248,3 +248,9 @@ O Google continua restrito ao Gmail. Discord e GitHub exigem e-mail principal ve
 ### GitHub direto (v2.9.1)
 
 Para evitar conflitos com e-mails secundários, registre o retorno do aplicativo OAuth GitHub em `https://saldo-em-dia-raphaeltw.vercel.app/oauth` e configure `SALDO_GITHUB_ID` e `SALDO_GITHUB_SECRET` nos segredos da função saldo-em-dia. Os dois valores juntos ativam o fluxo direto, que tem prioridade sobre o provedor GitHub do Supabase. Nunca coloque o segredo no Vite ou no Git. O fluxo usa state, PKCE e somente o e-mail principal verificado. Google e Discord continuam usando o retorno do Supabase.
+
+## Visibilidade nos buscadores
+
+A página pública [Conheça o Saldo em Dia](https://saldo-em-dia-raphaeltw.vercel.app/conheca.html) contém conteúdo HTML estático, título, descrição e dados estruturados. Somente a apresentação é indicada no [sitemap](https://saldo-em-dia-raphaeltw.vercel.app/sitemap.xml); a área de acesso e as rotas de autenticação continuam com `noindex`, sem alterações de segurança ou de permissões do banco.
+
+Para solicitar a indexação, confirme a propriedade da URL no [Google Search Console](https://search.google.com/search-console) e no [Bing Webmaster Tools](https://www.bing.com/webmasters/), depois envie `https://saldo-em-dia-raphaeltw.vercel.app/sitemap.xml`. A verificação e o envio não garantem posição ou prazo de indexação.

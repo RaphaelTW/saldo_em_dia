@@ -103,6 +103,7 @@ export function AppFooter({
         </span>
         <div className="footerLinks">
           <VersionLink />
+          {login && <a href="/conheca.html">Sobre</a>}
           <button type="button" onClick={privacy}>
             Privacidade e termos
           </button>

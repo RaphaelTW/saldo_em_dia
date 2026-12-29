@@ -14,5 +14,5 @@ export default defineConfig({
       },
     },
   },
-  build: { sourcemap: false },
+  build: { sourcemap: false, rollupOptions: { input: { app: fileURLToPath(new URL("./index.html", import.meta.url)), conheca: fileURLToPath(new URL("./conheca.html", import.meta.url)) } } },
 });

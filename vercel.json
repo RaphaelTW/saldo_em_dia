@@ -43,7 +43,12 @@
         {
           "key": "X-Content-Type-Options",
           "value": "nosniff"
-        },
+        }
+      ]
+    },
+    {
+      "source": "/((?!conheca\\.html$|robots\\.txt$|sitemap\\.xml$|icon-512\\.png$|icon-192\\.png$|favicon\\.svg$).*)",
+      "headers": [
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"

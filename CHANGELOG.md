@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.11.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.11.0) — Saldo em Dia mais fácil de encontrar
+
+29 de dezembro de 2026
+
+- Uma página pública apresenta os recursos do aplicativo e facilita sua descoberta em buscadores.
+- Sua área financeira, login e dados pessoais continuam protegidos; somente a apresentação foi preparada para aparecer nas pesquisas.
+
 ## [v2.10.3](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.10.3) — Lembretes de contas pendentes e vencimentos
 
 29 de dezembro de 2026
