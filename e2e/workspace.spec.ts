@@ -98,9 +98,10 @@ test("acesso social em uma linha, com termos e provedor correto",async({page})=>
 
 test("histórico de acesso com páginas, limites e atualização",async({page})=>{
  let count=23;
+ const today=new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"});const noon=Date.parse(today+"T15:00:00Z");const yesterday=new Date(noon-86400000).toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"});
  await page.route("**/api/lume**",async route=>{
   const action=route.request().method()==="POST"?route.request().postDataJSON()?.action:"";
-  if(action==="securityOverview")return route.fulfill({json:{sessions:[],accessHistory:Array.from({length:count},(_,i)=>({at:Date.now()-i*60000,event:"login",device:"Aparelho fictício "+(i+1)}))}});
+  if(action==="securityOverview")return route.fulfill({json:{sessions:[],accessHistory:[...Array.from({length:count},(_,i)=>({at:noon-i*60000,event:"login",device:"Aparelho fictício "+(i+1)})),{at:noon-86400000,event:"login",device:"Aparelho anterior"}],financialHistory:[{at:noon,action:"save",revision:2,added:1,removed:0,changed:0},{at:noon-86400000,action:"pay",revision:1,added:0,removed:0,changed:1}]}});
   return route.fulfill({json:{state:"open",tourSeen:true,ledger:empty(),ends:Date.now()+86400000,idleEnds:Date.now()+900000,serverTime:Date.now(),maskedEmail:"t•••@example.invalid"}});
  });
  await page.goto("/?tela=ajustes");
@@ -114,9 +115,24 @@ test("histórico de acesso com páginas, limites e atualização",async({page})=
  await next.click();await expect(list.getByRole("listitem")).toHaveCount(3);
  await expect(next).toBeDisabled();await expect(page.getByText("Página 3 de 3")).toBeVisible();
  await prev.click();await expect(list.getByRole("listitem")).toHaveCount(10);
- count=5;await page.getByRole("button",{name:"Atualizar sessões e histórico"}).click();
+ count=5;await page.getByRole("button",{name:"Atualizar históricos",exact:true}).click();
  await expect(list.getByRole("listitem")).toHaveCount(5);
  await expect(page.getByRole("navigation",{name:"Paginação do histórico de acessos"})).toHaveCount(0);
+ const financial=page.getByRole("article",{name:"Histórico financeiro"});
+ await expect(financial).toContainText("Despesa cadastrada ou alterada");
+ await expect(financial).not.toContainText("Pagamento atualizado");
+ const access=page.getByRole("article",{name:"Histórico de acessos"});
+ await expect(access).not.toContainText("Aparelho anterior");
+ await access.getByRole("button",{name:"Filtrar período"}).click();
+ await access.getByRole("button",{name:/Selecionar data inicial/}).click();
+ const dialog=page.getByRole("dialog",{name:"Selecionar data inicial"});
+ await dialog.getByLabel("Ou digite a data").fill(yesterday);
+ await dialog.getByRole("button",{name:"Usar data"}).click();
+ await access.getByRole("button",{name:"Buscar",exact:true}).click();
+ await expect(access).toContainText("Aparelho anterior");
+ await expect(financial).not.toContainText("Pagamento atualizado");
+ await access.getByRole("button",{name:"Voltar para hoje"}).click();
+ await expect(access).not.toContainText("Aparelho anterior");
 });
 
 

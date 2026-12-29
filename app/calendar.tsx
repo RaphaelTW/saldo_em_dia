@@ -223,21 +223,23 @@ export function DateField({
   min,
   max,
   change,
+  label = "Data",
 }: {
   value: string;
   min: string;
   max: string;
   change: (value: string) => void;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="p-label field calendarField">
-      <span>Data</span>
+      <span>{label}</span>
       <button
         type="button"
         className="p-button p-button-touch p-button-default dateCapsule"
         aria-label={
-          "Selecionar data, " +
+          "Selecionar " + label.toLocaleLowerCase("pt-BR") + ", " +
           (value ? dateBR(value) : "nenhuma data selecionada")
         }
         aria-haspopup="dialog"
@@ -248,7 +250,7 @@ export function DateField({
         {value ? dateBR(value) : "Escolher data"}
       </button>
       {open && (
-        <Modal title="Selecionar data" close={() => setOpen(false)}>
+        <Modal title={"Selecionar " + label.toLocaleLowerCase("pt-BR")} close={() => setOpen(false)}>
           <ExpenseCalendar
             value={value}
             min={min}

@@ -4102,3 +4102,27 @@ input.p-field.p-field-touch.code {
   .app .historyPageControls .historyPageButton {padding:5px 4px}
   .historyPageNumber {font-size:.72rem}
 }
+
+/* Históricos de Ajustes: duas colunas independentes, compactas e responsivas. */
+.settingsWide {grid-column:1 / -1;min-width:0}
+.historiesGroup {display:grid;gap:12px}
+.historyGroupHeading {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.historyGroupHeading h2 {margin:0}
+.historyCards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:var(--gap);align-items:start}
+.historyCard.setting {padding:clamp(14px,2vw,21px);gap:10px}
+.historyCard h2 {margin:0;font-size:1.05rem;overflow-wrap:anywhere}
+.historyFilterBar {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.historyPeriod {font-size:.82rem;color:var(--sub);font-weight:600}
+.app .historyFilterButton,.app .historyGroupHeading .btn {min-height:40px;white-space:normal;gap:6px}
+.historyFilter {padding:10px;border:1px solid var(--line);border-radius:14px;gap:10px}
+.historyDates,.historyFilterActions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.historyDates .calendarField {min-width:0}
+.historyDates .dateCapsule {width:100%;min-width:0;justify-content:center;padding-inline:8px}
+.historyToday {align-self:flex-start;min-height:36px}
+.historyEvents {margin:0}
+.historyEvents .p-list-row {min-height:0;padding:9px 12px}
+.historyEvents .p-list-title {font-size:.88rem;gap:3px}
+.historyEvents .p-list-title small {line-height:1.35}
+.historyEmpty {margin:0;padding:13px 10px;border:1px dashed var(--line);border-radius:12px;color:var(--sub);font-size:.88rem;text-align:center}
+@media(max-width:650px){.historyCards {grid-template-columns:1fr}}
+@media(max-width:350px){.historyDates {grid-template-columns:1fr}}

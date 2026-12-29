@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
-import { Archive, Download, History, Trash2 } from "lucide-react";
+import { Archive, Download, Trash2 } from "lucide-react";
 import { backupArchive, parseBackup, InputError, type Access, type BackupArchive } from "@/lib/ledger";
 import { type Call, friendlyError } from "./access";
 import { Button, Modal, Note } from "./ui";
 
-const actions = {save:"Despesa cadastrada ou alterada",pay:"Pagamento atualizado",delete:"Despesa excluída",duplicate:"Despesa duplicada",copy:"Despesas copiadas",addMonth:"Mês adicionado",restore:"Backup restaurado",saveIncome:"Receita cadastrada ou alterada",deleteIncome:"Receita excluída",saveCategory:"Categoria personalizada salva",deleteCategory:"Categoria excluída",setBudget:"Orçamento atualizado",saveGoal:"Meta atualizada",deleteGoal:"Meta excluída",installments:"Parcelas criadas",saveWallet:"Carteira salva",deleteWallet:"Carteira excluída",saveCard:"Cartão salvo",deleteCard:"Cartão excluído",saveTransfer:"Transferência registrada",deleteTransfer:"Transferência excluída",payInvoice:"Pagamento de fatura atualizado",importRows:"Lançamentos importados",restoreTrash:"Lançamento restaurado da lixeira",purgeTrash:"Lançamento excluído definitivamente"};
 export function Privacy({account,call}:{account:Access;call:Call}) {
   const [removing,setRemoving]=useState(false),[archive,setArchive]=useState<BackupArchive|null>(null),[restoreRevision,setRestoreRevision]=useState<number|undefined>(),[password,setPassword]=useState(""),[code,setCode]=useState(""),[confirmation,setConfirmation]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
   const [emailCode,setEmailCode]=useState("");
@@ -57,15 +56,6 @@ export function Privacy({account,call}:{account:Access;call:Call}) {
     <Button onClick={download} disabled={busy}><Download/> Baixar backup completo</Button>
     <label className="stack"><span>Restaurar backup (.json)</span><input type="file" accept=".json,application/json" className="p-field p-field-touch" disabled={busy} onChange={e=>{void choose(e.target.files?.[0]);e.target.value="";}}/></label>
     <Note error={!archive&&!removing?error:""} success={success}/>
-    <h3><History/> Histórico financeiro</h3>
-    <p>Últimas 50 alterações confirmadas, registradas a partir desta atualização. Não inclui valores nem senhas.</p>
-    <Button disabled={busy} onClick={()=>act(async()=>{await call("securityOverview");},"Histórico atualizado.")}>Atualizar histórico</Button>
-    {account.financialHistory?.length ? <ul className="p-list p-list-touch p-list-inset preferences">
-      {account.financialHistory.map(ev=><li className="p-list-row privacyEvent" key={ev.revision}>
-        <strong>{actions[ev.action]}</strong>
-        <small>{new Date(ev.at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} · {ev.added} incluída(s), {ev.changed} alterada(s), {ev.removed} excluída(s)</small>
-      </li>)}
-    </ul>:<p className="helper">Nenhuma alteração registrada até agora.</p>}
     <h3>Excluir minha conta</h3>
     <p>Apague os lançamentos, o histórico e o cadastro da sua conta. Todos os dispositivos serão desconectados. Guarde um backup antes de excluir.</p>
     <Button kind="danger" disabled={busy} onClick={()=>{reset();setError("");setSuccess("");setRemoving(true);}}><Trash2/> Excluir minha conta</Button>

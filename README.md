@@ -37,7 +37,7 @@
 | Personalização | Categorias e ícones personalizados, temas claro, escuro e alto contraste, valores ocultáveis. |
 | Importação e exportação | Importe CSV ou Excel (.xlsx) com prévia de duplicidades; exporte CSV, Excel, PDF editável e JSON; backup completo e restauração. |
 | Aplicativo | PWA instalável no computador e celular, interface responsiva, indicadores de carregamento. |
-| Segurança | E-mail confirmado, senha forte, 2FA opcional, sessões revogáveis, histórico de acessos e auditoria, exclusão confirmada por e-mail. |
+| Segurança | E-mail confirmado, senha forte, 2FA opcional, sessões revogáveis, históricos de acessos e financeiro com filtro de datas e paginação, exclusão confirmada por e-mail. |
 
 A interface em React e Vite usa componentes Puppertino, roda na Vercel e tem a área pessoal armazenada no Supabase. Não é necessário conectar uma conta bancária nem usar uma conta do ChatGPT.
 

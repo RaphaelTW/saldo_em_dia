@@ -10,7 +10,7 @@ export const MAX_ACCESS_EVENTS = 45;
 export const MAX_FINANCIAL_EVENTS = 50;
 
 export const ACCESS_PAGE_SIZE = 10;
-export function accessHistoryPage(events: AccessEvent[], requestedPage: number) {
+export function accessHistoryPage<T extends { at: number }>(events: T[], requestedPage: number) {
   const pageCount = Math.max(1, Math.ceil(events.length / ACCESS_PAGE_SIZE));
   const page = Math.max(1, Math.min(pageCount, Number.isFinite(requestedPage) ? Math.trunc(requestedPage) : 1));
   const offset = (page - 1) * ACCESS_PAGE_SIZE;

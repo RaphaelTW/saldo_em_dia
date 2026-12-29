@@ -18,8 +18,6 @@ import {
   ShieldAlert,
   QrCode,
   LogOut,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 import {
   requirements,
@@ -29,7 +27,6 @@ import {
   emailProblem,
   type Access,
 } from "@/lib/ledger";
-import { accessHistoryPage, MAX_ACCESS_EVENTS } from "@/lib/security";
 import { protectedActions } from "@/lib/captcha";
 import { captchaToken } from "./captcha";
 import { emailAddress } from "@/lib/mail";
@@ -1086,7 +1083,6 @@ function MfaForm({ account, call }: { account: Access; call: Call }) {
   );
 }
 const timeLabel = (time?: number) => time ? new Date(time).toLocaleString("pt-BR", {day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}) : "Não registrado";
-const accessLabels = {login:"Entrada confirmada",logout:"Sessão encerrada",revoked:"Outras sessões encerradas",blocked:"Acesso bloqueado",password:"Senha redefinida",mfa:"Autenticação em dois fatores configurada"};
 export function Security({ account, call, logout }: { account: Access; call: Call; logout: () => void }) {
   const [qr, setQr] = useState(""),
     [secret, setSecret] = useState(""),
@@ -1098,11 +1094,6 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
     [currentPassword, setCurrentPassword] = useState(""),
     [currentCode, setCurrentCode] = useState(""),
     [revoke, setRevoke] = useState<string | null>(null);
-  const [historyPage, setHistoryPage] = useState(1);
-  const history = accessHistoryPage(account.accessHistory ?? [], historyPage);
-  useEffect(() => {
-    if (historyPage !== history.page) setHistoryPage(history.page);
-  }, [historyPage, history.page]);
   async function act(fn: () => Promise<unknown>, success = "") {
     setErr("");
     setResult("");
@@ -1257,7 +1248,7 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
       </Button>
       <h3>Dispositivos e sessões</h3>
       <p>Veja as sessões ativas. O aparelho é identificado pelas informações do navegador; isso não comprova sua identidade.</p>
-      <Button disabled={busy} onClick={() => act(async () => {await call("securityOverview");setHistoryPage(1);})}><Smartphone /> Atualizar sessões e histórico</Button>
+      <Button disabled={busy} onClick={() => act(async () => {await call("securityOverview");})}><Smartphone /> Atualizar sessões e histórico</Button>
       {account.sessions && (
         <div className="stack">
           {account.sessions.map(session => (
@@ -1274,21 +1265,6 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
           {account.sessions.some(x => !x.current) && <Button kind="danger" disabled={busy} onClick={() => setRevoke("others")}>Encerrar todas as outras sessões</Button>}
         </div>
       )}
-      <h3>Histórico de acessos</h3>
-      <p className="helper">São mantidos os últimos {MAX_ACCESS_EVENTS} eventos de segurança, do mais recente ao mais antigo.</p>
-      {account.accessHistory && (history.total ? <>
-        <ul className="p-list p-list-touch p-list-inset securityEvents" aria-label="Registros do histórico de acessos">
-          {history.items.map((event, i) => <li className="p-list-row" key={event.at + ":" + (history.first + i)}><span className="p-list-title">{accessLabels[event.event]}<small>{timeLabel(event.at)} · {event.device}</small></span></li>)}
-        </ul>
-        <div className="historyPagination">
-          <p className="helper" role="status">Mostrando {history.first}–{history.last} de {history.total} registros</p>
-          {history.pageCount > 1 && <nav aria-label="Paginação do histórico de acessos" className="historyPageControls">
-            <Button className="historyPageButton" aria-label="Página anterior" disabled={history.page === 1} onClick={() => setHistoryPage(history.page - 1)}><ChevronLeft aria-hidden="true" size={20}/><span>Anterior</span></Button>
-            <span className="historyPageNumber" aria-live="polite">Página {history.page} de {history.pageCount}</span>
-            <Button className="historyPageButton" aria-label="Próxima página" disabled={history.page === history.pageCount} onClick={() => setHistoryPage(history.page + 1)}><span>Próxima</span><ChevronRight aria-hidden="true" size={20}/></Button>
-          </nav>}
-        </div>
-      </> : <p>Nenhum evento registrado ainda.</p>)}
       {revoke && <Modal title="Encerrar acesso?" close={() => setRevoke(null)} busy={busy}>
         <div className="stack"><p>O acesso selecionado precisará fazer login novamente. Esta sessão será mantida.</p>
           <Button kind="danger" disabled={busy} onClick={() => act(async () => { await call(revoke === "others" ? "revokeOthers" : "revokeSession", {id:revoke}); setRevoke(null); }, "Sessão encerrada.")}>Encerrar</Button>

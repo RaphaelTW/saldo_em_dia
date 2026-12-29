@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [v2.11.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.11.1) — Históricos mais organizados nos Ajustes
+
+29 de dezembro de 2026
+
+- Os históricos de acesso e financeiro agora ficam juntos, antes de Backup e privacidade, com cartões compactos que se adaptam à tela.
+- Veja os registros de hoje ou escolha a data inicial e final para consultar outro período. Os resultados podem ser paginados.
+
 ## [v2.11.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.11.0) — Saldo em Dia mais fácil de encontrar
 
 29 de dezembro de 2026

@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.11.1",
+    "date": "2026-12-29",
+    "title": "Históricos mais organizados nos Ajustes",
+    "changes": [
+      "Os históricos de acesso e financeiro agora ficam juntos, antes de Backup e privacidade, com cartões compactos que se adaptam à tela.",
+      "Veja os registros de hoje ou escolha a data inicial e final para consultar outro período. Os resultados podem ser paginados."
+    ]
+  },
+  {
     "version": "2.11.0",
     "date": "2026-12-29",
     "title": "Saldo em Dia mais fácil de encontrar",
