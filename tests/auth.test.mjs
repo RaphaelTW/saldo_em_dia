@@ -17,6 +17,14 @@ function harness(viaLink = false, social = {}) {
     async socialLink(id){return links.get(id)||null;},
     async socialLinks(owner){return [...links.values()].filter(l=>l.owner===owner);},
     async addSocialLink(link){if(links.has(link.identity)||[...links.values()].some(l=>l.owner===link.owner&&l.provider===link.provider))return false;links.set(link.identity,link);return true;},
+    async setSocialLink(owner,version,account,provider,link){
+      const row=data.get(owner);if(!row||row.version!==version)return false;
+      const prev=[...links.values()].find(l=>l.owner===owner&&l.provider===provider);
+      if(link&&(links.has(link.identity)&&links.get(link.identity).owner!==owner||prev&&prev.identity!==link.identity))return false;
+      if(!link&&!prev)return false;
+      if(link)links.set(link.identity,link);else links.delete(prev.identity);
+      data.set(owner,{...row,version:version+1,account});return true;
+    },
     async key() {
       return key;
     },
@@ -433,4 +441,56 @@ test("Google e Discord confirmados com e-mail idêntico abrem o perfil existente
   assert.equal(result.ledger.entries[0].name,"Conta principal");
  }
  assert.deepEqual((await api()).linkedProviders,["google","discord"]);
+});
+
+test("Desativar 2FA exige sessão, senha e código novo, encerra outras sessões e registra a alteração",async t=>{
+ const {api,signup,login,browser}=harness();
+ await signup();await login();
+ const totp=URI.parse((await api("startAuthenticator",{password})).uri);
+ const now=Date.now();
+ assert.equal((await api("confirmAuthenticator",{code:totp.generate({timestamp:now})})).mfaEnabled,true);
+ assert.equal((await browser()("disableMfa",{password,code:totp.generate()})).status,401);
+ assert.equal((await api("disableMfa",{password,code:totp.generate({timestamp:now})})).status,403);
+ const nextTime=now+31000;t.mock.method(Date,"now",()=>nextTime);
+ const other=browser();assert.equal((await other("login",{email,password})).state,"mfa");
+ const otherCode=totp.generate({timestamp:nextTime});
+ assert.equal((await other("verifyMfa",{code:otherCode})).state,"open");
+ const finalTime=nextTime+31000;t.mock.method(Date,"now",()=>finalTime);
+ const valid=totp.generate({timestamp:finalTime});
+ assert.equal((await api("disableMfa",{password:"errada",code:valid})).status,403);
+ const result=await api("disableMfa",{password,code:valid});
+ assert.equal(result.mfaEnabled,false);assert.equal(result.totp,false);
+ assert.equal(result.sessions.length,1);assert.equal(result.accessHistory[0].event,"mfaDisabled");
+ assert.equal((await other()).state,"new");
+ assert.equal((await api()).mfaEnabled,false);
+ await api("logout");await login();
+});
+
+test("Desvincular exige senha, remove o acesso, preserva dados e exige vínculo explícito para voltar",async t=>{
+ const google={url:"https://unlink-test.example.invalid",key:"fake"},address="unlink@gmail.com";
+ const {api,browser,signup,login}=harness(false,{google});
+ t.mock.method(globalThis,"fetch",async url=>{
+  url=String(url);
+  if(url.endsWith("/auth/v1/settings"))return Response.json({external:{google:true}});
+  if(url.includes("/auth/v1/token"))return Response.json({provider_token:"fake",user:{email:address,email_confirmed_at:"2026",identities:[{id:"123",provider:"google",identity_data:{email:address,email_verified:true}}]}});
+  throw Error("unexpected fetch");
+ });
+ await signup(address);const initial=await login(address);
+ await api("change",{revision:initial.revision,change:{op:"save",entry:{name:"Conta teste",category:"Outros",cents:400,paid:false,date:"2026-12-09",split:1}}});
+ const social=browser();
+ await social("oauthStart",{provider:"google",agreed:true});
+ assert.equal((await social("oauthComplete",{code:"fictitiouscode123456"})).ledger.entries.length,1);
+ assert.deepEqual((await api()).linkedProviders,["google"]);
+ assert.equal((await browser()("unlinkSocial",{provider:"google",password})).status,401);
+ assert.equal((await api("unlinkSocial",{provider:"google",password:"errada"})).status,403);
+ const r=await api("unlinkSocial",{provider:"google",password});
+ assert.deepEqual(r.linkedProviders,[]);assert.equal(r.sessions.length,1);
+ assert.equal(r.accessHistory[0].event,"socialUnlinked");assert.equal((await social()).state,"new");
+ await social("oauthStart",{provider:"google",agreed:true});
+ assert.equal((await social("oauthComplete",{code:"fictitiouscode123456"})).status,403);
+ assert.equal((await api()).ledger.entries.length,1);
+ assert.ok((await api("linkStart",{provider:"google",password})).oauthURL);
+ assert.equal((await api("oauthComplete",{code:"fictitiouscode123456"})).linked,true);
+ await social("oauthStart",{provider:"google",agreed:true});
+ assert.equal((await social("oauthComplete",{code:"fictitiouscode123456"})).ledger.entries.length,1);
 });

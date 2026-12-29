@@ -809,12 +809,18 @@ function SocialButtons({providers,call,legal,disabled}:{providers:SocialProvider
 }
 export function LinkedAccounts({account,call}:{account:Access;call:Call}){
  const [selected,select]=useState<SocialProvider|null>(null),[password,setPassword]=useState(""),[code,setCode]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [unlink,setUnlink]=useState(false),[success,setSuccess]=useState("");
  const providers=account.providers??[];
  const linked=account.linkedProviders??[];
  async function start(e:React.FormEvent){
   e.preventDefault();if(!selected||busy)return;
   setBusy(true);setError("");
   try{
+   if(unlink){
+    await call("unlinkSocial",{provider:selected,password,code});
+    setSuccess(socialNames[selected]+" desvinculado. As outras sessões foram encerradas.");
+    select(null);setPassword("");setCode("");setBusy(false);return;
+   }
    const res=await call("linkStart",{provider:selected,password,code});
    if(!res.oauthURL)throw new InputError("Não foi possível iniciar o vínculo. Tente novamente.");
    try{sessionStorage.setItem("saldo-link-return","1");}catch{}
@@ -828,17 +834,18 @@ export function LinkedAccounts({account,call}:{account:Access;call:Call}){
   <ul className="p-list p-list-touch p-list-inset">
   {(["google","discord","github"] as const).map(p=><li key={p} className="p-list-row spread lineRow linkedProvider">
    <span className="p-list-title"><img src={"/"+p+"-mark."+(p==="google"?"png":"svg")} alt="" className={"providerMark "+p}/>{socialNames[p]}</span>
-   {linked.includes(p)?<span className="linkedStatus"><Check size={16}/> Vinculada</span>:<Button disabled={!providers.includes(p)||account.googleOnly} onClick={()=>{select(p);setPassword("");setCode("");setError("");}}>Vincular</Button>}
+   {linked.includes(p)?<div className="linkedActions"><span className="linkedStatus"><Check size={16}/> Vinculada</span><Button kind="danger" disabled={account.googleOnly} onClick={()=>{select(p);setUnlink(true);setPassword("");setCode("");setError("");setSuccess("");}}>Desvincular</Button></div>:<Button disabled={!providers.includes(p)||account.googleOnly} onClick={()=>{select(p);setUnlink(false);setPassword("");setCode("");setError("");setSuccess("");}}>Vincular</Button>}
   </li>)}
   </ul>
   {account.googleOnly&&<p className="helper">Crie primeiro uma senha de segurança na seção Segurança.</p>}
-  {selected&&<Modal title={"Vincular "+socialNames[selected]} busy={busy} close={()=>select(null)}>
+  <Note success={success}/>
+  {selected&&<Modal title={(unlink?"Desvincular ":"Vincular ")+socialNames[selected]} busy={busy} close={()=>{select(null);setPassword("");setCode("");}}>
    <form className="stack" onSubmit={start}>
-    <p>Confirme sua senha atual e escolha a conta que deseja vincular. Nenhum lançamento será apagado ou movido.</p>
+    <p>{unlink?"Este acesso deixará de funcionar até você vinculá-lo novamente. Os lançamentos serão preservados e as outras sessões encerradas. Confirme sua senha e, se ativo, o autenticador.":"Confirme sua senha atual e escolha a conta que deseja vincular. Nenhum lançamento será apagado ou movido."}</p>
     <Password value={password} setValue={setPassword} busy={busy}/>
     {account.mfaEnabled&&<CodeField code={code} set={setCode}/>}
     <Note error={error}/>
-    <Button kind="primary" type="submit" disabled={busy||!password||(account.mfaEnabled&&code.length!==6)}>{busy?"Aguarde…":"Confirmar e vincular"}</Button>
+    <Button kind={unlink?"danger":"primary"} type="submit" disabled={busy||!password||(account.mfaEnabled&&code.length!==6)}>{busy?"Aguarde…":unlink?"Confirmar e desvincular":"Confirmar e vincular"}</Button>
    </form>
   </Modal>}
  </article>;
@@ -1090,7 +1097,7 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
     [result, setResult] = useState(""),
     [err, setErr] = useState(""),
     [busy, setBusy] = useState(false),
-    [reauth, setReauth] = useState<"authenticator" | "backup" | null>(null),
+    [reauth, setReauth] = useState<"authenticator" | "backup" | "disable" | null>(null),
     [currentPassword, setCurrentPassword] = useState(""),
     [currentCode, setCurrentCode] = useState(""),
     [revoke, setRevoke] = useState<string | null>(null);
@@ -1117,7 +1124,7 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
     call("securityOverview").catch(e => { if (active) setErr(friendlyError(e)); });
     return () => { active = false; };
   }, []);
-  function verifyAction(mode: "authenticator" | "backup") {
+  function verifyAction(mode: "authenticator" | "backup" | "disable") {
     setCurrentPassword(""); setCurrentCode(""); setReauth(mode); setErr("");
   }
   async function confirmReauth(e: React.FormEvent) {
@@ -1130,9 +1137,12 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
         const QR = await import("qrcode");
         setQr(await QR.toDataURL(res.uri!, {width:210,margin:2}));
         setSecret(res.secret!);
+      } else if (mode === "disable") {
+        await call("disableMfa", {password: currentPassword, code: currentCode});
+        setQr("");setSecret("");setCode("");
       } else await call("renewBackup", {password: currentPassword, code: currentCode});
       setReauth(null); setCurrentPassword(""); setCurrentCode("");
-    });
+    }, mode === "disable" ? "Autenticação em dois fatores desativada. As outras sessões foram encerradas." : "");
   }
   return (
     <article className="panel setting stack">
@@ -1237,6 +1247,7 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
           </button>
         </form>
       )}
+      {account.mfaEnabled&&!qr&&<Button kind="danger" disabled={busy} onClick={()=>verifyAction("disable")}>Desativar autenticação em dois fatores</Button>}
       <Note error={err} success={result} />
       <Button disabled={busy} onClick={() => verifyAction("backup")}>
         <KeyRound />
@@ -1271,13 +1282,13 @@ export function Security({ account, call, logout }: { account: Access; call: Cal
           <Button disabled={busy} onClick={() => setRevoke(null)}>Cancelar</Button></div>
       </Modal>}
       {reauth && (
-        <Modal title={reauth === "backup" ? "Gerar novo código de reserva" : "Confirme sua identidade"} close={() => {setReauth(null);setCurrentPassword("");setCurrentCode("");}} busy={busy}>
+        <Modal title={reauth === "backup" ? "Gerar novo código de reserva" : reauth === "disable" ? "Desativar autenticação em dois fatores?" : "Confirme sua identidade"} close={() => {setReauth(null);setCurrentPassword("");setCurrentCode("");}} busy={busy}>
           <form className="stack" noValidate onSubmit={confirmReauth}>
-            <p>{reauth === "backup" ? "O código de reserva anterior deixará de funcionar." : "Confirme sua senha antes de configurar o autenticador."}</p>
+            <p>{reauth === "backup" ? "O código de reserva anterior deixará de funcionar." : reauth === "disable" ? "Sua conta ficará menos protegida. Confirme a senha e um código novo do autenticador. As outras sessões serão encerradas." : "Confirme sua senha antes de configurar o autenticador."}</p>
             <Password value={currentPassword} setValue={setCurrentPassword} busy={busy} />
             {account.mfaEnabled && <CodeField code={currentCode} set={setCurrentCode} />}
             <Note error={err} />
-            <Button type="submit" kind="primary" disabled={busy || !currentPassword || (!!account.mfaEnabled && currentCode.length !== 6)}>{busy ? "Verificando…" : "Continuar"}</Button>
+            <Button type="submit" kind={reauth==="disable"?"danger":"primary"} disabled={busy || !currentPassword || (!!account.mfaEnabled && currentCode.length !== 6)}>{busy ? "Verificando…" : reauth==="disable"?"Desativar":"Continuar"}</Button>
           </form>
         </Modal>
       )}

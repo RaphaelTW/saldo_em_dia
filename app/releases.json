@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.12.0",
+    "date": "2026-12-29",
+    "title": "Controle dos métodos de acesso",
+    "changes": [
+      "Desvincule contas sociais com a senha atual e, quando ativo, o código do autenticador. Seus lançamentos são preservados.",
+      "Desative a autenticação em dois fatores confirmando a senha e um novo código. É possível ativá-la novamente a qualquer momento.",
+      "As outras sessões são encerradas e as alterações aparecem no histórico de acessos."
+    ]
+  },
+  {
     "version": "2.11.3",
     "date": "2026-12-29",
     "title": "Ajustes melhor distribuídos no computador",

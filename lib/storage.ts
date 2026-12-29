@@ -6,6 +6,7 @@ export interface Storage {
   socialLink(identity:string):Promise<SocialLink|null>;
   socialLinks(owner:string):Promise<SocialLink[]>;
   addSocialLink(link:SocialLink):Promise<boolean>;
+  setSocialLink(owner:string,version:number,account:string,provider:Provider,link:SocialLink|null):Promise<boolean>;
   key(): Promise<string>;
   limit(bucket: string, seconds: number, cap: number): Promise<boolean>;
   load(owner: string, book: boolean): Promise<Row | null>;
@@ -57,6 +58,7 @@ export function postgres(url: string, secret: string): Storage {
     async socialLink(identity) {return (await api("saldo_social_links?identity=eq."+encodeURIComponent(identity)+"&limit=1"))[0]||null;},
     async socialLinks(owner) {return api("saldo_social_links?owner=eq."+encodeURIComponent(owner));},
     async addSocialLink(link) {return (await api("saldo_social_links","POST",link)).length===1;},
+    async setSocialLink(p_owner,p_version,p_account,p_provider,link) {return (await api("rpc/saldo_set_social_link","POST",{p_owner,p_version,p_account,p_provider,p_identity:link?.identity??null,p_email_hash:link?.email_hash??null}))===true;},
     async reminderRows(shard,after) {return api("saldo_accounts?active=eq.true&reminder_enabled=eq.true&owner=like."+shard+"*&owner=gt."+encodeURIComponent(after)+"&select=owner,version,account,book,active&order=owner.asc&limit=100");},
     async remove(p_owner,p_version,p_email) {
       return (await api("rpc/saldo_delete_account","POST",{p_owner,p_version,p_email}))===true;

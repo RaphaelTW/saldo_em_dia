@@ -4143,3 +4143,7 @@ input.p-field.p-field-touch.code {
 .app .backupFileChoice .btn {width:100%;min-height:44px;justify-content:center;gap:8px;white-space:normal}
 .backupFileChoice input[hidden] {display:none!important}
 .backupFileChoice .helper {margin:0}
+
+.linkedActions {display:flex;gap:9px;align-items:center;justify-content:flex-end;flex-wrap:wrap;min-width:0}
+.linkedProvider .linkedActions .btn {min-height:40px;white-space:normal}
+@media(max-width:420px){.linkedProvider {flex-wrap:wrap}.linkedActions {width:100%;justify-content:space-between}}

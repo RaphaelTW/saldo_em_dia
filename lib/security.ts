@@ -1,5 +1,5 @@
 export type SessionInfo = { id: string; device: string; started?: number; ends: number; current: boolean };
-export type AccessEvent = { at: number; event: "login" | "logout" | "revoked" | "blocked" | "password" | "mfa"; device: string };
+export type AccessEvent = { at: number; event: "login" | "logout" | "revoked" | "blocked" | "password" | "mfa" | "mfaDisabled" | "socialUnlinked"; device: string };
 export type FinancialEvent = { at: number; action: "save" | "pay" | "delete" | "duplicate" | "copy" | "addMonth" | "restore" | "saveIncome" | "deleteIncome" | "saveCategory" | "deleteCategory" | "setBudget" | "saveGoal" | "deleteGoal" | "installments" | "saveWallet" | "deleteWallet" | "saveCard" | "deleteCard" | "saveTransfer" | "deleteTransfer" | "payInvoice" | "importRows" | "restoreTrash" | "purgeTrash"; revision: number; added: number; removed: number; changed: number };
 export function deviceLabel(agent: string) {
   const platform = /Android/i.test(agent) ? "Android" : /iPhone|iPad|iPod/i.test(agent) ? "iPhone / iPad" : /Windows/i.test(agent) ? "Windows" : /Macintosh|Mac OS/i.test(agent) ? "Mac" : /Linux/i.test(agent) ? "Linux" : "Outro aparelho";

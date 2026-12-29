@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.12.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.12.0) — Controle dos métodos de acesso
+
+29 de dezembro de 2026
+
+- Desvincule contas sociais com a senha atual e, quando ativo, o código do autenticador. Seus lançamentos são preservados.
+- Desative a autenticação em dois fatores confirmando a senha e um novo código. É possível ativá-la novamente a qualquer momento.
+- As outras sessões são encerradas e as alterações aparecem no histórico de acessos.
+
 ## [v2.11.3](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.11.3) — Ajustes melhor distribuídos no computador
 
 29 de dezembro de 2026

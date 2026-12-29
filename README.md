@@ -179,7 +179,7 @@ Use Node.js 22.13 ou superior. Instale com `npm ci`, execute `npm test` e valide
 
 ## Contas vinculadas
 
-Em **Ajustes → Perfil · Contas vinculadas**, entre primeiro na conta em que estão seus lançamentos, confirme a senha (e o código do autenticador, se ativo) e autorize Google, Discord ou GitHub. O vínculo é confirmado no servidor e o próximo acesso pelo provedor abre o mesmo perfil. Endereços exatamente iguais e verificados também mantêm a conta existente. Não há fusão automática de perfis com senha própria ou alterações financeiras: exporte os dados antes de decidir como reuni-los. Nenhum lançamento é movido ao vincular.
+Em **Ajustes → Perfil · Contas vinculadas**, entre primeiro na conta em que estão seus lançamentos, confirme a senha (e o código do autenticador, se ativo) e autorize Google, Discord ou GitHub. O vínculo é confirmado no servidor e o próximo acesso pelo provedor abre o mesmo perfil. Endereços exatamente iguais e verificados também mantêm a conta existente. Não há fusão automática de perfis com senha própria ou alterações financeiras: exporte os dados antes de decidir como reuni-los. Nenhum lançamento é movido ao vincular. Para desvincular, confirme a senha atual e o código do autenticador, quando ativo. O acesso a este perfil pelo provedor é bloqueado até um novo vínculo explícito; os lançamentos ficam intactos. Para desativar o 2FA, confirme a senha e um código novo do autenticador. Ambas as mudanças encerram as outras sessões e ficam registradas no histórico.
 
 ## Privacidade
 
