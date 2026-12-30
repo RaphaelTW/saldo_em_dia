@@ -30,8 +30,8 @@ const html = source
     </section>
     <!-- PUBLIC_AD_SLOT -->
     <section class="public-section public-faq"`)
-  .replace('  </main>','    <!-- PUBLIC_AD_PREFERENCES -->\n  </main>')
-  .replace('    <a href="__APP_ORIGIN__/login">Acessar minha conta</a>','    <a href="/termos.html">Termos de uso</a>\n    <a href="/privacidade.html">Privacidade</a>\n    <a href="/cookies.html">Cookies e publicidade</a>\n    <a href="__APP_ORIGIN__/login">Acessar minha conta</a>');
+  .replace('    <section class="public-section" aria-labelledby="recursos">','    <!-- PUBLIC_AD_PREFERENCES -->\n    <section class="public-section" aria-labelledby="recursos">')
+  .replace('    <a href="__APP_ORIGIN__/login">Acessar minha conta</a>','    <a href="/termos.html">Termos de uso</a>\n    <a href="/privacidade.html">Privacidade</a>\n    <a href="/cookies.html">Cookies</a>\n    <a href="/#publicidade">Preferências de publicidade</a>\n    <a href="__APP_ORIGIN__/login">Acessar minha conta</a>');
 writeFileSync(new URL("index.html",output),html);
 const css=readFileSync(new URL("app/seo.css",root),"utf8").replace(/^@import.*\n/gm,"");
 writeFileSync(new URL("portal.css",output),css+"\n"+readFileSync(new URL("marketing/portal.css",root),"utf8"));

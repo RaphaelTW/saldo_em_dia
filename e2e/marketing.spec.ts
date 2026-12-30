@@ -26,7 +26,7 @@ test.beforeAll(async({},info)=>{
    const message=new Request(url,{method:req.method,headers:new Headers(req.headers as Record<string,string>),...(req.method==="POST"?{body:Buffer.concat(parts)}:{})});
    Object.assign(message,{cf:{country:"BR"}});
    const result=await handle(message,{
-    ADS_ORIGIN:base,APP_ORIGIN:app,ADS_ENABLED:"true",ADS_APPROVED:"true",COMMERCIAL_HOSTING_CONFIRMED:"true",
+    ADS_ORIGIN:base,APP_ORIGIN:app,ADS_ENABLED:"true",ADS_APPROVED:"true",COMMERCIAL_HOSTING_CONFIRMED:"true",ADS_POLICY_REVIEWED:"true",
     ADS_PUBLISHER_ID:"pub-1111111111111111",ADS_SLOT_ID:"1234567890",PRIVACY_CONTACT_EMAIL:"privacidade@example.test",
     ASSETS:{fetch:async(request:Request)=>new Response(readFileSync("dist-marketing/"+(new URL(request.url).pathname==="/"?"index.html":new URL(request.url).pathname.slice(1)+".html"),"utf8"))}
    });
@@ -54,6 +54,12 @@ for(const width of [360,768,1440]){
    return route.abort();
   });
   await page.goto(base+"/");
+  await expect(page.getByRole("link",{name:"Começar gratuitamente"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Rejeitar publicidade"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Aceitar publicidade"})).toBeVisible();
+  const controls=await page.locator(".public-consent form").evaluate(el=>Array.from(el.querySelectorAll("button")).map(b=>({height:b.getBoundingClientRect().height,style:getComputedStyle(b).backgroundColor})));
+  expect(controls.every(c=>c.height>=44)).toBe(true);
+  expect(new Set(controls.map(c=>c.style)).size).toBe(1);
   await expect(page.getByRole("heading",{name:"Preferências de publicidade"})).toBeVisible();
   expect(calls).toBe(0);
   await expect(page.locator("ins.adsbygoogle")).toHaveCount(0);
@@ -70,10 +76,16 @@ for(const width of [360,768,1440]){
   expect(overlap).toEqual({inside:true,nonOverlap:true,overflow:false});
   await page.emulateMedia({colorScheme:"dark"});
   await expect(page.locator(".public-ad")).toBeVisible();
-  await page.getByRole("button",{name:"Rejeitar publicidade"}).click();
+  await page.getByRole("button",{name:"Revogar autorização"}).click();
   await expect(page.locator("ins.adsbygoogle")).toHaveCount(0);
   await page.reload();
   await expect(page.locator("ins.adsbygoogle")).toHaveCount(0);
+  expect(calls).toBe(1);
+  await expect(page.getByText("Sua rejeição é lembrada")).toBeVisible();
+  await page.getByRole("link",{name:"Cookies",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Política de cookies"})).toBeVisible();
+  await page.getByRole("link",{name:"Preferências de publicidade",exact:true}).click();
+  await expect(page.getByText("Sua rejeição é lembrada")).toBeVisible();
   expect(calls).toBe(1);
   await expect(page.getByRole("link",{name:"Começar gratuitamente"})).toHaveAttribute("href",app+"/login");
  });

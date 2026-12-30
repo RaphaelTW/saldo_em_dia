@@ -3,7 +3,7 @@
 .public-guide h3{margin:0 0 10px;font-size:1.1rem}
 .public-guide p{margin:0;color:var(--muted)}
 .public-ad{min-width:0;overflow-wrap:anywhere;text-align:center;padding-top:0;padding-bottom:0}
-.public-ad .adsbygoogle{display:block;width:100%;min-width:0}
+.public-ad .adsbygoogle{display:block;width:100%;max-width:970px;min-width:0;margin-inline:auto}
 .public-ad:has(ins[data-ad-status="filled"]){padding-top:24px;padding-bottom:24px}
 .public-ad .ad-label{display:none;font-size:.78rem;color:var(--muted);margin:0 0 8px}
 .public-ad:has(ins[data-ad-status="filled"]) .ad-label{display:block}
@@ -20,3 +20,14 @@ ins.adsbygoogle[data-ad-status="unfilled"]{display:none!important}
 .public-legal h2{font-size:1.2rem;margin:28px 0 8px}
 .public-legal p,.public-legal li{color:var(--muted)}
 @media(max-width:480px){.public-ad{padding-inline:16px}.public-consent button{flex-basis:100%}}
+
+/* Preferências no fluxo da página, sem modal, overlay ou controle sobre o anúncio. */
+.public-preferences{padding-block:12px 20px;scroll-margin-top:16px}
+.public-consent h2{font-size:1.15rem;letter-spacing:-.02em}
+.public-consent-status{font-size:.9rem}
+.public-consent-status strong{color:var(--ink)}
+.public-consent button:hover{border-color:var(--accent)}
+.public-consent button:active{background:var(--soft)}
+.public-consent .public-consent-links{font-size:.88rem;margin:14px 0 0}
+.public-consent .public-consent-links a{display:inline-block;min-height:24px}
+.public-consent details summary{font-weight:650;cursor:pointer;color:var(--accent);min-height:44px;padding:10px 0}.public-consent details[open] summary{margin-bottom:8px}

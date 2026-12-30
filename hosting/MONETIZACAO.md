@@ -4,7 +4,7 @@
 - A produção atual continua intacta na Vercel Hobby: não ativar publicidade nem contratar plano.
 - Cloudflare Pages Free é a opção proposta (ativos estáticos gratuitos, Functions compartilham a franquia de 100 mil solicitações por dia do Workers Free). Confira os termos e a cota no painel antes do corte.
 - Dois projetos e duas origens diferentes: aplicativo privado (dist/) e portal público (dist-marketing/). O portal não contém API, JavaScript financeiro, cookies de sessão, service worker ou dados de conta. Não é hospedado no mesmo endereço do aplicativo.
-- Nenhum anúncio é exibido no login, confirmação, OAuth, demonstração, formulários, PWA ou dashboard. Banner único no fluxo do portal, após conteúdo editorial. Não usar anúncios automáticos, fixos, intersticiais, vídeos, pop-ups ou recarga por tempo/login. Não adicionar botão X manipulando o bloco Google. A preferência rejeitada persiste 180 dias, sem perda de acesso.
+- Nenhum anúncio é exibido no login, confirmação, OAuth, demonstração, formulários, PWA ou dashboard. Banner único no fluxo do portal, após conteúdo editorial. Não usar anúncios automáticos, fixos, intersticiais, vídeos, pop-ups ou recarga por tempo/login. Não adicionar botão X manipulando o bloco Google. A preferência de consentimento/rejeição persiste por até 180 dias, sem perda de acesso. Revogação por formulário independente, sem manipular o bloco do Google. A versão 2 invalida autorizações anteriores, mas respeita rejeições v1.
 - Fora do Brasil ou quando a região é desconhecida, não fazer chamadas publicitárias. Uma futura expansão exige avaliar requisitos locais, inclusive CMP certificada pelo Google onde aplicável.
 
 ## Hospedagem em homologação (sem trocar a URL atual)
@@ -20,12 +20,12 @@
 - Testar o novo aplicativo com conta de teste autorizada, então redirecionar a origem antiga após validação. Não alterar o site atual nem desativar Vercel antes do aceite dos testes. Guardar possibilidade de rollback, mantendo configuração anterior até o fim da transição. Não ativar monetização enquanto o hospedador comercial não estiver confirmado.
 
 ## Conta Google AdSense e verificação
-1. O proprietário entra em https://adsense.google.com/ com a conta Google escolhida. Verificar se já existe uma conta AdSense; não criar duplicada. Revisar termos e preencher dados legais, de pagamento, tributários e verificação solicitados pessoalmente.
+1. A inscrição gratuita para sites foi concluída na conta AdSense já existente (YouTube). Não criar duplicada. O proprietário deve confirmar informações legais, de pagamento, tributárias e verificação quando solicitadas. Nenhum site foi adicionado ainda.
 2. Adicionar a URL do portal público na seção Sites, verificar elegibilidade e propriedade. Criar um bloco Display responsivo manual; desativar Auto ads, âncoras/vinhetas e personalização de anúncios em configurações de veiculação. A conta deve aplicar não personalização também no painel do Google, além do sinal no código.
 3. Configurar `ADS_PUBLISHER_ID=pub-<16 dígitos reais>` (sem ca-) e `ADS_SLOT_ID=<ID real da unidade>`. Nenhuma chave falsa em produção. O Worker responde /ads.txt com o ID legítimo somente na origem configurada. Verificar a resposta text/plain, sem redirect/HTML; inserir a entrada indicada pelo próprio AdSense se os detalhes forem diferentes.
 4. Publicar canal privado real de atendimento aos titulares em `PRIVACY_CONTACT_EMAIL`, validar termos e política com o controlador, inclusive retenção, parceiros, transferências internacionais e contato. Revisar a configuração de consentimento/território, requisitos do Google, e validar políticas antes de ativar.
 5. Solicitar revisão do site no painel e aguardar Ready/aprovado. Adicionar conteúdo editorial original conforme necessário; não há promessa de aprovação.
-6. Só após aprovação, testes reais e hospedagem comercial confirmada, configurar `ADS_APPROVED=true`, `COMMERCIAL_HOSTING_CONFIRMED=true`, `ADS_ENABLED=true` no portal público. Para desligar, definir `ADS_ENABLED=false`. Nenhum anúncio é requisitado sem consentimento expresso, sem BR ou em URL divergente.
+6. Só após aprovação, testes reais e hospedagem comercial confirmada, configurar `ADS_APPROVED=true`, `COMMERCIAL_HOSTING_CONFIRMED=true`, `ADS_POLICY_REVIEWED=true` (confirmação da política publicada, canal de contato privado, consentimento, retenção, transferências, anúncios não personalizados e Auto ads desativados no painel), `ADS_ENABLED=true` no portal público. Para desligar, definir `ADS_ENABLED=false`. Nenhum anúncio é requisitado sem consentimento expresso, sem BR ou em URL divergente.
 
 ## Testes
 - `npm run versions:sync`, `npm test`, `npm run build`, `npm run build:marketing`, `npm run build:cloudflare-app`.
@@ -38,6 +38,8 @@
 - https://developers.cloudflare.com/pages/functions/pricing/
 - https://developers.cloudflare.com/pages/functions/advanced-mode/
 - https://support.google.com/adsense/answer/1346295
+- https://support.google.com/adsense/answer/1354736
+- https://support.google.com/adsense/answer/9042142
 - https://support.google.com/adsense/answer/16283098
 - https://support.google.com/adsense/answer/9956024
 - https://support.google.com/adsense/answer/10762946

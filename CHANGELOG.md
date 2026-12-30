@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.17.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.17.1) — Mais controle de privacidade e publicidade
+
+30 de dezembro de 2026
+
+- A autorização de publicidade é independente do aplicativo e pode ser recusada ou revogada no portal público.
+- O portal respeita sua escolha por até 180 dias e mantém a área financeira livre de anúncios.
+- A publicidade fica desativada até a revisão de privacidade, aprovação do Google e validação da hospedagem.
+
 ## [v2.17.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.17.0) — Privacidade e preparação de publicidade
 
 30 de dezembro de 2026

@@ -1,6 +1,7 @@
 // Cloudflare Pages Advanced Mode. Nenhuma rota ou credencial do aplicativo financeiro é publicada aqui.
 const COOKIE="__Host-saldo-publicidade";
-const YES="allow-v1", NO="reject-v1";
+// Uma mudança de finalidade ou fornecedores exige nova autorização. Rejeições anteriores são respeitadas.
+const YES="allow-v2", NO="reject-v2";
 const APP_FALLBACK="https://saldo-em-dia-raphaeltw.vercel.app";
 const PRIVATE_CSP="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const PUBLIC_HEADERS={
@@ -21,25 +22,42 @@ function settings(url,env){
  const publisher=/^pub-\d{16}$/.test(env.ADS_PUBLISHER_ID||"")?env.ADS_PUBLISHER_ID:"";
  const slot=/^\d{1,16}$/.test(env.ADS_SLOT_ID||"")?env.ADS_SLOT_ID:"";
  const privacyEmail=/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(env.PRIVACY_CONTACT_EMAIL||"")?env.PRIVACY_CONTACT_EMAIL:"";
- const separate=publicOrigin===url.origin&&publicOrigin!==appOrigin;
+ const separate=publicOrigin===url.origin&&new URL(publicOrigin).hostname!==new URL(appOrigin).hostname;
  return {appOrigin,publisher,slot,separate,privacyEmail,enabled:!!(separate&&publisher&&slot&&privacyEmail&&
-  env.ADS_ENABLED==="true"&&env.ADS_APPROVED==="true"&&env.COMMERCIAL_HOSTING_CONFIRMED==="true"&&
+  env.ADS_ENABLED==="true"&&env.ADS_APPROVED==="true"&&env.COMMERCIAL_HOSTING_CONFIRMED==="true"&&env.ADS_POLICY_REVIEWED==="true"&&
   origin(env.APP_ORIGIN)&&!new URL(appOrigin).hostname.endsWith(".vercel.app"))};
 }
-function preference(req){return (req.headers.get("cookie")||"").split(";").map(v=>v.trim()).find(v=>v.startsWith(COOKIE+"="))?.slice(COOKIE.length+1)||"";}
+function preference(req){
+ const values=(req.headers.get("cookie")||"").split(";").map(v=>v.trim()).filter(v=>v.startsWith(COOKIE+"=")).map(v=>v.slice(COOKIE.length+1));
+ if(values.length!==1)return "";
+ if(values[0]===NO||values[0]==="reject-v1")return NO;
+ return values[0]===YES?YES:"";
+}
 function response(body,status=200,headers={}){
  return new Response(body,{status,headers:{...PUBLIC_HEADERS,...headers}});
 }
-function consentForm(current){
- return `<section class="public-section" id="publicidade"><div class="public-consent">
-  <h2>Preferências de publicidade</h2><p>Se você autorizar, o Google AdSense poderá utilizar cookies e identificadores para exibir anúncios não personalizados, limitar repetições, medir resultados e combater fraude. Escolher não aceitar não muda o acesso gratuito. Você pode alterar sua escolha aqui a qualquer momento.</p>
-  <p>Publicidade: <strong>${current===YES?"autorizada":current===NO?"rejeitada":"não autorizada"}</strong>. <a href="/cookies.html">Saiba mais sobre cookies</a>.</p>
-  <form action="/preferencias-publicidade" method="post"><button name="choice" value="accept" type="submit">Aceitar publicidade</button><button name="choice" value="reject" type="submit">Rejeitar publicidade</button></form>
+function consentForm(current,eligible){
+ const active=current===YES;
+ const status=active?"Autorizada":current===NO?"Rejeitada":"Não autorizada";
+ const button=(choice,label)=>`<button name="choice" value="${choice}" type="submit">${label}</button>`;
+ const explanation=`<p>Com sua autorização, o Google AdSense usa cookies e identificadores para anúncios não personalizados, medição, limite de frequência e prevenção de fraude. A escolha vale por até 180 dias neste navegador. Recusar não limita o acesso gratuito.</p>`;
+ const form=(controls)=>`<form action="/preferencias-publicidade" method="post">${controls}</form>`;
+ const accept=button("accept","Aceitar publicidade"),reject=button("reject","Rejeitar publicidade");
+ const choices=active
+  ?`<p>Você pode revogar a autorização agora, sem perder acesso ao aplicativo.</p>${form(button("reject","Revogar autorização"))}`
+  :current===NO
+    ?`<p>Sua rejeição é lembrada por até 180 dias neste navegador.</p>${eligible?`<details><summary>Alterar escolha</summary>${explanation}${form(accept+reject)}</details>`:""}`
+    :eligible?explanation+form(accept+reject):"<p>Nenhum anúncio é carregado. O aplicativo continua gratuito.</p>";
+ return `<section class="public-section public-preferences" id="publicidade" aria-labelledby="publicidade-titulo"><div class="public-consent">
+  <h2 id="publicidade-titulo">Preferências de publicidade</h2>
+  <p class="public-consent-status">Publicidade: <strong>${status}</strong>${!eligible?" · Indisponível neste momento":""}.</p>
+  ${choices}
+  <p class="public-consent-links"><a href="/cookies.html">Detalhes dos cookies</a> · <a href="/privacidade.html">Privacidade e seus direitos</a></p>
  </div></section>`;
 }
 function banner(cfg,nonce){
  return `<aside class="public-section public-ad" aria-label="Publicidade"><span class="ad-label">Publicidade</span>
- <ins class="adsbygoogle" style="display:block" data-ad-client="ca-${cfg.publisher}" data-ad-slot="${cfg.slot}" data-ad-format="auto" data-full-width-responsive="true"></ins>
+ <ins class="adsbygoogle" style="display:block" data-ad-client="ca-${cfg.publisher}" data-ad-slot="${cfg.slot}" data-ad-format="horizontal" data-full-width-responsive="true"></ins>
  <script nonce="${nonce}">window.adsbygoogle=window.adsbygoogle||[];window.adsbygoogle.requestNonPersonalizedAds=1;</script>
  <script nonce="${nonce}" async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-${cfg.publisher}" crossorigin="anonymous"></script>
  <script nonce="${nonce}">(window.adsbygoogle=window.adsbygoogle||[]).push({});</script>
@@ -87,7 +105,7 @@ export async function handle(request,env){
  // Nonce novo e não cacheável a cada resposta; não há timer de atualização.
  const nonce=crypto.randomUUID().replaceAll("-","");
  html=html.replace("<!-- PUBLIC_AD_SLOT -->",ads?banner(cfg,nonce):"")
-  .replace("<!-- PUBLIC_AD_PREFERENCES -->",home&&(eligible||current===YES)?consentForm(current):"");
+  .replace("<!-- PUBLIC_AD_PREFERENCES -->",home?consentForm(current,eligible):"");
  return response(request.method==="HEAD"?null:html,200,{
   "Content-Type":"text/html; charset=utf-8",
   ...(ads?{"Content-Security-Policy":adCsp(nonce)}:{}),

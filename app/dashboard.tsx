@@ -928,7 +928,7 @@ export default function Dashboard() {
           <div className="stack">
             <p>
               O acesso usa cookies essenciais. Você escolhe quais preferências o Saldo em Dia pode guardar
-              neste navegador.
+              neste navegador. O aplicativo não usa cookies de publicidade.
             </p>
             <div className="spread lineRow">
               <span>Salvar tema</span>
@@ -986,7 +986,7 @@ export default function Dashboard() {
             <p>Ao entrar com Google, Discord, GitHub, Facebook ou LinkedIn, quando disponíveis, o provedor escolhido confirma a identidade da conta social e o Cloudflare Turnstile realiza a verificação contra automação. Esses provedores recebem dados técnicos necessários à operação; não enviamos seus lançamentos a eles. Lembretes opcionais enviam somente um aviso genérico ao aparelho autorizado. <a href="/privacidade.html" target="_blank" rel="noopener noreferrer">Consulte a política de privacidade e a exclusão de dados.</a></p>
             <p>
               Cookies essenciais mantêm as sessões. Com sua autorização, este aparelho lembra o tema e o menu.
-              Não exibimos anúncios nem carregamos rastreadores publicitários no aplicativo. Um portal público separado poderá oferecer publicidade não personalizada mediante autorização específica; recusar anúncios não altera nenhuma funcionalidade. Não compartilhamos seus lançamentos com anunciantes. Ao ativar notificações, o serviço do navegador recebe
+              Não exibimos anúncios nem carregamos rastreadores publicitários no aplicativo. Um portal público separado poderá oferecer publicidade não personalizada mediante autorização específica; recusar ou revogar anúncios não altera nenhuma funcionalidade. Aceitar estes termos ou salvar tema e menu não autoriza publicidade no portal. Não compartilhamos seus lançamentos com anunciantes. Ao ativar notificações, o serviço do navegador recebe
               mensagens cifradas para entregar códigos de recuperação. Não compartilhe seus códigos.
             </p>
             <Button kind="primary" onClick={() => showDetails(false)}>
