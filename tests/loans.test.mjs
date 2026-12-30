@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {empty,applyOp,monthlyBalance,loanRemaining,backupArchive,parseBackup,financialEvent} from "../lib/ledger.ts";
+import {walletBalance,accumulated} from "../lib/accounts.ts";
+const initial={name:"Empréstimo fictício",date:"2026-12-10",due:"2027-01-10",cents:10000,direction:"lent",cash:true};
+test("Empréstimo feito e devoluções parciais movimentam saldo, mas não receitas ou despesas",()=>{
+ let l=applyOp(empty(),{op:"saveWallet",wallet:{name:"Reserva fictícia",opening:20000,kind:"reserve",start:"2026-12"}});
+ const w=l.wallets[0];l=applyOp(l,{op:"saveLoan",loan:{...initial,walletId:w.id}});
+ const id=l.loans[0].id;
+ assert.equal(monthlyBalance(l,"2026-12").cash,-10000);
+ assert.equal(monthlyBalance(l,"2026-12").cost,0);
+ assert.equal(walletBalance(l,w,"2026-12").balance,10000);
+ l=applyOp(l,{op:"loanPayment",id,payment:{date:"2027-01-10",cents:3000}});
+ assert.equal(loanRemaining(l.loans[0]),7000);
+ assert.equal(monthlyBalance(l,"2027-01").cash,3000);
+ assert.equal(monthlyBalance(l,"2027-01").revenue,0);
+ assert.equal(walletBalance(l,w,"2027-01").balance,13000);
+ assert.equal(accumulated(l,"2027-01").realized,-7000);
+ l=applyOp(l,{op:"loanPayment",id,payment:{date:"2027-02-10",cents:7000}});
+ assert.equal(loanRemaining(l.loans[0]),0);assert.equal(accumulated(l,"2027-02").realized,0);
+ assert.throws(()=>applyOp(l,{op:"loanPayment",id,payment:{date:"2027-02-11",cents:1}}));
+ assert.throws(()=>applyOp(l,{op:"deleteWallet",id:w.id}));
+ const paymentId=l.loans[0].payments[1].id;
+ const next=applyOp(l,{op:"removeLoanPayment",id,paymentId});
+ assert.equal(loanRemaining(next.loans[0]),7000);
+ assert.equal(financialEvent(l,next,"removeLoanPayment",3,100).changed,1);
+});
+test("Dinheiro recebido, opção só acompanhamento e alteração de saldo",()=>{
+ let l=applyOp(empty(),{op:"saveLoan",loan:{...initial,direction:"borrowed",cash:false}});const id=l.loans[0].id;
+ l=applyOp(l,{op:"loanPayment",id,payment:{date:"2027-01-10",cents:4000}});
+ assert.equal(monthlyBalance(l,"2026-12").cash,0);
+ assert.equal(monthlyBalance(l,"2027-01").cash,0);
+ l=applyOp(l,{op:"saveLoan",id,loan:{...initial,direction:"borrowed",cash:true}});
+ assert.equal(monthlyBalance(l,"2026-12").cash,10000);assert.equal(monthlyBalance(l,"2027-01").cash,-4000);
+ assert.equal(loanRemaining(l.loans[0]),6000);
+ const deleted=applyOp(l,{op:"deleteLoan",id});
+ assert.equal(monthlyBalance(deleted,"2026-12").cash,0);
+});
+test("Validação de empréstimos e backups rejeita valores, datas e vínculos inválidos",()=>{
+ const l=applyOp(empty(),{op:"saveLoan",loan:initial}),id=l.loans[0].id;
+ for(const loan of [{...initial,due:"2026-11-10"},{...initial,cents:0},{...initial,walletId:"unknown"},{...initial,name:"x@example.com"}])assert.throws(()=>applyOp(empty(),{op:"saveLoan",loan}));
+ assert.throws(()=>applyOp(l,{op:"loanPayment",id,payment:{date:"2026-12-01",cents:100}}));
+ const paid=applyOp(l,{op:"loanPayment",id,payment:{date:"2027-01-01",cents:1000}});
+ assert.throws(()=>applyOp(paid,{op:"saveLoan",id,loan:{...initial,cents:999}}));
+ assert.deepEqual(parseBackup(backupArchive(paid)).ledger,paid);
+ assert.throws(()=>parseBackup(backupArchive({...paid,loans:[{...paid.loans[0],cents:999}]})));
+ assert.doesNotThrow(()=>parseBackup(backupArchive(empty())));
+});

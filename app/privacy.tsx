@@ -81,7 +81,7 @@ export function Privacy({account,call}:{account:Access;call:Call}) {
     </Modal>}
     {archive&&<Modal title="Restaurar backup" close={()=>{reset();setError("");}} busy={busy}>
       <form className="stack" onSubmit={restore}>
-        <p>O arquivo contém <strong>{archive.ledger.entries.length} despesas</strong> em <strong>{archive.ledger.months.length} meses</strong>. A restauração substitui os lançamentos, metas, categorias e orçamentos atuais. Baixe um backup antes de continuar.</p>
+        <p>O arquivo contém <strong>{archive.ledger.entries.length} despesas</strong> em <strong>{archive.ledger.months.length} meses</strong>, além de {archive.ledger.incomes?.length||0} receitas e {archive.ledger.loans?.length||0} empréstimos. A restauração substitui todos os registros financeiros atuais, incluindo etiquetas, carteiras, metas e orçamentos. Baixe um backup antes de continuar.</p>
         <label>Senha atual<input className="p-field p-field-touch" autoComplete="current-password" type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
         {account.mfaEnabled&&<label>Código do autenticador<input className="p-field p-field-touch" autoComplete="one-time-code" inputMode="numeric" maxLength={6} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))}/></label>}
         <label>Digite RESTAURAR<input className="p-field p-field-touch" autoComplete="off" value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label>

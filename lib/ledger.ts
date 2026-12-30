@@ -160,6 +160,22 @@ export type WalletAccount=z.infer<typeof walletSchema>;
 export type CreditCardAccount=z.infer<typeof cardSchema>;
 export type Transfer=z.infer<typeof transferSchema>;
 
+const loanFields=z.object({name:safeName,direction:z.enum(["lent","borrowed"]),date:z.string().refine(isDate),cents:positiveCents,due:z.string().refine(isDate).optional(),cash:z.boolean(),walletId:id.nullable().optional()}).strict();
+const loanPaymentFields=z.object({date:z.string().refine(isDate),cents:positiveCents}).strict();
+const loanPaymentSchema=loanPaymentFields.extend({id}).strict();
+const loanSchema=loanFields.extend({id,payments:z.array(loanPaymentSchema).max(100)}).strict();
+export type Loan=z.infer<typeof loanSchema>;
+export const loanPaid=(l:Loan)=>l.payments.reduce((n,p)=>n+p.cents,0);
+export const loanRemaining=(l:Loan)=>l.cents-loanPaid(l);
+function validLoan(l:Loan){
+  return (!l.due||l.due>=l.date)&&loanPaid(l)<=l.cents&&l.payments.every(p=>p.date>=l.date)&&new Set(l.payments.map(p=>p.id)).size===l.payments.length&&(!l.walletId||l.cash);
+}
+export function loanMovements(ledger:Ledger){
+  return (ledger.loans||[]).filter(l=>l.cash).flatMap(l=>{
+    const sign=l.direction==="lent"?-1:1;
+    return [{date:l.date,cents:l.cents*sign,walletId:l.walletId},...l.payments.map(p=>({date:p.date,cents:-sign*p.cents,walletId:l.walletId}))];
+  });
+}
 const installmentSchema=z.object({index:z.number().int().min(1).max(36),total:z.number().int().min(2).max(36)}).strict().refine(x=>x.index<=x.total);
 export type Income=z.infer<typeof incomeSchema>;
 export type Budget=z.infer<typeof budgetSchema>;
@@ -195,6 +211,10 @@ export const command = z.discriminatedUnion("op", [
   z.object({op:z.literal("payInvoice"),id,month:z.string().refine(isMonth),paid:z.boolean()}).strict(),
   z.object({op:z.literal("saveIncome"),id:id.optional(),income:incomeFields,repeat:repeat.optional()}).strict(),
   z.object({op:z.literal("deleteIncome"),id}).strict(),
+  z.object({op:z.literal("saveLoan"),id:id.optional(),loan:loanFields}).strict(),
+  z.object({op:z.literal("deleteLoan"),id}).strict(),
+  z.object({op:z.literal("loanPayment"),id,payment:loanPaymentFields}).strict(),
+  z.object({op:z.literal("removeLoanPayment"),id,paymentId:id}).strict(),
   z.object({op:z.literal("saveTag"),name:tagName,previous:tagName.optional()}).strict(),
   z.object({op:z.literal("deleteTag"),name:tagName}).strict(),
   z.object({op:z.literal("saveCategory"),category:customCategory,previous:categoryName.optional()}).strict(),
@@ -223,7 +243,7 @@ export type Plan = Pick<Fields, "name" | "category" | "split" | "cents" | "walle
   until?: string;
 };
 export type Trashed = {id:string;removedAt:number;kind:"expense";entry:Entry}|{id:string;removedAt:number;kind:"income";income:Income};
-export type Ledger = { trash?:Trashed[]; months: string[]; entries: Entry[]; plans?: Plan[]; incomes?:Income[]; customCategories?:CustomCategory[]; customTags?:string[]; budgets?:Budget[]; goals?:Goal[]; wallets?:WalletAccount[]; cards?:CreditCardAccount[]; transfers?:Transfer[] };
+export type Ledger = { trash?:Trashed[]; months: string[]; entries: Entry[]; plans?: Plan[]; incomes?:Income[]; customCategories?:CustomCategory[]; customTags?:string[]; loans?:Loan[]; budgets?:Budget[]; goals?:Goal[]; wallets?:WalletAccount[]; cards?:CreditCardAccount[]; transfers?:Transfer[] };
 export function empty(): Ledger {
   return { months: Array.from({ length: 13 }, (_, i) => increment("2026-12", i)), entries: [] };
 }
@@ -291,7 +311,7 @@ const trashSchema=z.discriminatedUnion("kind",[z.object({id,removedAt:z.number()
 const archiveSchema = z.object({
   format:z.literal("saldo-em-dia-backup"), version:z.union([z.literal(1),z.literal(2)]), exportedAt:z.string().datetime(),
   ledger:z.object({trash:z.array(trashSchema).max(500).optional(),months:z.array(z.string().refine(isMonth)).min(1).max(3600),
-    entries:z.array(backupEntry).max(12000), plans:z.array(backupPlan).max(12000).optional(),incomes:z.array(incomeSchema).max(12000).optional(),customCategories:z.array(customCategory).max(50).optional(),customTags:z.array(tagName).max(50).optional(),budgets:z.array(budgetSchema).max(3600).optional(),goals:z.array(goalSchema).max(100).optional(),wallets:z.array(walletSchema).max(50).optional(),cards:z.array(cardSchema).max(50).optional(),transfers:z.array(transferSchema).max(12000).optional()}).strict(),
+    entries:z.array(backupEntry).max(12000), plans:z.array(backupPlan).max(12000).optional(),incomes:z.array(incomeSchema).max(12000).optional(),customCategories:z.array(customCategory).max(50).optional(),customTags:z.array(tagName).max(50).optional(),loans:z.array(loanSchema).max(100).optional(),budgets:z.array(budgetSchema).max(3600).optional(),goals:z.array(goalSchema).max(100).optional(),wallets:z.array(walletSchema).max(50).optional(),cards:z.array(cardSchema).max(50).optional(),transfers:z.array(transferSchema).max(12000).optional()}).strict(),
 }).strict();
 export type BackupArchive = z.infer<typeof archiveSchema>;
 export function backupArchive(ledger:Ledger): BackupArchive {
@@ -321,6 +341,7 @@ export function parseBackup(raw:unknown): BackupArchive {
   const walletIds=new Set((l.wallets||[]).map(w=>w.id)),cardIds=new Set((l.cards||[]).map(c=>c.id));
   if(walletIds.size!==(l.wallets||[]).length||cardIds.size!==(l.cards||[]).length||!unique((l.transfers||[]).map(t=>t.id)))throw invalid();
   if([...l.entries,...(l.plans||[])].some(e=>(e.walletId&&!walletIds.has(e.walletId))||(e.cardId&&!cardIds.has(e.cardId)))||(l.incomes||[]).some(e=>e.walletId&&!walletIds.has(e.walletId))||(l.transfers||[]).some(t=>!walletIds.has(t.from)||!walletIds.has(t.to)||!months.has(t.date.slice(0,7))))throw invalid();
+  if(!unique((l.loans||[]).map(x=>x.id))||(l.loans||[]).some(x=>!validLoan(x)||!months.has(x.date.slice(0,7))||x.payments.some(p=>!months.has(p.date.slice(0,7)))||(x.walletId&&!l.wallets?.some(w=>w.id===x.walletId&&w.start<=x.date.slice(0,7)))))throw invalid();
   const tags = l.customTags||[];
   if(!unique(tags.map(tagKey))||[...l.entries,...(l.incomes||[]),...(l.plans||[]),...(l.trash||[]).map(t=>t.kind==="expense"?t.entry:t.income)].some(e=>e.tags?.some(t=>!tags.includes(t))))throw invalid();
   l.months.sort();
@@ -330,6 +351,7 @@ export function financialEvent(before: Ledger, after: Ledger, action: FinancialE
   const records=(l:Ledger):[string,unknown][]=>[
     ...l.entries.map(e=>["expense:"+e.id,e] as [string,unknown]),
     ...(l.incomes||[]).map(e=>["income:"+e.id,e] as [string,unknown]),
+    ...(l.loans||[]).map(e=>["loan:"+e.id,e] as [string,unknown]),
     ...(l.customTags||[]).map(e=>["tag:"+e,e] as [string,unknown]),
     ...(l.customCategories||[]).map(e=>["category:"+e.name,e] as [string,unknown]),
     ...(l.budgets||[]).map(e=>["budget:"+e.month+"@"+e.category,e] as [string,unknown]),
@@ -371,7 +393,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     plans = ledger.plans?.slice() || [],
     incomes = (ledger.incomes||[]).slice(), customCategories=(ledger.customCategories||[]).slice(),
     budgets=(ledger.budgets||[]).slice(), goals=(ledger.goals||[]).slice(), wallets=(ledger.wallets||[]).slice(), cards=(ledger.cards||[]).slice(), transfers=(ledger.transfers||[]).slice();
-  let trash=(ledger.trash||[]).slice(), customTags=(ledger.customTags||[]).slice();
+  let trash=(ledger.trash||[]).slice(), customTags=(ledger.customTags||[]).slice(), loans=(ledger.loans||[]).slice();
   const validTags=(e:{tags?:string[]})=>{if(e.tags?.some(t=>!customTags.includes(t)))throw new InputError(changeProblems.tags);};
   const validateLinks=(e:{walletId?:string|null;cardId?:string|null})=>{if(e.walletId&&!wallets.some(w=>w.id===e.walletId))throw new InputError("Escolha uma carteira existente.");if(e.cardId&&!cards.some(w=>w.id===e.cardId))throw new InputError("Escolha um cartão existente.");};
   const validCategory=(name:string)=> {if(!allCategories({ ...ledger,customCategories }).includes(name))throw new InputError(changeProblems.category);};
@@ -429,7 +451,9 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
       const i=c.id?wallets.findIndex(w=>w.id===c.id):-1;
       if(c.id&&i<0)throw new InputError("Carteira não encontrada.");
       if(wallets.some((w,j)=>j!==i&&w.name.toLocaleLowerCase("pt-BR")===c.wallet.name.toLocaleLowerCase("pt-BR")))throw new InputError("Já existe uma carteira com esse nome.");
-      const w={...c.wallet,id:c.id||crypto.randomUUID()};addMonth(w.start);
+      const w={...c.wallet,id:c.id||crypto.randomUUID()};
+      if(loans.some(l=>l.walletId===w.id&&l.date.slice(0,7)<w.start))throw new InputError("A carteira começa depois de um empréstimo vinculado.");
+      addMonth(w.start);
       if(i<0)wallets.push(w);else wallets[i]=w;
     }else{
       const i=c.id?cards.findIndex(w=>w.id===c.id):-1;
@@ -440,7 +464,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     }
   }else if(c.op==="deleteWallet"){
     if(!wallets.some(w=>w.id===c.id))throw new InputError("Carteira não encontrada.");
-    if([...entries,...plans,...incomes].some(e=>e.walletId===c.id)||transfers.some(t=>t.from===c.id||t.to===c.id))throw new InputError("Remova os vínculos e transferências desta carteira antes de excluí-la.");
+    if([...entries,...plans,...incomes].some(e=>e.walletId===c.id)||transfers.some(t=>t.from===c.id||t.to===c.id)||loans.some(l=>l.walletId===c.id))throw new InputError("Remova os vínculos e transferências desta carteira antes de excluí-la.");
     wallets=wallets.filter(w=>w.id!==c.id);
   }else if(c.op==="deleteCard"){
     if(!cards.some(w=>w.id===c.id))throw new InputError("Cartão não encontrado.");
@@ -471,6 +495,28 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
   } else if(c.op==="deleteIncome") {
     if(!incomes.some(e=>e.id===c.id))throw new InputError("Receita não encontrada.");
     incomes=incomes.filter(e=>e.id!==c.id);
+  } else if(c.op==="saveLoan"||c.op==="deleteLoan"||c.op==="loanPayment"||c.op==="removeLoanPayment") {
+    const i=c.id?loans.findIndex(l=>l.id===c.id):-1;
+    if(c.id&&i<0)throw new InputError("Empréstimo não encontrado.");
+    if(c.op==="saveLoan"){
+      const loan:Loan={...c.loan,id:c.id||crypto.randomUUID(),payments:i>=0?loans[i].payments:[]};
+      if(!validLoan(loan))throw new InputError("Confira o vencimento, a data e os valores já devolvidos.");
+      if(loan.walletId&&!wallets.some(w=>w.id===loan.walletId&&w.start<=loan.date.slice(0,7)))throw new InputError("Escolha uma carteira disponível na data.");
+      addMonth(loan.date.slice(0,7));
+      if(i<0){if(loans.length>=100)throw new InputError("Limite de 100 empréstimos.");loans.push(loan);}else loans[i]=loan;
+    }else if(c.op==="deleteLoan")loans.splice(i,1);
+    else if(c.op==="loanPayment"){
+      const loan=loans[i];
+      if(c.payment.date<loan.date)throw new InputError("A devolução não pode ocorrer antes do empréstimo.");
+      if(c.payment.cents>loanRemaining(loan))throw new InputError("O valor excede o saldo restante do empréstimo.");
+      if(loan.payments.length>=100)throw new InputError("Limite de 100 devoluções neste empréstimo.");
+      addMonth(c.payment.date.slice(0,7));
+      loans[i]={...loan,payments:[...loan.payments,{...c.payment,id:crypto.randomUUID()}]};
+    }else{
+      const loan=loans[i];
+      if(!loan.payments.some(p=>p.id===c.paymentId))throw new InputError("Devolução não encontrada.");
+      loans[i]={...loan,payments:loan.payments.filter(p=>p.id!==c.paymentId)};
+    }
   } else if(c.op==="saveTag"||c.op==="deleteTag") {
     const old=c.op==="saveTag"?c.previous:c.name;
     const i=old===undefined?-1:customTags.indexOf(old);
@@ -628,7 +674,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     if(trash.length>500)throw new InputError("A lixeira está cheia. Exclua definitivamente alguns lançamentos antes de continuar.");
   }
   const next: Ledger = { ...(trash.length?{trash}:{}), months: Array.from(periods).sort(), entries, ...(plans.length ? { plans } : {}),
-    ...(incomes.length?{incomes}:{}),...(customCategories.length?{customCategories}:{}),...(customTags.length?{customTags}:{}),...(budgets.length?{budgets}:{}),...(goals.length?{goals}:{}),...(wallets.length?{wallets}:{}),...(cards.length?{cards}:{}),...(transfers.length?{transfers}:{}) };
+    ...(incomes.length?{incomes}:{}),...(customCategories.length?{customCategories}:{}),...(customTags.length?{customTags}:{}),...(loans.length?{loans}:{}),...(budgets.length?{budgets}:{}),...(goals.length?{goals}:{}),...(wallets.length?{wallets}:{}),...(cards.length?{cards}:{}),...(transfers.length?{transfers}:{}) };
   if(entries.length>12000||incomes.length>12000||budgets.length>3600||goals.length>100||wallets.length>50||cards.length>50||transfers.length>12000)throw new InputError("Limite de registros atingido.");
   if (!fits(next))
     throw new InputError("Sua lista está cheia. Exporte uma cópia antes de excluir despesas antigas.");
@@ -637,7 +683,8 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
 export function monthlyBalance(ledger:Ledger,month:string){
   const expenses=ledger.entries.filter(e=>e.date.startsWith(month)), incomes=(ledger.incomes||[]).filter(e=>e.date.startsWith(month));
   const revenue=incomes.reduce((n,e)=>n+e.cents,0),received=incomes.filter(e=>e.received).reduce((n,e)=>n+e.cents,0),cost=sum(expenses),paid=sum(expenses.filter(e=>e.paid));
-  return {revenue,received,cost,paid,balance:revenue-cost,cash:received-paid,missing:expenses.filter(e=>e.cents===null).length};
+  const loanNet=loanMovements(ledger).filter(m=>m.date.startsWith(month)).reduce((n,m)=>n+m.cents,0);
+  return {revenue,received,cost,paid,loanNet,balance:revenue-cost+loanNet,cash:received-paid+loanNet,missing:expenses.filter(e=>e.cents===null).length};
 }
 export function projection(ledger:Ledger,start:string,count=6){
   return Array.from({length:count},(_,i)=>increment(start,i+1)).filter(isMonth).map(month=>{

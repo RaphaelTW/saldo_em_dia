@@ -30,6 +30,7 @@
 | Despesas | Cadastro, edição, divisão, pagamento, repetição fixa ou variável, parcelas e desfazer exclusão. |
 | Visão geral | Saldo previsto e realizado, total de despesas, pagas, pendentes e valores a preencher. |
 | Carteiras e cartões | Saldos iniciais, receitas e pagamentos vinculados, transferências internas, controle de limite e faturas. |
+| Empréstimos | Controle de dinheiro emprestado e recebido, vencimento, devoluções parciais, saldo restante e movimentação opcional do saldo e carteira. |
 | Assinaturas | Categorias próprias para vídeo, música, jogos e outras mensalidades. |
 | Busca global | Encontre receitas e despesas em todos os meses por nome, categoria, etiqueta, data e situação. |
 | Planejamento | Orçamentos por categoria, metas, reserva de emergência, projeções e calendário financeiro. |
@@ -48,7 +49,7 @@ A interface em React e Vite usa componentes Puppertino, roda na Vercel e tem a �
 
 1. Escolha o mês e toque em **Nova despesa**. Informe nome da conta, data, categoria e valor. Ao digitar pelo menos dois caracteres, você pode aproveitar uma sugestão do seu próprio histórico. Nenhum dado é enviado para uma API de inteligência artificial e a sugestão nunca altera valores ou datas.
 2. Marque a caixa de pagamento ao quitar a conta. Use **Relatórios → Receitas** para cadastrar o salário ou outros recebimentos e marcar o que já recebeu.
-3. Na **Visão geral**, consulte o saldo previsto (receitas previstas menos despesas conhecidas) e o realizado (recebido menos pago). O acumulado transporta o realizado dos meses anteriores, sem incluir saldos iniciais das carteiras.
+3. Na **Visão geral**, consulte o saldo previsto (receitas previstas menos despesas conhecidas) e o realizado (recebido menos pago), somando as movimentações de empréstimos que você escolheu considerar no saldo. O acumulado transporta o realizado dos meses anteriores, sem incluir saldos iniciais das carteiras.
 4. Em **Categorias → Minhas etiquetas**, crie etiquetas como Família, Trabalho ou Viagem e selecione até oito em cada receita ou despesa. Use a lupa para pesquisar em todos os meses, incluindo pelo nome da etiqueta. Os resultados abrem o lançamento.
 5. Toque na versão no rodapé para consultar o changelog.
 
@@ -105,6 +106,15 @@ Em **Relatórios → Assinaturas**, acompanhe as mensalidades classificadas como
 A aba **Relatórios → Análises** calcula um resumo automático do mês selecionado, compara períodos mensais e anos, destaca os meses com maiores gastos conhecidos e oferece sugestões de revisão com base nos lançamentos. Os indicadores mostram a relação despesas/receitas, a proporção de pagamentos realizados, limites atingidos e dados incompletos. Não há API de IA externa nem pontuação de crédito.
 
 Na visão geral e nas análises, avisos sinalizam categorias a partir de 80% do limite e quando o limite é atingido. O sistema atualiza os avisos enquanto está aberto; não envia notificações financeiras em segundo plano. O simulador distribui uma compra em até 36 parcelas e mostra o saldo previsto após a compra, sem gravar lançamentos ou calcular juros.
+
+</details>
+
+<details>
+<summary><strong>Dinheiro emprestado e devoluções</strong></summary>
+
+Em **Relatórios → Empréstimos**, registre valores que você emprestou ou recebeu, uma identificação sem informações sensíveis, a data e, se desejar, o vencimento. Registre devoluções parciais até a quitação. A opção **Considerar no saldo** contabiliza o principal e as devoluções nas respectivas datas, sem classificá-los como receitas ou despesas. Desative essa opção para apenas acompanhar empréstimos já registrados em outros lançamentos e evitar duplicidade. A carteira é opcional e, quando selecionada, recebe todas as movimentações desse empréstimo.
+
+O aplicativo controla o valor principal, sem calcular juros ou realizar transações. Apenas as movimentações registradas entram nos saldos; o vencimento não cria um pagamento automático.
 
 </details>
 

@@ -1,5 +1,16 @@
 [
   {
+    "version": "2.16.0",
+    "date": "2026-12-30",
+    "title": "Controle de empréstimos",
+    "changes": [
+      "Acompanhe dinheiro que emprestou ou recebeu na aba Empréstimos, em Relatórios.",
+      "Registre devoluções parciais, veja valores a receber ou devolver, vencimentos e empréstimos quitados.",
+      "Escolha se as movimentações entram no saldo e na carteira, sem misturar empréstimos com receitas ou despesas.",
+      "Os empréstimos entram no backup completo e no histórico financeiro."
+    ]
+  },
+  {
     "version": "2.15.0",
     "date": "2026-12-30",
     "title": "Etiquetas personalizadas",

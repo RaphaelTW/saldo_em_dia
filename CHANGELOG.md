@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## [v2.16.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.16.0) — Controle de empréstimos
+
+30 de dezembro de 2026
+
+- Acompanhe dinheiro que emprestou ou recebeu na aba Empréstimos, em Relatórios.
+- Registre devoluções parciais, veja valores a receber ou devolver, vencimentos e empréstimos quitados.
+- Escolha se as movimentações entram no saldo e na carteira, sem misturar empréstimos com receitas ou despesas.
+- Os empréstimos entram no backup completo e no histórico financeiro.
+
 ## [v2.15.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.15.0) — Etiquetas personalizadas
 
 30 de dezembro de 2026

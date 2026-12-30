@@ -41,6 +41,7 @@ import {
   Select,
   Tick,
 } from "./ui";
+const LoansPanel=lazy(()=>import("./loans").then(m=>({default:m.LoansPanel})));
 const InsightsPanel=lazy(()=>import("./insights").then(m=>({default:m.InsightsPanel})));
 const AccountsPanel=lazy(()=>import("./accounts").then(m=>({default:m.AccountsPanel})));
 import { accumulated } from "@/lib/accounts";
@@ -57,7 +58,8 @@ export type FinanceTab =
   | "calendar"
   | "subscriptions"
   | "accounts"
-  | "insights";
+  | "insights"
+  | "loans";
 export type Submit = (
   op: Op,
   success: string,
@@ -79,6 +81,7 @@ const tabs: [FinanceTab, string][] = [
   ["subscriptions","Assinaturas"],
   ["accounts","Carteiras e cartões"],
   ["insights","Análises"],
+  ["loans","Empréstimos"],
 ];
 // Os segmentos deslizantes do Puppertino são de uma linha. Para oito opções,
  // os botões de toque individuais permitem várias linhas sem sobrepor os rótulos.
@@ -161,9 +164,10 @@ export function BalanceCard({
         <div>
           <small>Saldo realizado</small>
           <strong>{show(b.cash)}</strong>
-          <small>Recebido menos pago</small>
+          <small>Recebido menos pago{b.loanNet!==0?" e empréstimos":""}</small>
         </div>
       </div>
+      {b.loanNet!==0&&<p className="helper">Movimentação de empréstimos neste mês: {show(b.loanNet)}. Não é receita nem despesa.</p>}
       <div className="balanceGrid"><div><small>Saldo anterior realizado</small><strong>{show(a.previous)}</strong></div><div><small>Saldo acumulado realizado</small><strong>{show(a.realized)}</strong></div><div><small>Acumulado previsto</small><strong>{show(a.forecast)}</strong></div></div>
       <p className="helper">O acumulado soma os lançamentos realizados dos meses anteriores, sem incluir saldos iniciais das carteiras.</p>
       {!!b.missing && (
@@ -177,6 +181,7 @@ export function BalanceCard({
         </Button>
         <Button onClick={()=>go("insights")}><ChartNoAxesColumn/> Análises e simulador</Button>
         <Button onClick={()=>go("accounts")}><Wallet/> Carteiras e cartões</Button>
+        <Button onClick={()=>go("loans")}><ArrowDownLeft/> Empréstimos</Button>
         <Button onClick={() => go("goals")}>
           <Target /> Metas
         </Button>
@@ -687,6 +692,7 @@ export function FinanceWorkspace({
                         <span>Despesas</span>
                         <b>{show(b.cost)}</b>
                       </div>
+                      {!!b.loanNet&&<div className="spread"><span>Empréstimos</span><b>{show(b.loanNet)}</b></div>}
                       <div className="spread">
                         <span>Saldo previsto</span>
                         <b>{show(b.balance)}</b>
@@ -706,6 +712,7 @@ export function FinanceWorkspace({
           {children}
         </>
       )}
+      {tab==="loans"&&<Suspense fallback={<p className="helper">Carregando empréstimos…</p>}><LoansPanel {...props}/></Suspense>}
       {tab === "income" && (
         <section className="panel stack financePanel">
           <header className="spread">

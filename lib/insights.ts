@@ -29,7 +29,7 @@ export function monthlyInsights(ledger:Ledger,month:string){
   const pending=entries.filter(e=>!e.paid).length;
   const incomeCoverage=b.revenue>0?b.cost/b.revenue:null;
   const paidRate=entries.length?entries.filter(e=>e.paid).length/entries.length:null;
-  const level:"empty"|"partial"|"attention"|"balanced"=!entries.length&&!incomes.length?"empty":b.missing>0?"partial":b.balance<0||alerts.some(a=>a.level==="limit")?"attention":"balanced";
+  const level:"empty"|"partial"|"attention"|"balanced"=!entries.length&&!incomes.length&&!b.loanNet?"empty":b.missing>0?"partial":b.balance<0||alerts.some(a=>a.level==="limit")?"attention":"balanced";
   return {b,previous,current,category,alerts,subscription,pending,incomeCoverage,paidRate,level,receivedCount:incomes.filter(e=>e.received).length,incomeCount:incomes.length};
 }
 export function simulatePurchase(ledger:Ledger,start:string,total:number,installments:number){

@@ -25,6 +25,7 @@ export function InsightsPanel({ledger,month,show}:Props){
         <div><small><ArrowUpRight size={15}/> Despesas conhecidas</small><strong>{show(report.b.cost)}</strong><small>Pagas: {show(report.b.paid)}</small></div>
         <div><small>Saldo previsto</small><strong>{show(report.b.balance)}</strong></div><div><small>Saldo realizado</small><strong>{show(report.b.cash)}</strong></div>
       </div>
+      {!!report.b.loanNet&&<p className="helper">Movimentação de empréstimos: {show(report.b.loanNet)}. Não entra nas receitas ou despesas.</p>}
       <small>{report.pending} despesa(s) pendente(s) · {report.receivedCount} de {report.incomeCount} receita(s) recebida(s){report.b.missing? " · "+report.b.missing+" valor(es) a preencher":""}</small>
       <h3>Saúde financeira</h3><div className="reservePlanner progressCard"><header className="spread"><strong>{statusLabel[report.level]}</strong>{report.level==="balanced"?<CircleCheck/>:<CircleAlert/>}</header>
       <p className="helper">Indicadores descritivos, calculados a partir do mês selecionado. Não são uma classificação de crédito nem aconselhamento financeiro.</p>

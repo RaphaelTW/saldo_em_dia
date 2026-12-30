@@ -142,7 +142,7 @@ test("abas dos relatórios não sobrepõem rótulos e mantêm a seção ao atual
  const cookies=page.getByRole("button",{name:"Só essenciais"});if(await cookies.isVisible())await cookies.click();
  const nav=page.getByRole("navigation",{name:"Gestão financeira"});
  const buttons=nav.getByRole("button");
- await expect(buttons).toHaveCount(8);
+ await expect(buttons).toHaveCount(9);
  const layout=await buttons.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height,scrollWidth:n.scrollWidth,clientWidth:n.clientWidth}}));
  for(const r of layout){expect(r.height).toBeGreaterThanOrEqual(44);expect(r.scrollWidth).toBeLessThanOrEqual(r.clientWidth+1);}
  for(let i=0;i<layout.length;i++)for(let j=i+1;j<layout.length;j++){const a=layout[i],b=layout[j];expect(a.right<=b.x+1||b.right<=a.x+1||a.bottom<=b.y+1||b.bottom<=a.y+1).toBeTruthy();}
