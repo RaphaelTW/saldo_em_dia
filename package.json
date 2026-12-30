@@ -1,6 +1,6 @@
 {
   "name": "saldo-em-dia",
-  "version": "2.16.0",
+  "version": "2.17.0",
   "private": true,
   "description": "Controle de despesas mensais com recorrência fixa e variável.",
   "license": "MIT",
@@ -24,7 +24,9 @@
     "test": "node --import tsx --test tests/*.test.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test:e2e": "playwright test",
-    "audit:a11y": "lhci autorun"
+    "audit:a11y": "lhci autorun",
+    "build:marketing": "node scripts/marketing.mjs",
+    "build:cloudflare-app": "npm run build && node scripts/cloudflare-app.mjs"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "2.0.0",

@@ -1,0 +1,11 @@
+import { readFileSync,writeFileSync } from "node:fs";
+const root=new URL("../",import.meta.url);
+const config=JSON.parse(readFileSync(new URL("vercel.json",root),"utf8"));
+const all=config.headers.find(h=>h.source==="/(.*)").headers;
+const security=Object.fromEntries(all.map(h=>[h.key,h.value]));
+const out=new URL("dist/",root);
+const worker=readFileSync(new URL("hosting/cloudflare-app/_worker.js",root),"utf8").replace('import { securityHeaders } from "./security-headers.js";',"const securityHeaders = "+JSON.stringify(security)+";");
+writeFileSync(new URL("_worker.js",out),worker);
+writeFileSync(new URL("_routes.json",out),JSON.stringify({version:1,include:["/*"],exclude:["/assets/*"]})+"\n");
+writeFileSync(new URL("_headers",out),"/*\n"+Object.entries(security).map(([k,v])=>"  "+k+": "+v).join("\n")+"\n");
+console.log("dist/ preparado para Cloudflare Pages. Não altere SALDO_ORIGIN antes do plano de corte.");

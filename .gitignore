@@ -60,3 +60,6 @@ supabase/.branches/
 /playwright-report/
 /test-results/
 /.lighthouseci/
+
+# Portal separado de publicidade
+dist-marketing/

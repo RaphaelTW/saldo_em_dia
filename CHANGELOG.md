@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.17.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.17.0) — Privacidade e preparação de publicidade
+
+30 de dezembro de 2026
+
+- O aplicativo financeiro continua gratuito, sem anúncios em login, lançamentos e telas privadas.
+- Preparamos um portal público separado com publicidade opcional, não personalizada e responsiva, desativada por padrão.
+- Atualizamos os termos e as informações de privacidade e cookies; rejeitar publicidade não limita as funcionalidades.
+
 ## [v2.16.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.16.0) — Controle de empréstimos
 
 30 de dezembro de 2026
