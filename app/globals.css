@@ -4233,3 +4233,8 @@ input.p-field.p-field-touch.code {
   .expenseActions .newButton { grid-column: 1; grid-row: 2; }
   .expenseActions .importAction { grid-column: 1; grid-row: 3; }
 }
+
+.suggestions {display:grid;gap:5px;min-width:0;padding:8px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+.suggestions>.helper {display:flex;gap:6px;align-items:center;margin:0 4px 2px;color:var(--sub)}
+.app .suggestions .suggestionChoice {display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;width:100%;min-width:0;height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.suggestionChoice small {font-size:.75rem;color:var(--sub)}

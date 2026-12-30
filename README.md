@@ -46,7 +46,7 @@ A interface em React e Vite usa componentes Puppertino, roda na Vercel e tem a �
 <details open>
 <summary><strong>Primeiros passos: despesas e receitas</strong></summary>
 
-1. Escolha o mês e toque em **Nova despesa**. Informe nome da conta, data, categoria e valor.
+1. Escolha o mês e toque em **Nova despesa**. Informe nome da conta, data, categoria e valor. Ao digitar pelo menos dois caracteres, você pode aproveitar uma sugestão do seu próprio histórico. Nenhum dado é enviado para uma API de inteligência artificial e a sugestão nunca altera valores ou datas.
 2. Marque a caixa de pagamento ao quitar a conta. Use **Relatórios → Receitas** para cadastrar o salário ou outros recebimentos e marcar o que já recebeu.
 3. Na **Visão geral**, consulte o saldo previsto (receitas previstas menos despesas conhecidas) e o realizado (recebido menos pago). O acumulado transporta o realizado dos meses anteriores, sem incluir saldos iniciais das carteiras.
 4. Use a lupa ao lado do título para pesquisar em todos os meses. Os resultados abrem o lançamento.

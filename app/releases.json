@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.14.0",
+    "date": "2026-12-30",
+    "title": "Cadastro inteligente de lançamentos",
+    "changes": [
+      "O nome de uma nova despesa ou receita sugere lançamentos do seu próprio histórico.",
+      "Toque numa sugestão de despesa para preencher o nome e a categoria. Valores e datas continuam sob seu controle.",
+      "As sugestões são calculadas no próprio aplicativo, sem serviços externos."
+    ]
+  },
+  {
     "version": "2.13.3",
     "date": "2026-12-29",
     "title": "Importação de planilhas mais fácil e segura",

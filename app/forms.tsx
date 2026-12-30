@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Select, Button, Modal, HelpText, Note, Switch, Tick } from "./ui";
 import { invoiceDate } from "@/lib/accounts";
+import { EntrySuggestions } from "./suggestions";
 import { DateField } from "./calendar";
 import {
   changeProblems,
@@ -98,6 +99,7 @@ export function Manage({
     [amount, setAmount] = useState(
       entry?.cents != null ? (entry.cents / 100).toFixed(2).replace(".", ",") : "",
     );
+  const [suggestionClosed,setSuggestionClosed]=useState(false);
   const [walletId,setWalletId]=useState(entry?.walletId||"");
   const [cardId,setCardId]=useState(entry?.cardId||popup.cardId||"");
   const [purchase,setPurchase]=useState("");
@@ -283,11 +285,12 @@ export function Manage({
             maxLength={64}
             value={name}
             className="p-field p-field-touch"
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {setName(e.target.value);setSuggestionClosed(false);}}
             placeholder="Ex. Supermercado"
             autoComplete="off"
           />
         </label>
+        {!entry&&!suggestionClosed&&<EntrySuggestions ledger={ledger} query={name} kind="expense" choose={s=>{setName(s.name);if(s.category)setCategory(s.category);setSuggestionClosed(true);}}/>}
         <div className="fieldPair">
           <DateField
             min={plan ? source + "-01" : "1900-01-01"}

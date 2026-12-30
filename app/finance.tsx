@@ -45,6 +45,7 @@ const InsightsPanel=lazy(()=>import("./insights").then(m=>({default:m.InsightsPa
 const AccountsPanel=lazy(()=>import("./accounts").then(m=>({default:m.AccountsPanel})));
 import { accumulated } from "@/lib/accounts";
 import { reserveEstimate } from "@/lib/planning";
+import { EntrySuggestions } from "./suggestions";
 import { DateField } from "./calendar";
 
 export type FinanceTab =
@@ -224,6 +225,7 @@ function FinanceEditor({
         ? edit.item?.deadline || ""
         : "",
   );
+  const [suggestionClosed,setSuggestionClosed]=useState(false);
   const [walletId,setWalletId]=useState(edit.type==="income"?edit.item?.walletId||"":"");
   const [received, setReceived] = useState(
     edit.type === "income" && !!edit.item?.received,
@@ -333,7 +335,7 @@ function FinanceEditor({
                   maxLength={edit.type === "category" ? 40 : 64}
                   required
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {setName(e.target.value);setSuggestionClosed(false);}}
                   placeholder={
                     edit.type === "income"
                       ? "Ex.: Salário"
@@ -346,6 +348,7 @@ function FinanceEditor({
             )}
             {edit.type === "income" && (
               <>
+                {!edit.item&&!suggestionClosed&&<EntrySuggestions ledger={ledger} query={name} kind="income" choose={s=>{setName(s.name);setSuggestionClosed(true);}}/>}
                 <DateField
                   value={date}
                   min="1900-01-01"

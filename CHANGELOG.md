@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.14.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.14.0) — Cadastro inteligente de lançamentos
+
+30 de dezembro de 2026
+
+- O nome de uma nova despesa ou receita sugere lançamentos do seu próprio histórico.
+- Toque numa sugestão de despesa para preencher o nome e a categoria. Valores e datas continuam sob seu controle.
+- As sugestões são calculadas no próprio aplicativo, sem serviços externos.
+
 ## [v2.13.3](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.13.3) — Importação de planilhas mais fácil e segura
 
 29 de dezembro de 2026
