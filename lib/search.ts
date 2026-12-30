@@ -15,7 +15,7 @@ export function searchLedger(ledger: Ledger, query: string, kind: SearchKind = "
     const status = result.kind === "expense"
       ? result.item.paid ? "despesa paga" : "despesa pendente"
       : result.item.received ? "receita recebida" : "receita pendente";
-    const haystack = normalize([item.name, item.date, dateBR(item.date), period(item.date.slice(0,7),true), status, result.kind === "expense" ? result.item.category : ""].join(" "));
+    const haystack = normalize([item.name, ...(item.tags||[]), item.date, dateBR(item.date), period(item.date.slice(0,7),true), status, result.kind === "expense" ? result.item.category : ""].join(" "));
     return words.every(word => haystack.includes(word));
   }).sort((a,b) => b.item.date.localeCompare(a.item.date) || a.item.name.localeCompare(b.item.name,"pt-BR"));
 }

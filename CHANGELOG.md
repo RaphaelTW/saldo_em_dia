@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.15.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.15.0) — Etiquetas personalizadas
+
+30 de dezembro de 2026
+
+- Crie etiquetas como Família, Trabalho ou Viagem na tela Categorias.
+- Organize receitas e despesas com até oito etiquetas e encontre lançamentos pela busca.
+- Editar ou remover uma etiqueta mantém seus lançamentos. Etiquetas são preservadas nas repetições, parcelas e backups.
+
 ## [v2.14.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.14.0) — Cadastro inteligente de lançamentos
 
 30 de dezembro de 2026

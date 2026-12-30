@@ -39,6 +39,7 @@ import { example } from "@/lib/demo";
 import { Navigation, views } from "./navigation";
 import { Button, Modal, Switch, HelpText, CategoryContext } from "./ui";
 import { Manage, MonthPicker, type Popup } from "./forms";
+import { TagTools } from "./tags";
 import { BalanceCard, CategoryTools, FinanceWorkspace, type FinanceTab } from "./finance";
 import { GlobalSearch } from "./search";
 import type { SearchResult } from "@/lib/search";
@@ -676,7 +677,7 @@ export default function Dashboard() {
                 </>
               )}
               {view === 1 && table}
-              {view === 2 && <><CategoryTools ledger={ledger} month={month} show={show} submit={submit} busy={busy}/><CategoryPanel items={current} show={show} go={go} /></>}
+              {view === 2 && <><CategoryTools ledger={ledger} month={month} show={show} submit={submit} busy={busy}/><TagTools ledger={ledger} busy={busy} submit={submit}/><CategoryPanel items={current} show={show} go={go} /></>}
               {view === 3 && (
                 <FinanceWorkspace ledger={ledger} month={month} show={show} submit={submit} busy={busy} tab={financeTab} setTab={selectFinance} openExpense={entry=>dialog({type:"edit",entry})} openSubscription={()=>dialog({type:"edit",subscription:true})} openCardExpense={cardId=>dialog({type:"edit",cardId})} searchIncome={searchIncome} clearSearchIncome={()=>setSearchIncome(null)}>
                 <Reports

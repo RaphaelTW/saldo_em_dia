@@ -31,10 +31,10 @@
 | Visão geral | Saldo previsto e realizado, total de despesas, pagas, pendentes e valores a preencher. |
 | Carteiras e cartões | Saldos iniciais, receitas e pagamentos vinculados, transferências internas, controle de limite e faturas. |
 | Assinaturas | Categorias próprias para vídeo, música, jogos e outras mensalidades. |
-| Busca global | Encontre receitas e despesas em todos os meses por nome, categoria, data e situação. |
+| Busca global | Encontre receitas e despesas em todos os meses por nome, categoria, etiqueta, data e situação. |
 | Planejamento | Orçamentos por categoria, metas, reserva de emergência, projeções e calendário financeiro. |
 | Análises | Alertas de orçamento, comparação mensal e anual, maiores gastos, resumo e saúde financeira, simulador de compras. |
-| Personalização | Categorias e ícones personalizados, temas claro, escuro e alto contraste, valores ocultáveis. |
+| Personalização | Categorias, etiquetas e ícones personalizados, temas claro, escuro e alto contraste, valores ocultáveis. |
 | Importação e exportação | Importe CSV ou Excel (.xlsx) com prévia de duplicidades; exporte CSV, Excel, PDF editável e JSON; backup completo e restauração. |
 | Aplicativo | PWA instalável no computador e celular, interface responsiva, indicadores de carregamento. |
 | Segurança | E-mail confirmado, senha forte, 2FA opcional, sessões revogáveis, históricos de acessos e financeiro com filtro de datas e paginação, exclusão confirmada por e-mail. |
@@ -49,7 +49,7 @@ A interface em React e Vite usa componentes Puppertino, roda na Vercel e tem a �
 1. Escolha o mês e toque em **Nova despesa**. Informe nome da conta, data, categoria e valor. Ao digitar pelo menos dois caracteres, você pode aproveitar uma sugestão do seu próprio histórico. Nenhum dado é enviado para uma API de inteligência artificial e a sugestão nunca altera valores ou datas.
 2. Marque a caixa de pagamento ao quitar a conta. Use **Relatórios → Receitas** para cadastrar o salário ou outros recebimentos e marcar o que já recebeu.
 3. Na **Visão geral**, consulte o saldo previsto (receitas previstas menos despesas conhecidas) e o realizado (recebido menos pago). O acumulado transporta o realizado dos meses anteriores, sem incluir saldos iniciais das carteiras.
-4. Use a lupa ao lado do título para pesquisar em todos os meses. Os resultados abrem o lançamento.
+4. Em **Categorias → Minhas etiquetas**, crie etiquetas como Família, Trabalho ou Viagem e selecione até oito em cada receita ou despesa. Use a lupa para pesquisar em todos os meses, incluindo pelo nome da etiqueta. Os resultados abrem o lançamento.
 5. Toque na versão no rodapé para consultar o changelog.
 
 </details>

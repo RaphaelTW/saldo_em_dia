@@ -26,6 +26,9 @@ export type Category = string;
 export const categoryIcons = ["tag","house","food","car","health","shopping","education","work","travel","gift"] as const;
 const safeName = z.string().trim().min(1).max(64).refine(x=>!/@|\b(?:\d[. /-]?){11,19}\b|\p{Cc}/u.test(x));
 const positiveCents = z.number().int().positive().max(999999999999);
+const tagName = safeName.refine(x=>x.length<=24);
+const tagList = z.array(tagName).max(8).refine(x=>new Set(x).size===x.length);
+export const tagKey = (name:string)=>name.normalize("NFKC").toLocaleLowerCase("pt-BR");
 const categoryName = safeName.refine(x=>x.length<=40);
 const customCategory = z.object({name:categoryName,color:z.string().regex(/^#[0-9a-fA-F]{6}$/),icon:z.enum(categoryIcons)}).strict();
 export type CustomCategory = z.infer<typeof customCategory>;
@@ -115,6 +118,7 @@ export const changeProblems: Record<string, string> = {
   cents: "Digite um valor maior que zero, como 25,90.",
   split: "Informe um número inteiro de 2 a 100 pessoas para dividir a despesa.",
   category: "Escolha uma categoria para a despesa.",
+  tags: "Escolha até 8 etiquetas existentes.",
   n: "Escolha de 1 a 36 meses para fazer a cópia.",
   until: "Escolha um dos próximos 36 meses para encerrar a repetição.",
   entry: "Informe um valor que deixe pelo menos R$ 0,01 para cada pessoa.",
@@ -133,6 +137,7 @@ const fieldsBase = z
     split: z.number().int().min(1).max(100),
     category: categoryName,
     paid: z.boolean(),
+    tags: tagList.optional(),
     walletId: z.string().min(1).max(52).nullable().optional(),
     cardId: z.string().min(1).max(52).nullable().optional(),
   })
@@ -140,7 +145,7 @@ const fieldsBase = z
 const fields = fieldsBase.refine((x) => (x.cents === null ? !x.paid : x.cents >= x.split));
 const id = z.string().min(1).max(52);
 const repeat = z.number().int().min(1).max(36);
-const incomeFields=z.object({name:safeName,date:z.string().refine(isDate),cents:positiveCents,received:z.boolean(),walletId:id.nullable().optional()}).strict();
+const incomeFields=z.object({name:safeName,date:z.string().refine(isDate),cents:positiveCents,received:z.boolean(),walletId:id.nullable().optional(),tags:tagList.optional()}).strict();
 const incomeSchema=incomeFields.extend({id}).strict();
 const budgetSchema=z.object({month:z.string().refine(isMonth),category:categoryName,cents:positiveCents}).strict();
 const goalFields=z.object({name:safeName,target:positiveCents,saved:z.number().int().min(0).max(999999999999),deadline:z.string().refine(isDate).optional()}).strict();
@@ -167,7 +172,7 @@ const recurrence = z
   })
   .strict();
 const importExpense=fieldsBase.pick({name:true,date:true,cents:true,category:true,split:true,paid:true}).strict().refine(e=>e.cents!==null&&e.cents>=e.split);
-export const importRowSchema=z.discriminatedUnion("kind",[z.object({kind:z.literal("expense"),entry:importExpense}).strict(),z.object({kind:z.literal("income"),income:incomeFields.omit({walletId:true})}).strict()]);
+export const importRowSchema=z.discriminatedUnion("kind",[z.object({kind:z.literal("expense"),entry:importExpense}).strict(),z.object({kind:z.literal("income"),income:incomeFields.omit({walletId:true,tags:true})}).strict()]);
 export type ImportedRow=z.infer<typeof importRowSchema>;
 export function importKey(row:ImportedRow){
   const normalized=(v:string)=>v.trim().normalize("NFC").toLocaleLowerCase("pt-BR");
@@ -190,6 +195,8 @@ export const command = z.discriminatedUnion("op", [
   z.object({op:z.literal("payInvoice"),id,month:z.string().refine(isMonth),paid:z.boolean()}).strict(),
   z.object({op:z.literal("saveIncome"),id:id.optional(),income:incomeFields,repeat:repeat.optional()}).strict(),
   z.object({op:z.literal("deleteIncome"),id}).strict(),
+  z.object({op:z.literal("saveTag"),name:tagName,previous:tagName.optional()}).strict(),
+  z.object({op:z.literal("deleteTag"),name:tagName}).strict(),
   z.object({op:z.literal("saveCategory"),category:customCategory,previous:categoryName.optional()}).strict(),
   z.object({op:z.literal("deleteCategory"),name:categoryName}).strict(),
   z.object({op:z.literal("setBudget"),month:z.string().refine(isMonth),category:categoryName,cents:positiveCents.nullable()}).strict(),
@@ -209,14 +216,14 @@ export type Op = z.infer<typeof command>;
 export type Fields = z.infer<typeof fields>;
 export type Mode = z.infer<typeof recurrence>["mode"];
 export type Entry = Fields & { id: string; series: string; monthly?: Mode; automatic?: boolean; installment?:z.infer<typeof installmentSchema> };
-export type Plan = Pick<Fields, "name" | "category" | "split" | "cents" | "walletId" | "cardId"> & {
+export type Plan = Pick<Fields, "name" | "category" | "split" | "cents" | "walletId" | "cardId" | "tags"> & {
   series: string;
   start: string;
   day: number;
   until?: string;
 };
 export type Trashed = {id:string;removedAt:number;kind:"expense";entry:Entry}|{id:string;removedAt:number;kind:"income";income:Income};
-export type Ledger = { trash?:Trashed[]; months: string[]; entries: Entry[]; plans?: Plan[]; incomes?:Income[]; customCategories?:CustomCategory[]; budgets?:Budget[]; goals?:Goal[]; wallets?:WalletAccount[]; cards?:CreditCardAccount[]; transfers?:Transfer[] };
+export type Ledger = { trash?:Trashed[]; months: string[]; entries: Entry[]; plans?: Plan[]; incomes?:Income[]; customCategories?:CustomCategory[]; customTags?:string[]; budgets?:Budget[]; goals?:Goal[]; wallets?:WalletAccount[]; cards?:CreditCardAccount[]; transfers?:Transfer[] };
 export function empty(): Ledger {
   return { months: Array.from({ length: 13 }, (_, i) => increment("2026-12", i)), entries: [] };
 }
@@ -256,7 +263,7 @@ export function dueDate(month: string, day: number) {
   return moveDate(month + "-" + String(day).padStart(2, "0"), 0);
 }
 function scheduled(plan: Plan, month: string): Entry {
-  const { series, name, split, cents, category, walletId, cardId } = plan;
+  const { series, name, split, cents, category, walletId, cardId, tags } = plan;
   // O ID continua igual entre a leitura da conta e a primeira edição do mês.
   return {
     id: series + "@" + month,
@@ -265,7 +272,7 @@ function scheduled(plan: Plan, month: string): Entry {
     split,
     cents,
     category,
-    ...(walletId?{walletId}:{}),...(cardId?{cardId}:{}),
+    ...(walletId?{walletId}:{}),...(cardId?{cardId}:{}),...(tags?{tags}:{}),
     date: dueDate(month, plan.day),
     paid: false,
     automatic: true,
@@ -276,7 +283,7 @@ const fits = (l: Ledger) => new TextEncoder().encode(JSON.stringify(l)).length <
 const backupEntry = fieldsBase.extend({
   id, series: id, monthly: z.enum(["fixed", "variable"]).optional(), automatic: z.boolean().optional(), installment:installmentSchema.optional(),
 }).strict().refine(x => x.cents === null ? !x.paid : x.cents >= x.split);
-const backupPlan = fieldsBase.pick({name:true, category:true, cents:true, split:true,walletId:true,cardId:true}).extend({
+const backupPlan = fieldsBase.pick({name:true, category:true, cents:true, split:true,walletId:true,cardId:true,tags:true}).extend({
   series:id, start:z.string().refine(isMonth), day:z.number().int().min(1).max(31),
   until:z.string().refine(isMonth).optional(),
 }).strict().refine(x => (!x.until || x.until >= x.start) && (x.cents === null || x.cents >= x.split));
@@ -284,7 +291,7 @@ const trashSchema=z.discriminatedUnion("kind",[z.object({id,removedAt:z.number()
 const archiveSchema = z.object({
   format:z.literal("saldo-em-dia-backup"), version:z.union([z.literal(1),z.literal(2)]), exportedAt:z.string().datetime(),
   ledger:z.object({trash:z.array(trashSchema).max(500).optional(),months:z.array(z.string().refine(isMonth)).min(1).max(3600),
-    entries:z.array(backupEntry).max(12000), plans:z.array(backupPlan).max(12000).optional(),incomes:z.array(incomeSchema).max(12000).optional(),customCategories:z.array(customCategory).max(50).optional(),budgets:z.array(budgetSchema).max(3600).optional(),goals:z.array(goalSchema).max(100).optional(),wallets:z.array(walletSchema).max(50).optional(),cards:z.array(cardSchema).max(50).optional(),transfers:z.array(transferSchema).max(12000).optional()}).strict(),
+    entries:z.array(backupEntry).max(12000), plans:z.array(backupPlan).max(12000).optional(),incomes:z.array(incomeSchema).max(12000).optional(),customCategories:z.array(customCategory).max(50).optional(),customTags:z.array(tagName).max(50).optional(),budgets:z.array(budgetSchema).max(3600).optional(),goals:z.array(goalSchema).max(100).optional(),wallets:z.array(walletSchema).max(50).optional(),cards:z.array(cardSchema).max(50).optional(),transfers:z.array(transferSchema).max(12000).optional()}).strict(),
 }).strict();
 export type BackupArchive = z.infer<typeof archiveSchema>;
 export function backupArchive(ledger:Ledger): BackupArchive {
@@ -314,6 +321,8 @@ export function parseBackup(raw:unknown): BackupArchive {
   const walletIds=new Set((l.wallets||[]).map(w=>w.id)),cardIds=new Set((l.cards||[]).map(c=>c.id));
   if(walletIds.size!==(l.wallets||[]).length||cardIds.size!==(l.cards||[]).length||!unique((l.transfers||[]).map(t=>t.id)))throw invalid();
   if([...l.entries,...(l.plans||[])].some(e=>(e.walletId&&!walletIds.has(e.walletId))||(e.cardId&&!cardIds.has(e.cardId)))||(l.incomes||[]).some(e=>e.walletId&&!walletIds.has(e.walletId))||(l.transfers||[]).some(t=>!walletIds.has(t.from)||!walletIds.has(t.to)||!months.has(t.date.slice(0,7))))throw invalid();
+  const tags = l.customTags||[];
+  if(!unique(tags.map(tagKey))||[...l.entries,...(l.incomes||[]),...(l.plans||[]),...(l.trash||[]).map(t=>t.kind==="expense"?t.entry:t.income)].some(e=>e.tags?.some(t=>!tags.includes(t))))throw invalid();
   l.months.sort();
   return parsed.data;
 }
@@ -321,6 +330,7 @@ export function financialEvent(before: Ledger, after: Ledger, action: FinancialE
   const records=(l:Ledger):[string,unknown][]=>[
     ...l.entries.map(e=>["expense:"+e.id,e] as [string,unknown]),
     ...(l.incomes||[]).map(e=>["income:"+e.id,e] as [string,unknown]),
+    ...(l.customTags||[]).map(e=>["tag:"+e,e] as [string,unknown]),
     ...(l.customCategories||[]).map(e=>["category:"+e.name,e] as [string,unknown]),
     ...(l.budgets||[]).map(e=>["budget:"+e.month+"@"+e.category,e] as [string,unknown]),
     ...(l.goals||[]).map(e=>["goal:"+e.id,e] as [string,unknown]),...(l.wallets||[]).map(e=>["wallet:"+e.id,e] as [string,unknown]),...(l.cards||[]).map(e=>["card:"+e.id,e] as [string,unknown]),...(l.transfers||[]).map(e=>["transfer:"+e.id,e] as [string,unknown])];
@@ -361,7 +371,8 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     plans = ledger.plans?.slice() || [],
     incomes = (ledger.incomes||[]).slice(), customCategories=(ledger.customCategories||[]).slice(),
     budgets=(ledger.budgets||[]).slice(), goals=(ledger.goals||[]).slice(), wallets=(ledger.wallets||[]).slice(), cards=(ledger.cards||[]).slice(), transfers=(ledger.transfers||[]).slice();
-  let trash=(ledger.trash||[]).slice();
+  let trash=(ledger.trash||[]).slice(), customTags=(ledger.customTags||[]).slice();
+  const validTags=(e:{tags?:string[]})=>{if(e.tags?.some(t=>!customTags.includes(t)))throw new InputError(changeProblems.tags);};
   const validateLinks=(e:{walletId?:string|null;cardId?:string|null})=>{if(e.walletId&&!wallets.some(w=>w.id===e.walletId))throw new InputError("Escolha uma carteira existente.");if(e.cardId&&!cards.some(w=>w.id===e.cardId))throw new InputError("Escolha um cartão existente.");};
   const validCategory=(name:string)=> {if(!allCategories({ ...ledger,customCategories }).includes(name))throw new InputError(changeProblems.category);};
   function addMonth(m: string) {
@@ -454,12 +465,26 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     const n=c.repeat||1;
     for(let j=0;j<n;j++){
       const date=moveDate(c.income.date,j);addMonth(date.slice(0,7));
-      const e={...c.income,...(c.income.walletId===undefined&&i>=0&&incomes[i].walletId!==undefined?{walletId:incomes[i].walletId}:{}),date,id:c.id||crypto.randomUUID(),received:j===0&&c.income.received};validateLinks(e);
+      const e={...c.income,...(c.income.walletId===undefined&&i>=0&&incomes[i].walletId!==undefined?{walletId:incomes[i].walletId}:{}),...(c.income.tags===undefined&&i>=0&&incomes[i].tags!==undefined?{tags:incomes[i].tags}:{}),date,id:c.id||crypto.randomUUID(),received:j===0&&c.income.received};validateLinks(e);validTags(e);
       if(i<0)incomes.push(e);else incomes[i]=e;
     }
   } else if(c.op==="deleteIncome") {
     if(!incomes.some(e=>e.id===c.id))throw new InputError("Receita não encontrada.");
     incomes=incomes.filter(e=>e.id!==c.id);
+  } else if(c.op==="saveTag"||c.op==="deleteTag") {
+    const old=c.op==="saveTag"?c.previous:c.name;
+    const i=old===undefined?-1:customTags.indexOf(old);
+    if(old!==undefined&&i<0)throw new InputError("Etiqueta não encontrada.");
+    if(c.op==="saveTag"){
+      if(customTags.some((t,j)=>j!==i&&tagKey(t)===tagKey(c.name)))throw new InputError("Já existe uma etiqueta com esse nome.");
+      if(i<0){if(customTags.length>=50)throw new InputError("Limite de 50 etiquetas.");customTags.push(c.name);}
+      else customTags[i]=c.name;
+    }else customTags.splice(i,1);
+    if(old!==undefined){
+      const update=<T extends {tags?:string[]}>(e:T):T=>e.tags?.includes(old)?{...e,tags:e.tags.flatMap(t=>t===old?(c.op==="saveTag"?[c.name]:[]):[t])}:e;
+      entries=entries.map(update);incomes=incomes.map(update);plans=plans.map(update);
+      trash=trash.map(t=>t.kind==="expense"?{...t,entry:update(t.entry)}:{...t,income:update(t.income)});
+    }
   } else if(c.op==="saveCategory") {
     const i=c.previous?customCategories.findIndex(e=>e.name===c.previous):-1;
     if(c.previous&&i<0)throw new InputError("Categoria não encontrada.");
@@ -488,7 +513,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     if(!goals.some(g=>g.id===c.id))throw new InputError("Meta não encontrada.");
     goals=goals.filter(g=>g.id!==c.id);
   } else if(c.op==="installments") {
-    validCategory(c.entry.category);validateLinks(c.entry);
+    validCategory(c.entry.category);validateLinks(c.entry);validTags(c.entry);
     if(c.entry.cents===null||c.entry.cents<c.n*c.entry.split)throw new InputError("O valor total precisa permitir pelo menos um centavo por pessoa em cada parcela.");
     const each=Math.floor(c.entry.cents/c.n),extra=c.entry.cents%c.n,series=crypto.randomUUID();
     for(let j=0;j<c.n;j++){
@@ -513,8 +538,8 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     if (c.entry.cents === null && monthly !== "variable" && !(previous?.cents === null && !c.recurrence))
       throw new InputError("Informe o valor ou escolha “Valor variável” para preencher depois.");
     addMonth(month);
-    const saved: Entry = { ...c.entry, ...(c.entry.walletId===undefined&&previous?.walletId!==undefined?{walletId:previous.walletId}:{}),...(c.entry.cardId===undefined&&previous?.cardId!==undefined?{cardId:previous.cardId}:{}), id, series, ...(monthly ? { monthly } : {}), ...(previous?.installment?{installment:previous.installment}:{}) };
-    validateLinks(saved);
+    const saved: Entry = { ...c.entry, ...(c.entry.walletId===undefined&&previous?.walletId!==undefined?{walletId:previous.walletId}:{}),...(c.entry.cardId===undefined&&previous?.cardId!==undefined?{cardId:previous.cardId}:{}), ...(c.entry.tags===undefined&&previous?.tags!==undefined?{tags:previous.tags}:{}), id, series, ...(monthly ? { monthly } : {}), ...(previous?.installment?{installment:previous.installment}:{}) };
+    validateLinks(saved);validTags(saved);
     if (i < 0) entries.push(saved);
     else entries[i] = saved;
     if (c.recurrence) {
@@ -527,12 +552,12 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
           if (m > month && !kept.has(m) && plans.some((p) => p.series === series && active(p, m)))
             skipped.add(m);
       }
-      const { name, category, split, cents, date, walletId, cardId } = saved;
+      const { name, category, split, cents, date, walletId, cardId, tags } = saved;
       const day = old && date === dueDate(month, old.day) ? old.day : +date.slice(8);
       changed = {
         name,
         category,
-        ...(walletId?{walletId}:{}),...(cardId?{cardId}:{}),
+        ...(walletId?{walletId}:{}),...(cardId?{cardId}:{}),...(tags?{tags}:{}),
         split,
         series,
         start: month,
@@ -603,7 +628,7 @@ export function applyOp(ledger: Ledger, raw: Op): Ledger {
     if(trash.length>500)throw new InputError("A lixeira está cheia. Exclua definitivamente alguns lançamentos antes de continuar.");
   }
   const next: Ledger = { ...(trash.length?{trash}:{}), months: Array.from(periods).sort(), entries, ...(plans.length ? { plans } : {}),
-    ...(incomes.length?{incomes}:{}),...(customCategories.length?{customCategories}:{}),...(budgets.length?{budgets}:{}),...(goals.length?{goals}:{}),...(wallets.length?{wallets}:{}),...(cards.length?{cards}:{}),...(transfers.length?{transfers}:{}) };
+    ...(incomes.length?{incomes}:{}),...(customCategories.length?{customCategories}:{}),...(customTags.length?{customTags}:{}),...(budgets.length?{budgets}:{}),...(goals.length?{goals}:{}),...(wallets.length?{wallets}:{}),...(cards.length?{cards}:{}),...(transfers.length?{transfers}:{}) };
   if(entries.length>12000||incomes.length>12000||budgets.length>3600||goals.length>100||wallets.length>50||cards.length>50||transfers.length>12000)throw new InputError("Limite de registros atingido.");
   if (!fits(next))
     throw new InputError("Sua lista está cheia. Exporte uma cópia antes de excluir despesas antigas.");

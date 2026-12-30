@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {empty, applyOp, parseBackup, backupArchive, financialEvent} from "../lib/ledger.ts";
+import {searchLedger} from "../lib/search.ts";
+const fields={name:"Compra",category:"Compras",date:"2026-12-12",cents:5000,split:1,paid:false,tags:["Família"]};
+const create=()=>applyOp(empty(),{op:"saveTag",name:"Família"});
+test("Etiquetas validadas, únicas e pesquisáveis",()=>{
+ let l=create();
+ assert.throws(()=>applyOp(l,{op:"saveTag",name:"família"}));
+ assert.throws(()=>applyOp(l,{op:"saveTag",name:"a".repeat(25)}));
+ assert.throws(()=>applyOp(l,{op:"save",entry:{...fields,tags:["Inexistente"]}}));
+ assert.throws(()=>applyOp(l,{op:"save",entry:{...fields,tags:["Família","Família"]}}));
+ l=applyOp(l,{op:"save",entry:fields});
+ assert.equal(searchLedger(l,"familia").length,1);
+ const e=l.entries[0]; const {tags,...base}=fields;
+ l=applyOp(l,{op:"save",id:e.id,entry:{...base,paid:true}});
+ assert.deepEqual(l.entries[0].tags,["Família"]);
+ l=applyOp(l,{op:"save",id:e.id,entry:{...base,tags:[]}});
+ assert.deepEqual(l.entries[0].tags,[]);
+});
+test("Renomear e apagar preserva parcelas, planos, receitas e lixeira",()=>{
+ let l=applyOp(create(),{op:"save",entry:fields,recurrence:{mode:"fixed"}});
+ assert.ok(l.entries.every(e=>e.tags?.[0]==="Família"));
+ l=applyOp(l,{op:"installments",entry:fields,n:3});
+ l=applyOp(l,{op:"saveIncome",income:{name:"Extra",date:fields.date,cents:500,received:false,tags:["Família"]},repeat:2});
+ l=applyOp(l,{op:"deleteIncome",id:l.incomes[0].id});
+ let next=applyOp(l,{op:"saveTag",name:"Casa",previous:"Família"});
+ assert.ok([...next.entries,...next.plans,...next.incomes,next.trash[0].income].every(e=>e.tags[0]==="Casa"));
+ assert.ok(financialEvent(l,next,"saveTag",2,123).changed>0);
+ assert.deepEqual(parseBackup(backupArchive(next)).ledger,next);
+ next=applyOp(next,{op:"deleteTag",name:"Casa"});
+ assert.ok([...next.entries,...next.plans,...next.incomes,next.trash[0].income].every(e=>e.tags.length===0));
+ assert.equal(next.customTags,undefined);
+ assert.equal(next.entries.length,l.entries.length);
+ assert.doesNotThrow(()=>parseBackup(backupArchive(next)));
+});
+test("Backups antigos continuam válidos; etiquetas desconhecidas são rejeitadas",()=>{
+ assert.doesNotThrow(()=>parseBackup(backupArchive(empty())));
+ const l=applyOp(create(),{op:"save",entry:fields});
+ assert.throws(()=>parseBackup(backupArchive({...l,customTags:[]})));
+});

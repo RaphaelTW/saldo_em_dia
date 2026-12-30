@@ -45,6 +45,7 @@ const InsightsPanel=lazy(()=>import("./insights").then(m=>({default:m.InsightsPa
 const AccountsPanel=lazy(()=>import("./accounts").then(m=>({default:m.AccountsPanel})));
 import { accumulated } from "@/lib/accounts";
 import { reserveEstimate } from "@/lib/planning";
+import { TagPicker, TagBadges } from "./tags";
 import { EntrySuggestions } from "./suggestions";
 import { DateField } from "./calendar";
 
@@ -225,6 +226,7 @@ function FinanceEditor({
         ? edit.item?.deadline || ""
         : "",
   );
+  const [tags,setTags]=useState<string[]>(edit.type==="income"?edit.item?.tags||[]:[]);
   const [suggestionClosed,setSuggestionClosed]=useState(false);
   const [walletId,setWalletId]=useState(edit.type==="income"?edit.item?.walletId||"":"");
   const [received, setReceived] = useState(
@@ -266,7 +268,7 @@ function FinanceEditor({
       op = {
         op: "saveIncome",
         id: edit.item?.id,
-        income: { name, date, cents: parseMoney(amount), received,walletId:walletId||null },
+        income: { name, date, cents: parseMoney(amount), received,tags,walletId:walletId||null },
         ...(!edit.item && +repeat > 1 ? { repeat: +repeat } : {}),
       };
       message = "Receita salva.";
@@ -375,6 +377,7 @@ function FinanceEditor({
                     </small>
                   </label>
                 )}
+                <TagPicker ledger={ledger} tags={tags} change={setTags}/>
                 {!!ledger.wallets?.length&&<label className="p-label field">Carteira do recebimento<Select value={walletId} onChange={e=>setWalletId(e.target.value)}><option value="">Sem carteira</option>{ledger.wallets.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</Select></label>}
                 <Tick
                   label="Já recebi"
@@ -761,6 +764,7 @@ export function FinanceWorkspace({
               </Tick>
               <div className="financeDescription">
                 <strong>{e.name}</strong>
+                <TagBadges tags={e.tags}/>
                 <small>
                   {dateBR(e.date)} · {e.received ? "Recebido" : "Pendente"}
                 </small>

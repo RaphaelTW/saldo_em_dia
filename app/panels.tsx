@@ -37,6 +37,7 @@ import {
   sum,
 } from "@/lib/ledger";
 import { Button, Pop, Tick, Select, categoryHue, CategoryContext, CategoryIcon } from "./ui";
+import { TagBadges } from "./tags";
 import type { Popup } from "./forms";
 export type Open = (p: Popup) => void;
 export type Show = (n: number) => string;
@@ -69,7 +70,7 @@ export function filterRows(rows: Entry[], f: FilterState) {
       (x) =>
         (!f.category || f.category === x.category) &&
         (!f.status || (f.status === "missing" ? x.cents === null : (f.status === "paid") === x.paid)) &&
-        (!f.query || clean(x.name + " " + x.category).includes(clean(f.query.trim()))),
+        (!f.query || clean([x.name,x.category,...(x.tags||[])].join(" ")).includes(clean(f.query.trim()))),
     )
     .sort((a, b) => {
       const k = f.sort;
@@ -551,6 +552,7 @@ export function Table({ rows, f, set, display, open, toggle, busy, full, len }: 
                         <small className="miniMeta">
                           {dayLabel(e.date)} · {e.category}
                         </small>
+                        <TagBadges tags={e.tags}/>
                         {e.installment && <small className="shareText">Parcela {e.installment.index}/{e.installment.total}</small>}
                         {e.split > 1 && (
                           <small className="shareText">

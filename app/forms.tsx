@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Select, Button, Modal, HelpText, Note, Switch, Tick } from "./ui";
 import { invoiceDate } from "@/lib/accounts";
+import { TagPicker } from "./tags";
 import { EntrySuggestions } from "./suggestions";
 import { DateField } from "./calendar";
 import {
@@ -99,6 +100,7 @@ export function Manage({
     [amount, setAmount] = useState(
       entry?.cents != null ? (entry.cents / 100).toFixed(2).replace(".", ",") : "",
     );
+  const [tags,setTags]=useState<string[]>(entry?.tags||[]);
   const [suggestionClosed,setSuggestionClosed]=useState(false);
   const [walletId,setWalletId]=useState(entry?.walletId||"");
   const [cardId,setCardId]=useState(entry?.cardId||popup.cardId||"");
@@ -241,7 +243,7 @@ export function Manage({
         if (!blank && cents < parts) return setLocal(changeProblems.entry);
         if(!entry&&+installments>1){
           if(!Number.isInteger(+installments)||+installments>36||cents<parts*+installments)return setLocal("Informe um valor suficiente e de 2 a 36 parcelas.");
-          void submit({op:"installments",n:+installments,entry:{name:name.trim(),date,cents,split:parts,category,paid,walletId:walletId||null,cardId:cardId||null}},installments+" parcelas criadas.",base);return;
+          void submit({op:"installments",n:+installments,entry:{name:name.trim(),date,cents,split:parts,category,paid,tags,walletId:walletId||null,cardId:cardId||null}},installments+" parcelas criadas.",base);return;
         }
         submit(
           {
@@ -252,7 +254,7 @@ export function Manage({
               date,
               cents: blank ? null : cents,
               split: parts,
-              category,
+              category, tags,
               paid: !blank && paid,
               walletId:walletId||null,cardId:cardId||null,
             },
@@ -330,6 +332,7 @@ export function Manage({
             <small className="p-sublabel">Se registrar a fatura inteira, não registre as mesmas compras separadamente.</small>
           )}
         </label>
+        <TagPicker ledger={ledger} tags={tags} change={setTags}/>
         {!!ledger.wallets?.length&&<label className="p-label field">Carteira do pagamento<Select value={walletId} onChange={e=>setWalletId(e.target.value)}><option value="">Sem carteira</option>{ledger.wallets.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</Select></label>}
         {!!ledger.cards?.length&&<label className="p-label field">Cartão / fatura<Select value={cardId} onChange={e=>setCardId(e.target.value)}><option value="">Sem cartão vinculado</option>{ledger.cards.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</Select></label>}
         {card&&!entry&&<div className="recurringBox stack"><div className="field"><span>Data da compra (opcional)</span><DateField value={purchase} change={setPurchase} min="1900-01-01" max="2199-12-31"/></div><Button disabled={!isDate(purchase)} onClick={()=>{const d=invoiceDate(purchase,card);if(isDate(d))setDate(d);}}>Calcular data de vencimento</Button><small>A data do lançamento representa o vencimento da fatura. Confira a data antes de salvar; não registre a fatura inteira novamente.</small></div>}
