@@ -49,3 +49,14 @@ test("No login a versão é apresentada no rodapé, não no cabeçalho", () => {
   assert.doesNotMatch(header,/class="versionLink"/);
   assert.match(footer,/class="versionLink"/);
 });
+
+test("Changelog aparece por último, como link textual com a versão, junto aos demais atalhos", () => {
+  const footer=render(Dashboard).split("<footer")[1].split("</footer>")[0];
+  assert.ok(footer.indexOf("Sobre") < footer.indexOf("Privacidade e termos"));
+  assert.ok(footer.indexOf("Privacidade e termos") < footer.indexOf("Cookies"));
+  assert.ok(footer.indexOf("Cookies") < footer.indexOf("Changelog · v"+version));
+  assert.ok(footer.indexOf("Apoiar") < footer.indexOf("Changelog · v"+version));
+  const link=render(VersionLink);
+  assert.doesNotMatch(link, /<svg/);
+  assert.match(link, /Changelog · v/);
+});

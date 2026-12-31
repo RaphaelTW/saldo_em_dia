@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, History } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import releases from "./releases.json";
 import { Modal } from "./ui";
 
@@ -58,7 +58,7 @@ export function VersionLink() {
         title="Ver novidades"
         aria-label={"Versão " + current + ". Ver novidades do Saldo em Dia"}
       >
-        <History aria-hidden="true" size={15} />v{current}
+        Changelog · v{current}
       </a>
       {open && (
         <Modal title="Novidades do Saldo em Dia" close={close}>

@@ -32,6 +32,7 @@ import { protectedActions } from "@/lib/captcha";
 import { captchaToken } from "./captcha";
 import { emailAddress } from "@/lib/mail";
 import { AppFooter } from "./footer";
+import { NewYearGreeting } from "./new-year";
 import { Button, Note, Modal, Brand } from "./ui";
 
 const tryAgain = "Não conseguimos concluir agora. Aguarde um pouco e tente de novo.";
@@ -956,12 +957,15 @@ export function LockScreen({
           {theme}
         </div>
       </header>
-      <div className="lockedCard panel" ref={glassRef}>
-        <span className="seal" aria-hidden="true">
-          <LockKeyhole />
-          <Mail />
-        </span>
-        {children}
+      <div className="lockScreenCenter">
+        <NewYearGreeting />
+        <div className="lockedCard panel" ref={glassRef}>
+          <span className="seal" aria-hidden="true">
+            <LockKeyhole />
+            <Mail />
+          </span>
+          {children}
+        </div>
       </div>
       <AppFooter privacy={privacy} cookies={cookies} login />
     </main>

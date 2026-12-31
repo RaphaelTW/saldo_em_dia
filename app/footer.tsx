@@ -102,7 +102,6 @@ export function AppFooter({
           </a>
         </span>
         <div className="footerLinks">
-          <VersionLink />
           {login && <a href="/conheca.html">Sobre</a>}
           <button type="button" onClick={privacy}>
             Privacidade e termos
@@ -119,6 +118,7 @@ export function AppFooter({
           >
             <Heart size={16} aria-hidden="true" /> Apoiar
           </button>
+          <VersionLink />
         </div>
       </footer>
       {open && (

@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [v2.16.1](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.16.1) — Feliz 2027 e novidades no rodapé
+
+31 de dezembro de 2026
+
+- A tela de login ganhou uma mensagem animada de Feliz 2027, até 7 de janeiro, no horário de Brasília. Ela desaparece automaticamente depois desse período.
+- A animação respeita a pausa e a preferência por movimento reduzido, mantendo o acesso à conta livre de sobreposições.
+- O Changelog com a versão atual agora fica por último nos links do rodapé, com o mesmo visual dos demais atalhos.
+
 ## [v2.16.0](https://github.com/RaphaelTW/saldo_em_dia/releases/tag/v2.16.0) — Controle de empréstimos
 
 30 de dezembro de 2026

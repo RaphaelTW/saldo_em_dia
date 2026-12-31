@@ -253,3 +253,48 @@ test("importação fica abaixo do mês no celular e o Excel exportado é reconhe
  await expect(page.getByText("Conta exemplo importação",{exact:true})).toBeVisible();
  await expect(page.getByRole("button",{name:"Confirmar importação de 1 lançamento(s)"})).toBeEnabled();
 });
+
+test("Feliz 2027 no login respeita a pausa, a data e o rodapé", async ({page})=>{
+ await page.clock.install({time:new Date("2027-01-07T23:59:00-03:00")});
+ await page.route("**/api/lume**", r=>r.fulfill({json:{state:"new",googleEnabled:true,providers:["google","discord","github"]}}));
+ await page.goto("/");
+ const cookie=page.getByRole("button",{name:"Só essenciais"});
+ if(await cookie.isVisible())await cookie.click();
+ const greeting=page.locator(".newYearGreeting");
+ await expect(greeting).toBeVisible();
+ await expect(greeting).toContainText("Feliz 2027!");
+ await expect(page.getByRole("button",{name:"Entrar",exact:true})).toBeInViewport();
+ const links=page.locator(".footerLinks > :is(a,button)");
+ await expect(links.last()).toHaveClass("versionLink");
+ await expect(links.last()).toContainText("Changelog");
+ await page.mouse.move(0,0);
+ const common=await links.first().evaluate(e=>({color:getComputedStyle(e).color,background:getComputedStyle(e).backgroundColor,fontWeight:getComputedStyle(e).fontWeight,fontSize:getComputedStyle(e).fontSize}));
+ await expect.poll(()=>links.last().evaluate(e=>({color:getComputedStyle(e).color,background:getComputedStyle(e).backgroundColor,fontWeight:getComputedStyle(e).fontWeight,fontSize:getComputedStyle(e).fontSize}))).toEqual(common);
+ await page.getByRole("button",{name:"Pausar ondas"}).click();
+ expect(await greeting.locator(".newYearSparkLeft svg").evaluate(e=>getComputedStyle(e).animationPlayState)).toBe("paused");
+ await page.getByRole("button",{name:"Animar ondas"}).click();
+ await page.emulateMedia({reducedMotion:"reduce"});
+ expect(await greeting.locator(".newYearSparkLeft svg").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ await links.last().click();
+ await expect(page.getByRole("dialog",{name:"Novidades do Saldo em Dia"})).toBeVisible();
+ await page.keyboard.press("Escape");
+ await page.clock.fastForward(61_000);
+ await expect(greeting).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"Entrar",exact:true})).toBeVisible();
+ await page.reload();
+ await expect(greeting).toHaveCount(0);
+});
+
+test("Feliz 2027 não aparece no cadastro, recuperação ou demonstração", async({page})=>{
+ await page.clock.setFixedTime(new Date("2027-01-01T12:00:00-03:00"));
+ await page.goto("/");
+ await expect(page.locator(".newYearGreeting")).toBeVisible();
+ await page.getByRole("button",{name:"Criar conta",exact:true}).click();
+ await expect(page.locator(".newYearGreeting")).not.toBeVisible();
+ await page.goto("/");
+ await expect(page.locator(".newYearGreeting")).toBeVisible();
+ await page.getByRole("button",{name:"Esqueci minha senha"}).click();
+ await expect(page.locator(".newYearGreeting")).not.toBeVisible();
+ await page.goto("/?demonstracao=1&tela=inicio");
+ await expect(page.locator(".newYearGreeting")).toHaveCount(0);
+});
